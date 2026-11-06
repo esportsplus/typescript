@@ -492,7 +492,7 @@ async function seed(program: Program): Promise<Set<string>> {
 // negative answers are cached until invalidate().
 // `content` stands in for a file absent from disk (a host's virtual module) while the config's
 // include globs are expanded, so such a file matches exactly as it would on disk.
-async function contains(configFileName: string, fileName: string, content?: string): Promise<boolean> {
+const contains = async (configFileName: string, fileName: string, content?: string): Promise<boolean> => {
     let entry = await getEntry(configFileName),
         id = key(fileName),
         path = normalize(fileName);
@@ -549,11 +549,11 @@ async function contains(configFileName: string, fileName: string, content?: stri
 
         return false;
     });
-}
+};
 
 // Closes a project's tsgo process (without `root`: every process the service started, the parse
 // and scratch clients included) once no transform reads its snapshots and no parse is in flight
-async function dispose(root?: string): Promise<void> {
+const dispose = async (root?: string): Promise<void> => {
     let configs: string[];
 
     if (root === undefined) {
@@ -604,9 +604,9 @@ async function dispose(root?: string): Promise<void> {
             retire(entry.current);
         }
     }));
-}
+};
 
-function findConfig(startDir: string): string | null {
+const findConfig = (startDir: string): string | null => {
     let current = path.resolve(startDir);
 
     while (true) {
@@ -624,9 +624,9 @@ function findConfig(startDir: string): string | null {
 
         current = parent;
     }
-}
+};
 
-function invalidate(configFileName: string, fileName: string): void {
+const invalidate = (configFileName: string, fileName: string): void => {
     configFileName = normalize(path.resolve(configFileName));
 
     let entry = entries.get(configFileName),
@@ -648,11 +648,11 @@ function invalidate(configFileName: string, fileName: string): void {
 
     entry.outside.delete(key(fileName));
     entry.pending.add(id);
-}
+};
 
 // Parses without a project: tsgo returns the tree whole and it is decoded client-side, so the lease
 // keeping it alive in tsgo is released at once, sent with the next request
-async function parse(fileName: string, content: string): Promise<SourceFile> {
+const parse = async (fileName: string, content: string): Promise<SourceFile> => {
     let server = parser ??= { api: new API({ cwd: process.cwd() }), live: 0, retired: false };
 
     server.live++;
@@ -671,9 +671,9 @@ async function parse(fileName: string, content: string): Promise<SourceFile> {
             void close(server);
         }
     }
-}
+};
 
-function scratch(fileName: string, content: string): Promise<ScratchResult> {
+const scratch = (fileName: string, content: string): Promise<ScratchResult> => {
     let result = scratchLock.then(async () => {
         let id = normalize(fileName),
             entry = await advanceScratch(id, content),
@@ -689,12 +689,12 @@ function scratch(fileName: string, content: string): Promise<ScratchResult> {
     scratchLock = result.then(() => undefined, () => undefined);
 
     return result;
-}
+};
 
 // Records the text a host compiled a file from without a round-trip, for a host that reused the
 // file's compile: the project's next update applies it with its own changes, so every later
 // compile reads the program it would have read had the file been updated
-function stage(configFileName: string, fileName: string, content: string): void {
+const stage = (configFileName: string, fileName: string, content: string): void => {
     configFileName = normalize(path.resolve(configFileName));
 
     let files = staged.get(configFileName);
@@ -705,15 +705,15 @@ function stage(configFileName: string, fileName: string, content: string): void 
     }
 
     files.set(normalize(fileName), content);
-}
+};
 
-function update(configFileName: string, fileName: string, content: string): Promise<Lease> {
+const update = (configFileName: string, fileName: string, content: string): Promise<Lease> => {
     return updateMany(configFileName, new Map([[fileName, content]]));
-}
+};
 
 // The project's program with `updates` applied, leased until release(): transforms running
 // concurrently share one snapshot, which a later update replaces only for the transforms after it
-async function updateMany(configFileName: string, updates: Map<string, string>): Promise<Lease> {
+const updateMany = async (configFileName: string, updates: Map<string, string>): Promise<Lease> => {
     let entry = await getEntry(configFileName);
 
     return exclusive(entry, async () => {
@@ -778,7 +778,7 @@ async function updateMany(configFileName: string, updates: Map<string, string>):
 
         return acquire(entry.current);
     });
-}
+};
 
 
 // Every copy of this package in the process uses the first one's service, so its tsgo processes
