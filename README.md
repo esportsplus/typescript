@@ -292,8 +292,24 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 - **House style**: `sort-imports` (members within braces) and `sort-keys`.
 - **Size limits**: `complexity` (21, classic cyclomatic), `max-depth` (4), `max-params` (5), `max-nested-callbacks` (4) and `max-lines-per-function` (100, blank lines and comments not counted).
 - **Type-aware TypeScript** (tsgo-backed through `oxlint-tsgolint`): `await-thenable`, `no-floating-promises` (thenables included, via `checkThenables`), `no-misused-promises`, `no-explicit-any` and the `no-unsafe-*` family (`argument`, `assignment`, `call`, `declaration-merging`, `enum-assignment`, `enum-comparison`, `function-type`, `member-access`, `return`, `type-assertion`, `unary-minus`).
+- **Layout** (ESLint plugins through oxlint's JS plugin support): `prefer-let/prefer-let` (`let` for locals, `const` only at module level; core `prefer-const` is off), `@stylistic/brace-style` (`stroustrup`: `else`/`catch` on their own line) and `@stylistic/padding-line-between-statements` (a blank line after every block).
+- **Coding standards**, the `standards` JS plugin this package ships (source in `src/lint/`, loaded from the compiled `build/lint/index.js`). An asterisk marks rules with an autofix:
+  - `error-prefix`\*: an `Error` message starts with `<nearest package.json name>: `, or `${PACKAGE_NAME}: `.
+  - `file-order`: top-level sections run imports, types, constants/variables, internal functions, exported functions/classes, then the export statement; the first section out of order is reported. Two blank lines between sections are autofixed.
+  - `let-style`\*: consecutive `let`s are one comma-separated `let` with continuation names aligned to the first; `const` is one per statement with a blank line between.
+  - `cached-length`\*: an index `for` loop caches `.length` (`let i = 0, n = arr.length; i < n`). The fix applies only when the loop body cannot change the array: no calls, `await`, `new` or writes to it.
+  - `function-style`\*: internal functions are `function` declarations, exported functions `const` arrows. The fix is skipped where it could change behavior: generators, overloads, `this`/`arguments`, or a call before the declaration.
+  - `no-nested-functions`: no named functions or multi-statement local arrows inside a function, except closures that are returned or passed and 1-2 line wrappers.
+  - `no-param-destructuring`: no destructured parameters outside tests.
+  - `regex-at-module-level`: a regex literal inside a function moves to a module-level constant.
+  - `named-barrels`: no `export *` in an `index` barrel (`export * as name` is allowed).
+  - `no-fixed-sleep` (tests): no `await` of a literal-delay `setTimeout`/`sleep`/`delay` or `new Promise(r => setTimeout(r, N))`; wait on the condition.
+  - `no-existence-only-assertion` (tests): a test whose assertions are all `toBeDefined`/`toBeTruthy`/`not.toBeUndefined`/`not.toBeNull`. A comparison subject such as `expect(a === b).toBeTruthy()` counts as a real assertion.
+  - Vendored from [dmmulroy/anti-slop](https://github.com/dmmulroy/anti-slop) (MIT, see `src/lint/anti-slop/UPSTREAM.md`); all are syntactic, since JS plugins get no type information: `no-chained-type-assertions`, `no-conditional-empty-object-spread`, `no-known-value-widening`, `no-module-mocking`, `no-object-parameters`, `no-reflect-apply`, `no-reflect-get`, `no-runtime-typeof`, `no-shape-in-symbol-names`, `no-unknown-type-aliases`, `no-unsafe-dictionary-type` and `no-widen-then-assert`.
 
-It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config and turns rules off for the files that predate them. Install `oxlint` and `oxlint-tsgolint` and extend it:
+  Test files are `*.test.*`/`*.spec.*` and anything under a `test`, `tests` or `__tests__` directory, relative to the lint root.
+
+It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config, turns rules off for the files that predate them and skips the vendored anti-slop sources. Install `oxlint` and `oxlint-tsgolint` and extend it; the JS plugins come with this package as dependencies:
 
 ```jsonc
 // oxlintrc.json
