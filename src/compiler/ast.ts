@@ -58,4 +58,3 @@ const test = (node: Node, fn: (n: Node) => boolean): boolean => {
 
 
 export default { expression, inRange, property, test };
-export type { Range };

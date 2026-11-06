@@ -169,5 +169,5 @@ function retract(identity: string): void {
 }
 
 
-export type { Compiled, Group, Host, Output, Registry };
+export type { Compiled, Group, Host, Registry };
 export { compiled, emit, EMITTED_REGEX, key, normalize, observe, release, state };

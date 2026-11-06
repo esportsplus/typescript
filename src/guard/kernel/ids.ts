@@ -86,4 +86,4 @@ function locationOf(
 }
 
 
-export { FUNCTION_LIKE_KINDS, isFunctionLike, locationOf, makeFunctionInfo };
+export { isFunctionLike, locationOf, makeFunctionInfo };

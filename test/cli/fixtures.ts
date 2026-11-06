@@ -11,8 +11,6 @@ type FixtureOptions = {
 
 const BACKSLASH_REGEX = /\\/g;
 
-const IMPORT_PLUGIN = 'export default { transform: () => ({ imports: [{ package: "~/runtime", add: ["helper"] }] }) };';
-
 const MARKER_PLUGIN = 'export default { transform: () => ({ prepend: ["export const __TRANSFORMED__ = 42;"] }) };';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -78,5 +76,4 @@ const snapshotTree = (dir: string): string[] => {
 };
 
 
-export { createFixture, createFixtureDir, IMPORT_PLUGIN, MARKER_PLUGIN, snapshotTree };
-export type { FixtureOptions };
+export { createFixture, createFixtureDir, MARKER_PLUGIN, snapshotTree };

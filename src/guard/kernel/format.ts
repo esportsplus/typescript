@@ -44,4 +44,4 @@ function formatDiagnostics(
 }
 
 
-export { formatDiagnostic, formatDiagnostics };
+export { formatDiagnostics };

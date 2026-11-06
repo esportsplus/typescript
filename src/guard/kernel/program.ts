@@ -4,7 +4,7 @@ import { PACKAGE_NAME } from '../../constants';
 import checkers from '../checker';
 import path from 'path';
 
-export type BuiltProgram = {
+type BuiltProgram = {
     program: ts.Program;
     checker: ts.Checker;
     // The snapshot/api own the compiler server; dispose once analysis is done.

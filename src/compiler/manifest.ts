@@ -103,4 +103,3 @@ const find = (fileName: string): Manifest | null => {
 
 
 export default { find };
-export type { Manifest };
