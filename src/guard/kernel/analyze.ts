@@ -7,6 +7,7 @@ import { createThrowIndex, disposeThrowIndex } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
+import comments from '../comments/check';
 import loc from '../loc/check';
 import timing from '../../timing';
 
@@ -110,6 +111,11 @@ function runAnalysis(
     if (enabled.has('loc')) {
         const counted = timing('analyze: loc');
         diagnostics.push(...loc.check(program));
+        counted();
+    }
+    if (enabled.has('comments')) {
+        const counted = timing('analyze: comments');
+        diagnostics.push(...comments.check(program, config.channels['comments']!.options));
         counted();
     }
 

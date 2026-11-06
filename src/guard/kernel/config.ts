@@ -12,12 +12,13 @@ import type {
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments'] as const;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
 const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     async: [],
+    comments: ['exclude', 'max'],
     exceptions: ['report'],
     loc: [],
     resources: [],
@@ -26,6 +27,18 @@ const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
 type RawConfig = Record<string, unknown>;
+
+function checkComments(options: Record<string, unknown>): void {
+    let { exclude, max } = options;
+
+    if (max !== undefined && !(Number.isInteger(max) && (max as number) >= 1)) {
+        fail('comments.max must be a positive integer');
+    }
+
+    if (exclude !== undefined && !(Array.isArray(exclude) && exclude.every((e) => e === 'jsdoc'))) {
+        fail('comments.exclude must be an array of "jsdoc"');
+    }
+}
 
 function fail(message: string): never {
     throw new Error(`analyze config: ${message}`);
@@ -64,6 +77,9 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
             fail(`${name}.${key} is not a supported option`);
         }
         options[key] = raw[key];
+    }
+    if (name === 'comments') {
+        checkComments(options);
     }
     return { options, severity: parseSeverity(raw['severity'], name) };
 }
