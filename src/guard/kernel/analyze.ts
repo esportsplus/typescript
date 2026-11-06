@@ -10,9 +10,12 @@ import checkers from '../checker';
 import comments from '../comments/check';
 import complexity from '../complexity/check';
 import crap from '../crap/check';
+import deadcode from '../deadcode/check';
 import duplicates from '../duplicates/check';
 import loc from '../loc/check';
 import measure from '../complexity/measure';
+import packages from '../package/check';
+import styles from '../styles/check';
 import timing from '../../timing';
 
 import type {
@@ -67,6 +70,21 @@ const FILE_RULES: ReadonlyArray<FileRule> = [
         channels: ['duplicates'],
         label: 'duplicates',
         run: (program, config) => ({ diagnostics: duplicates.check(program, config.channels['duplicates']!.options) }),
+    },
+    {
+        channels: ['deadcode'],
+        label: 'deadcode',
+        run: (program, config) => deadcode.check(program, config.channels['deadcode']!.options, config.projectRoot),
+    },
+    {
+        channels: ['package'],
+        label: 'package',
+        run: (_, config) => packages.check(config.projectRoot, config.channels['package']!.options),
+    },
+    {
+        channels: ['styles'],
+        label: 'styles',
+        run: (program, config) => styles.check(program, config.channels['styles']!.options),
     },
 ];
 
@@ -208,7 +226,7 @@ function runAnalysis(
 
 function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): { diagnostics: Diagnostic[]; inputs: ReadonlyArray<string> } {
     let diagnostics: Diagnostic[] = [],
-        inputs: ReadonlyArray<string> = [];
+        inputs = new Set<string>();
 
     for (let i = 0, n = FILE_RULES.length; i < n; i++) {
         let rule = FILE_RULES[i]!;
@@ -222,14 +240,14 @@ function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: Reado
 
         diagnostics.push(...result.diagnostics);
 
-        if (result.inputs) {
-            inputs = result.inputs;
+        for (let input of result.inputs ?? []) {
+            inputs.add(input);
         }
 
         timed(result.detail);
     }
 
-    return { diagnostics, inputs };
+    return { diagnostics, inputs: [...inputs].sort() };
 }
 
 // Build a Program from the config's tsconfig, then analyze it — the CLI path.

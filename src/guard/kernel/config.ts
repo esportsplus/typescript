@@ -15,7 +15,10 @@ import type {
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap', 'duplicates'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap', 'deadcode', 'duplicates', 'package', 'styles'] as const;
+
+// `file#export`, the file relative to the project root
+const IGNORE_ENTRY = /^[^#]+#[^#]+$/;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
@@ -33,9 +36,12 @@ type Validator = (value: unknown, at: string) => string | undefined;
 const VALIDATORS: Readonly<Record<string, Validator>> = {
     'comments.exclude': (value, at) => (Array.isArray(value) && value.every((e) => e === 'jsdoc') ? undefined : `${at} must be an array of "jsdoc"`),
     'comments.max': positive,
-    'complexity.cognitive': (value, at) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : `${at} must be a non-negative integer`),
+    'complexity.cognitive': nonNegative,
     'crap.coverage': (value, at) => (typeof value === 'string' && value !== '' ? undefined : `${at} must be a non-empty path`),
     'crap.max': (value, at) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : `${at} must be a non-negative number`),
+    'deadcode.ignore': (value, at) => (Array.isArray(value) && value.every((e) => typeof e === 'string' && IGNORE_ENTRY.test(e))
+        ? undefined
+        : `${at} must be an array of "file#export" strings`),
     'duplicates.min': positive,
     'exceptions.report': () => undefined,
     'loc': (options, at) => locOrder({ ...files.DEFAULTS, ...(options as Partial<Limits>) }, at),
@@ -43,6 +49,10 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
     'loc.files': locFiles,
     'loc.target': positive,
     'loc.warn': positive,
+    'package.maxDependencies': nonNegative,
+    'styles.zIndex': (value, at) => (Array.isArray(value) && value.length > 0 && value.every((e) => Number.isInteger(e))
+        ? undefined
+        : `${at} must be a non-empty array of integers`),
 };
 
 
@@ -121,6 +131,10 @@ function locOrder({ error, target, warn }: Limits, at: string): string | undefin
     }
 
     return undefined;
+}
+
+function nonNegative(value: unknown, at: string): string | undefined {
+    return Number.isInteger(value) && (value as number) >= 0 ? undefined : `${at} must be a non-negative integer`;
 }
 
 function positive(value: unknown, at: string): string | undefined {
