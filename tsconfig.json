@@ -12,6 +12,9 @@
             "ignore": [
                 "src/guard/adapter.ts#ModifierFlags"
             ]
+        },
+        "package": {
+            "maxDependencies": 9
         }
     }
 }

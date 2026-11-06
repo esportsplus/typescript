@@ -13,6 +13,7 @@ import checkers from '../guard/checker';
 import coordinator from '../compiler/coordinator';
 import fs from 'fs';
 import languageService from '../compiler/language-service';
+import lint from './lint';
 import path from 'path';
 import sourcemap from '../compiler/sourcemap';
 import specifiers from './specifiers';
@@ -190,19 +191,16 @@ async function build(tsconfig: string, pluginConfigs: PluginConfig[], instance?:
         process.exit(1);
     }
 
-    if (noEmit || options.noEmit === true) {
-        await teardown(api, snapshot, owned);
-        process.exit(0);
+    let code = 0;
+
+    if (!noEmit && options.noEmit !== true) {
+        stop = timing('emit (tsc.js --noCheck)');
+        code = await emit(tsconfig, fileNames, transformedFiles, root, options);
+        stop();
     }
 
-    stop = timing('emit (tsc.js --noCheck)');
-
-    let code = await emit(tsconfig, fileNames, transformedFiles, root, options);
-
-    stop();
-
     await teardown(api, snapshot, owned);
-    process.exit(code);
+    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir) : code);
 }
 
 function classifyFlags(args: string[]): Flags {
@@ -518,7 +516,7 @@ function main(): void {
         tsconfig = projectPath(args) ?? languageService.findConfig(process.cwd());
 
     if (!tsconfig || flags.informational) {
-        return passthrough(null);
+        return passthrough(null, null);
     }
 
     let pluginConfigs = resolvePluginConfigs(tsconfig);
@@ -528,12 +526,14 @@ function main(): void {
         process.exit(1);
     }
 
-    if (pluginConfigs.length === 0 && (flags.watch || flags.forwarded)) {
-        if (!flags.watch) {
-            runAnalyze(tsconfig);
-        }
+    if (pluginConfigs.length === 0 && flags.watch) {
+        return passthrough(null, null);
+    }
 
-        return passthrough(flags.noEmit || flags.watch ? null : tsconfig);
+    if (pluginConfigs.length === 0 && flags.forwarded) {
+        runAnalyze(tsconfig);
+
+        return passthrough(flags.noEmit ? null : tsconfig, tsconfig);
     }
 
     if (pluginConfigs.length > 0) {
@@ -626,14 +626,15 @@ function runAnalyze(tsconfig: string, program?: Program, checker?: Checker): voi
     }
 }
 
-// `tsconfig` is the project whose emit is post-processed, or null when tsc.js emits nothing to rewrite
-function passthrough(tsconfig: string | null): void {
+// `tsconfig` is the project whose emit is post-processed, or null when tsc.js emits nothing to rewrite;
+// `linted` is the project linted once tsc.js succeeds, or null when none is
+function passthrough(tsconfig: string | null, linted: string | null): void {
     let args = process.argv.slice(2),
         tscJs = path.join(path.dirname(require.resolve('typescript/package.json')), 'lib', 'tsc.js');
 
     if (tsconfig === null) {
         spawn(process.execPath, [tscJs, ...args], { stdio: 'inherit' })
-            .on('exit', (code) => process.exit(code ?? 0));
+            .on('exit', (code) => void settle(code ?? 0, linted, args));
 
         return;
     }
@@ -647,8 +648,15 @@ function passthrough(tsconfig: string | null): void {
             await rewrite(files, config);
         }
 
-        process.exit(code);
+        await settle(code, linted, args);
     });
+}
+
+// Ends a passthrough run with tsc.js's code, or the lint's once tsc.js passed
+async function settle(code: number, linted: string | null, args: string[]): Promise<void> {
+    process.exit(code === 0 && linted !== null
+        ? await lint.run(linted, layout(linted, args)[0].outDir as string | undefined)
+        : code);
 }
 
 function resolvePluginConfigs(tsconfig: string): PluginConfig[] {

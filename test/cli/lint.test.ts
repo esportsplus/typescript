@@ -1,0 +1,275 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { API } from 'typescript/sync';
+import { build, main } from '~/cli/tsc';
+import { captureErrors, hasPrefixedError, mockExit, useTmpDir } from './fixtures';
+import lint from '~/cli/lint';
+
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+
+type OxlintConfig = {
+    extends?: string | string[];
+    rules?: Record<string, string>;
+};
+
+
+const CLEAN_SOURCE = 'export let value = 1;\n';
+
+const COMPILER_OPTIONS = {
+    module: 'esnext',
+    moduleResolution: 'bundler',
+    outDir: './build',
+    rootDir: './src',
+    skipLibCheck: true,
+    strict: true,
+    target: 'esnext',
+    types: []
+};
+
+const DEFAULT_PATTERNS = ['**/node_modules/**', 'test/**/fixtures/**'];
+
+const EXIT_REGEX = /process\.exit/;
+
+const SHARED_CONFIG = path.resolve(import.meta.dirname, '../../oxlintrc.json').replace(/\\/g, '/');
+
+const UNEXTENDED = 'does not extend';
+
+const VIOLATING_SOURCE = 'debugger;\n\nexport let value = 1;\n';
+
+
+// Runs the CLI as `esportsplus-tsc <args>`, resolving the code it exits with
+function runMain(exited: Promise<number>, ...args: string[]): Promise<number> {
+    process.argv = [process.execPath, 'esportsplus-tsc', ...args];
+    main();
+
+    return exited;
+}
+
+function writeConfig(dir: string, name: string, config: OxlintConfig): string {
+    let file = path.join(dir, name);
+
+    fs.writeFileSync(file, JSON.stringify(config));
+
+    return file;
+}
+
+function writeProject(dir: string, source: string): string {
+    let tsconfigPath = path.join(dir, 'tsconfig.json');
+
+    fs.mkdirSync(path.join(dir, 'src'));
+    fs.writeFileSync(path.join(dir, 'src', 'index.ts'), source);
+    fs.writeFileSync(tsconfigPath, JSON.stringify({ compilerOptions: COMPILER_OPTIONS, include: ['src'] }));
+
+    return tsconfigPath;
+}
+
+
+// Fixtures live in the OS temp dir: under this repo, its .gitignore (`storage/.fixture-*`) would hide
+// them from oxlint. vitest.config.ts turns the lint off for every other suite
+describe('lint', () => {
+    let api: API,
+        exits: number[],
+        originalArgv: string[],
+        tmpDir = useTmpDir('tsc-lint-');
+
+    beforeAll(() => {
+        api = new API({ cwd: os.tmpdir() });
+    });
+
+    afterAll(() => {
+        api.close();
+    });
+
+    beforeEach(() => {
+        exits = [];
+        originalArgv = process.argv;
+        vi.stubEnv('ESPORTSPLUS_LINT', '1');
+    });
+
+    afterEach(() => {
+        process.argv = originalArgv;
+        vi.unstubAllEnvs();
+        vi.restoreAllMocks();
+    });
+
+    describe('through build', () => {
+        beforeEach(() => {
+            mockExit(exits, 'lint-test');
+        });
+
+        it('fails the build on a shared-config violation when the project has no config of its own', async () => {
+            let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+            await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([1]);
+        });
+
+        it('passes when a local config extends the shared one and turns the violated rule off', async () => {
+            let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE),
+                errors = captureErrors();
+
+            writeConfig(tmpDir(), '.oxlintrc.json', { extends: [SHARED_CONFIG], rules: { 'no-debugger': 'off' } });
+
+            await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([0]);
+            expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
+        });
+
+        it('lints after emitting, ignoring the outDir', async () => {
+            let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE);
+
+            fs.mkdirSync(path.join(tmpDir(), 'build'));
+            fs.writeFileSync(path.join(tmpDir(), 'build', 'stale.ts'), VIOLATING_SOURCE);
+
+            await expect(build(tsconfigPath, [], api)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([0]);
+            expect(fs.existsSync(path.join(tmpDir(), 'build', 'index.js'))).toBe(true);
+        });
+
+        it('ends a failed emit with its code without linting', async () => {
+            let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE),
+                errors = captureErrors();
+
+            // A file where the outDir goes fails the write; the unextended config warns if it is linted
+            fs.writeFileSync(path.join(tmpDir(), 'build'), '');
+            writeConfig(tmpDir(), 'oxlintrc.json', { rules: {} });
+            vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+            await expect(build(tsconfigPath, [], api)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toHaveLength(1);
+            expect(exits[0]).not.toBe(0);
+            expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
+        });
+
+        it('skips the lint under ESPORTSPLUS_LINT=0', async () => {
+            let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+            vi.stubEnv('ESPORTSPLUS_LINT', '0');
+
+            await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([0]);
+        });
+    });
+
+    describe('through main, when tsc.js runs the compile', () => {
+        let exited: Promise<number>;
+
+        beforeEach(() => {
+            exited = new Promise((resolve) => {
+                vi.spyOn(process, 'exit').mockImplementation(((code?: number): void => {
+                    resolve(code ?? 0);
+                }) as typeof process.exit);
+            });
+        });
+
+        it('lints a forwarded --noEmit build once tsc.js passes', async () => {
+            let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+            expect(await runMain(exited, '-p', tsconfigPath, '--strict', '--noEmit')).toBe(1);
+        });
+
+        it('lints a forwarded emitting build once tsc.js passes', async () => {
+            expect(await runMain(exited, '-p', writeProject(tmpDir(), CLEAN_SOURCE), '--strict')).toBe(0);
+            expect(fs.existsSync(path.join(tmpDir(), 'build', 'index.js'))).toBe(true);
+        });
+
+        it('ends with the code of a failed compile, without linting', async () => {
+            let errors = captureErrors(),
+                tsconfigPath = writeProject(tmpDir(), 'export const broken: number = "text";\n');
+
+            writeConfig(tmpDir(), 'oxlintrc.json', { rules: {} });
+            vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+            expect(await runMain(exited, '-p', tsconfigPath, '--strict')).not.toBe(0);
+            expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
+        });
+
+        // tsc.js stops at once on a missing project, even in watch mode
+        it('does not lint a watch run', async () => {
+            expect(await runMain(exited, '-p', path.join(tmpDir(), 'missing.json'), '--watch')).not.toBe(0);
+        });
+
+        it('does not lint an informational run', async () => {
+            expect(await runMain(exited, '-p', writeProject(tmpDir(), VIOLATING_SOURCE), '--version')).toBe(0);
+        });
+    });
+
+    it('warns when the local config does not extend the shared one, and lints with it', async () => {
+        let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE),
+            errors = captureErrors();
+
+        writeConfig(tmpDir(), 'oxlintrc.json', { rules: {} });
+
+        expect(await lint.run(tsconfigPath, undefined)).toBe(0);
+        expect(hasPrefixedError(errors, UNEXTENDED)).toBe(true);
+    });
+
+    it('prefers oxlintrc.local.json over a published oxlintrc.json beside it', async () => {
+        let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE),
+            errors = captureErrors();
+
+        writeConfig(tmpDir(), 'oxlintrc.json', { extends: [SHARED_CONFIG] });
+        writeConfig(tmpDir(), 'oxlintrc.local.json', { extends: ['./oxlintrc.json'], rules: { 'no-debugger': 'off' } });
+
+        expect(await lint.run(tsconfigPath, undefined)).toBe(0);
+        expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
+    });
+});
+
+
+describe('extendsShared', () => {
+    let tmpDir = useTmpDir('tsc-lint-extends-');
+
+    it('follows a chain of extends to the shared config', () => {
+        writeConfig(tmpDir(), 'base.json', { extends: [SHARED_CONFIG] });
+
+        let local = writeConfig(tmpDir(), 'local.json', { extends: './base.json' });
+
+        expect(lint.extendsShared(local, new Set())).toBe(true);
+    });
+
+    it('is false past a missing base and a cycle', () => {
+        writeConfig(tmpDir(), 'b.json', { extends: ['./a.json', './missing.json'] });
+
+        expect(lint.extendsShared(writeConfig(tmpDir(), 'a.json', { extends: ['./b.json'] }), new Set())).toBe(false);
+    });
+
+    it('is false for a config without extends, that is not an object, or whose extends are not paths', () => {
+        let none = path.join(tmpDir(), 'null.json'),
+            numeric = path.join(tmpDir(), 'numeric.json');
+
+        fs.writeFileSync(none, 'null');
+        fs.writeFileSync(numeric, '{ "extends": [42] }');
+
+        expect(lint.extendsShared(writeConfig(tmpDir(), 'plain.json', { rules: {} }), new Set())).toBe(false);
+        expect(lint.extendsShared(none, new Set())).toBe(false);
+        expect(lint.extendsShared(numeric, new Set())).toBe(false);
+    });
+});
+
+
+describe('ignorePatterns', () => {
+    let root = path.resolve('project');
+
+    it('ignores build when no outDir is set', () => {
+        expect(lint.ignorePatterns(root, undefined)).toEqual([...DEFAULT_PATTERNS, 'build/**']);
+    });
+
+    it('ignores a nested outDir by its path from the root', () => {
+        let outDir = path.join(root, 'dist', 'esm');
+
+        expect(lint.ignorePatterns(root, outDir)).toEqual([...DEFAULT_PATTERNS, 'dist/esm/**']);
+    });
+
+    it('ignores no outDir at or above the root', () => {
+        expect(lint.ignorePatterns(root, root)).toEqual(DEFAULT_PATTERNS);
+        expect(lint.ignorePatterns(root, path.resolve(root, '..', 'out'))).toEqual(DEFAULT_PATTERNS);
+    });
+});

@@ -42,7 +42,7 @@ export default defineConfig({
                 autoUpdate: true,
                 'src/cli/diagnostics.ts': { branches: 68, functions: 100, lines: 86.88, statements: 87.69 },
                 'src/cli/specifiers.ts': { branches: 87.06, functions: 86.66, lines: 85.31, statements: 87.19 },
-                'src/cli/tsc.ts': { branches: 75.13, functions: 82.35, lines: 83.16, statements: 83.38 },
+                'src/cli/tsc.ts': { branches: 86.08, functions: 94.28, lines: 92.61, statements: 92.81 },
                 'src/compiler/checker.ts': { branches: 94.73, functions: 100, lines: 97.93, statements: 98.14 },
                 'src/compiler/coordinator.ts': { branches: 90.9, functions: 100, lines: 95.2, statements: 95.44 },
                 'src/compiler/imports.ts': { branches: 88.88, functions: 100, lines: 97.53, statements: 97.84 },
@@ -104,6 +104,11 @@ export default defineConfig({
                 'src/timing.ts': { branches: 33.33, functions: 66.66, lines: 62.5, statements: 62.5 },
                 'src/tsconfig.ts': { branches: 78.04, functions: 100, lines: 82.69, statements: 83.01 },
             }
+        },
+        // Every `build` a test runs would otherwise end in an oxlint run over its fixture; the lint tests
+        // turn it back on
+        env: {
+            ESPORTSPLUS_LINT: '0'
         },
         include: ['test/**/*.test.ts']
     }
