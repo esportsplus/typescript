@@ -217,7 +217,7 @@ describe('plugin.vite', () => {
     // A file a plugin cannot compile must fail the build rather than ship uncompiled
     it('propagates a coordinator.transform() error', async () => {
         vi.mocked(coordinator.transform).mockImplementationOnce(async () => {
-            throw new Error('transform failed');
+            throw new Error('@esportsplus/typescript: transform failed');
         });
 
         let plugin = vite({ name: 'test-pkg', plugins: [] })();

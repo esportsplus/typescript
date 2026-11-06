@@ -101,7 +101,7 @@ describe('loc — configured thresholds', () => {
 
         using spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
             if (String(file).endsWith('.scss')) {
-                throw new Error('EACCES');
+                throw new Error('@esportsplus/typescript: EACCES');
             }
 
             return (readFileSync as (...args: unknown[]) => unknown)(file, ...rest);

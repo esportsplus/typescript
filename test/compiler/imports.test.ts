@@ -231,7 +231,7 @@ describe('imports.includes', () => {
         expect(node).toBeDefined();
 
         let checker = {
-            getAliasedSymbol: () => { throw new Error('not an alias'); },
+            getAliasedSymbol: () => { throw new Error('@esportsplus/typescript: not an alias'); },
             getSymbolAtLocation: () => ({
                 declarations: [],
                 flags: SymbolFlags.None

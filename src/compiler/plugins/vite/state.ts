@@ -94,7 +94,7 @@ const emit = (identity: string, modules: Iterable<[string, string]>): void => {
 
     for (let [id, code] of modules) {
         if (!EMITTED_REGEX.test(id)) {
-            throw new Error(`${identity.split('\0')[0]}: emitted virtual module '${id}' must have an id starting with 'virtual:'`);
+            throw new Error(`@esportsplus/typescript: ${identity.split('\0')[0]}: emitted virtual module '${id}' must have an id starting with 'virtual:'`);
         }
 
         state.emitted.set(id, code);

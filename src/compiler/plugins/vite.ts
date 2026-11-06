@@ -359,7 +359,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 members.deferred.clear();
 
                 throw new Error(
-                    `${name}: ${files.length} file(s) left by ${members.members.filter((host) => host !== self).map((host) => host.name).join(', ')} ` +
+                    `@esportsplus/typescript: ${name}: ${files.length} file(s) left by ${members.members.filter((host) => host !== self).map((host) => host.name).join(', ')} ` +
                     `to this host's compile were never compiled by it (its wrapper skipped them), e.g. ${files[0]}`
                 );
             },
@@ -462,7 +462,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 for (let i = 0, n = uncompiled.length; i < n; i++) {
                     if (code.includes(uncompiled[i])) {
                         throw new Error(
-                            `${name}: chunk '${chunk.fileName}' contains a runtime stub that only exists uncompiled; a module in it ` +
+                            `@esportsplus/typescript: ${name}: chunk '${chunk.fileName}' contains a runtime stub that only exists uncompiled; a module in it ` +
                             'uses a compile-time API without being compiled (for example a dependency that ships uncompiled code)'
                         );
                     }

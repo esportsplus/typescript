@@ -61,7 +61,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
 
 
 function fail(message: string): never {
-    throw new Error(`analyze config: ${message}`);
+    throw new Error(`@esportsplus/typescript: analyze config: ${message}`);
 }
 
 // A merged `null` (from a deep-merge that deletes an inherited key) reads as an

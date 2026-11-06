@@ -62,7 +62,7 @@ describe('emit contract', () => {
         vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
             exits.push(code ?? 0);
 
-            throw new Error(`emit-contract-test: process.exit(${code ?? 0})`);
+            throw new Error(`@esportsplus/typescript: emit-contract-test: process.exit(${code ?? 0})`);
         }) as typeof process.exit);
     });
 

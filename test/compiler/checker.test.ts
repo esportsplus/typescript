@@ -171,7 +171,7 @@ describe('compiler/checker', () => {
             memo = wrap({
                 getTypeAtLocation: async () => {
                     if (++count === 1) {
-                        throw new Error('snapshot disposed');
+                        throw new Error('@esportsplus/typescript: snapshot disposed');
                     }
 
                     return 'type';

@@ -171,7 +171,7 @@ describe('guard golden findings', () => {
                 opened = buildProgram(tsconfig);
 
             if (config === undefined) {
-                throw new Error(`golden: ${tsconfig} has no tsc-guard config`);
+                throw new Error(`@esportsplus/typescript: golden: ${tsconfig} has no tsc-guard config`);
             }
 
             try {
@@ -197,7 +197,7 @@ describe('guard golden findings', () => {
                 // The frozen `self` archive never drifts, so it stays a hard pin.
                 if (expected.fingerprint !== recording.fingerprint) {
                     if (name === 'self') {
-                        throw new Error(`golden: ${name} sources changed since recording; re-record against the baseline analyzer`);
+                        throw new Error(`@esportsplus/typescript: golden: ${name} sources changed since recording; re-record against the baseline analyzer`);
                     }
 
                     context.skip(`golden: ${name} sources changed since recording; re-record with GOLDEN_RECORD to pin again`);

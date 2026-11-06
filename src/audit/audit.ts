@@ -44,7 +44,7 @@ function threshold(value: string | undefined, name: string): number | null {
     let number = Number(value);
 
     if (!Number.isFinite(number) || number < 0) {
-        throw new Error(`test-audit: --${name} expects a non-negative number, got '${value}'`);
+        throw new Error(`@esportsplus/typescript: test-audit: --${name} expects a non-negative number, got '${value}'`);
     }
 
     return number;

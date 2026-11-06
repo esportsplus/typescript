@@ -41,7 +41,7 @@ describe('language-service', () => {
         afterEach(async () => {
             await languageService.dispose();
             if (path.dirname(path.resolve(directory)) !== path.resolve(root, 'test')) {
-                throw new Error('Fixture escaped the test directory');
+                throw new Error('@esportsplus/typescript: Fixture escaped the test directory');
             }
             fs.rmSync(directory, { force: true, recursive: true });
         });

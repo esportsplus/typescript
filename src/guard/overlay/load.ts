@@ -48,7 +48,7 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
         parsed = JSON.parse(stripJsonc(text));
     } catch (error) {
         throw new Error(
-            `analyze overlay: invalid JSONC in ${name}: ${error instanceof Error ? error.message : String(error)}`,
+            `@esportsplus/typescript: analyze overlay: invalid JSONC in ${name}: ${error instanceof Error ? error.message : String(error)}`,
             {
                 cause: error,
             },
@@ -59,7 +59,7 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
         parsed === null ||
         Array.isArray(parsed)
     ) {
-        throw new Error(`analyze overlay: ${name} must be a JSON object`);
+        throw new Error(`@esportsplus/typescript: analyze overlay: ${name} must be a JSON object`);
     }
     return parsed as Record<string, unknown>;
 }
@@ -122,7 +122,7 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
             if (overlay !== undefined) {
                 if (!isSectionMap(overlay)) {
                     throw new Error(
-                        `analyze overlay: ${file.name} overlay must be an object`,
+                        `@esportsplus/typescript: analyze overlay: ${file.name} overlay must be an object`,
                     );
                 }
                 for (let [channel, sections] of Object.entries(overlay)) {

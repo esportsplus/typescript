@@ -274,7 +274,7 @@ describe('coordinator.transform', () => {
     });
 
     it('propagates plugin.transform() exception', async () => {
-        let plugin = makePlugin(() => { throw new Error('plugin crashed'); });
+        let plugin = makePlugin(() => { throw new Error('@esportsplus/typescript: plugin crashed'); });
 
         await expect(transform([plugin], 'let x = 1;')).rejects.toThrow('plugin crashed');
     });

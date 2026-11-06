@@ -129,7 +129,7 @@ function row(name: string): Row {
     let found = rows.get(name);
 
     if (!found) {
-        throw new Error(`returns.test: no function '${name}' in the fixture`);
+        throw new Error(`@esportsplus/typescript: returns.test: no function '${name}' in the fixture`);
     }
 
     return found;

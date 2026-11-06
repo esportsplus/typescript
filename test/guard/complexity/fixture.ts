@@ -84,7 +84,7 @@ const scoresOf = (sources: Record<string, string>): Record<string, Scores> => {
 
         for (let { cognitive, cyclomatic, name } of measure.measure(project.program)) {
             if (name in scores) {
-                throw new Error(`scoresOf: duplicate function name ${name}`);
+                throw new Error(`@esportsplus/typescript: scoresOf: duplicate function name ${name}`);
             }
 
             scores[name] = { cognitive, cyclomatic };

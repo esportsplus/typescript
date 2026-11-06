@@ -23,7 +23,7 @@ function copy(name: string, at: string): string {
 
 beforeAll(() => {
     if (!fs.existsSync(path.join(build, 'compiler', 'language-service.js'))) {
-        throw new Error('shared.test: build/ is missing; run `pnpm build` first');
+        throw new Error('@esportsplus/typescript: shared.test: build/ is missing; run `pnpm build` first');
     }
 });
 

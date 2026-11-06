@@ -229,7 +229,7 @@ describe('audit — cli', { timeout: 120_000 }, () => {
             code = await main(['--top', 'many'], { cwd: root, stderr: { write: (t: string) => err.push(t) }, stdout: { write: (t: string) => out.push(t) } });
 
         expect(code).toBe(2);
-        expect(err).toEqual([`Error: test-audit: --top expects a non-negative number, got 'many'\n`]);
+        expect(err).toEqual([`Error: @esportsplus/typescript: test-audit: --top expects a non-negative number, got 'many'\n`]);
         expect(out).toEqual([]);
     });
 
