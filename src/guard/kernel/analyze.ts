@@ -105,7 +105,8 @@ const analyzeProgram = (
     let index = throwIndex ?? createThrowIndex();
     try {
         return runAnalysis(program, checkers.cached(checker, program), config, index);
-    } finally {
+    }
+    finally {
         if (!throwIndex) {
             disposeThrowIndex(index);
         }
@@ -255,7 +256,8 @@ const analyze = (config: AnalyzeConfig): AnalyzeResult => {
     let built = buildProgram(config.tsconfigPath);
     try {
         return analyzeProgram(built.program, built.checker, config);
-    } finally {
+    }
+    finally {
         built.dispose();
     }
 };

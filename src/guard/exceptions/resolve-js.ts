@@ -22,7 +22,8 @@ const resolveBackingJs = (
     let resolved: string;
     try {
         resolved = createRequire(importerFileName).resolve(specifier);
-    } catch {
+    }
+    catch {
         return undefined;
     }
     if (!SCANNABLE.has(NodePath.extname(resolved).toLowerCase())) {
@@ -30,7 +31,8 @@ const resolveBackingJs = (
     }
     try {
         return NodeFS.realpathSync(resolved);
-    } catch {
+    }
+    catch {
         return resolved;
     }
 };

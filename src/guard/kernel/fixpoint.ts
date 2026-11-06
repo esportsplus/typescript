@@ -69,7 +69,8 @@ function tarjanSccs(
                 frame.i += 1;
                 if (!index.has(w.id)) {
                     work.push(open(w));
-                } else if (onStack.has(w.id)) {
+                }
+                else if (onStack.has(w.id)) {
                     // Back/cross edge into the current stack: pull the low-link down.
                     low.set(
                         node.id,

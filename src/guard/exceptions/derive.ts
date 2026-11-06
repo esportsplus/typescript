@@ -116,14 +116,16 @@ const disposeThrowIndex = (index: ThrowIndex): void => {
             if (!snapshot.isDisposed()) {
                 snapshot.dispose();
             }
-        } catch {
+        }
+        catch {
             // Native handles may already be closed; teardown is best-effort.
         }
     }
 
     try {
         index.api?.close();
-    } catch {
+    }
+    catch {
         // Native handles may already be closed; teardown is best-effort.
     }
 
@@ -209,7 +211,8 @@ function parseText(index: ThrowIndex, text: string): ts.SourceFile | null {
                 .getConfiguredProject(config)
                 ?.program.getSourceFile(file) ?? null
         );
-    } catch {
+    }
+    catch {
         return null;
     }
 }
@@ -221,7 +224,8 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     let stat: NodeFS.Stats;
     try {
         stat = NodeFS.statSync(realpath);
-    } catch {
+    }
+    catch {
         return undefined;
     }
     let cached = index.parsed.get(realpath);
@@ -234,7 +238,8 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     let text = '';
     try {
         text = stat.size <= MAX_FILE_BYTES ? NodeFS.readFileSync(realpath, 'utf8') : '';
-    } catch {
+    }
+    catch {
         text = '';
     }
     let sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null;
@@ -301,9 +306,11 @@ function collectDeclarations(
     for (let statement of sourceFile.statements) {
         if (ts.isFunctionDeclaration(statement) && statement.name) {
             fns.set(statement.name.text, statement);
-        } else if (ts.isClassDeclaration(statement) && statement.name) {
+        }
+        else if (ts.isClassDeclaration(statement) && statement.name) {
             classes.set(statement.name.text, statement);
-        } else if (ts.isVariableStatement(statement)) {
+        }
+        else if (ts.isVariableStatement(statement)) {
             for (let declaration of statement.declarationList.declarations) {
                 let fn = initializerFn(declaration);
                 if (fn && ts.isIdentifier(declaration.name)) {
@@ -312,7 +319,8 @@ function collectDeclarations(
                 let specifier = requireSpecifier(declaration.initializer);
                 if (specifier && ts.isIdentifier(declaration.name)) {
                     namespaces.set(declaration.name.text, specifier);
-                } else if (specifier && ts.isObjectBindingPattern(declaration.name)) {
+                }
+                else if (specifier && ts.isObjectBindingPattern(declaration.name)) {
                     for (let element of declaration.name.elements) {
                         if (ts.isBindingElement(element) && element.name && ts.isIdentifier(element.name)) {
                             let property = element.propertyName;
@@ -324,7 +332,8 @@ function collectDeclarations(
                     }
                 }
             }
-        } else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause) {
+        }
+        else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause) {
             let specifier = statement.moduleSpecifier.text;
             let clause = statement.importClause;
             if (clause.name) {
@@ -332,7 +341,8 @@ function collectDeclarations(
             }
             if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
                 namespaces.set(clause.namedBindings.name.text, specifier);
-            } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+            }
+            else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
                 for (let element of clause.namedBindings.elements) {
                     imports.set(element.name.text, { exportName: (element.propertyName ?? element.name).text, specifier });
                 }
@@ -360,26 +370,32 @@ function collectExports(
         let defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
         if (ts.isFunctionDeclaration(statement) && exported) {
             exportsByName.set(defaultExport ? 'default' : statement.name?.text ?? 'default', statement);
-        } else if (ts.isClassDeclaration(statement) && exported) {
+        }
+        else if (ts.isClassDeclaration(statement) && exported) {
             exportsByName.set(defaultExport ? 'default' : statement.name?.text ?? 'default', statement);
-        } else if (ts.isVariableStatement(statement) && exported) {
+        }
+        else if (ts.isVariableStatement(statement) && exported) {
             for (let declaration of statement.declarationList.declarations) {
                 if (ts.isIdentifier(declaration.name)) {
                     add(declaration.name.text, (declaration.initializer ?? declaration.name) as ts.Expression);
                 }
             }
-        } else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
+        }
+        else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
             add('default', statement.expression);
-        } else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+        }
+        else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
             let specifier = statement.moduleSpecifier.text;
             if (!statement.exportClause) {
                 reexportAll = specifier;
-            } else if (ts.isNamedExports(statement.exportClause)) {
+            }
+            else if (ts.isNamedExports(statement.exportClause)) {
                 for (let element of statement.exportClause.elements) {
                     reexports.set(element.name.text, { exportName: (element.propertyName ?? element.name).text, specifier });
                 }
             }
-        } else if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        }
+        else if (ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression) && statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
             reexportAll = collectCjsExport(statement.expression, add) ?? reexportAll;
         }
     }
@@ -417,7 +433,8 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
     for (let property of value.properties) {
         if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) {
             add(property.name.text, property.initializer);
-        } else if (ts.isShorthandPropertyAssignment(property) && ts.isIdentifier(property.name)) {
+        }
+        else if (ts.isShorthandPropertyAssignment(property) && ts.isIdentifier(property.name)) {
             add(property.name.text, property.name as ts.Expression);
         }
     }
@@ -571,7 +588,8 @@ function computeEscaping(
                 origins.push(originOf(node, sourceFile, realpath));
             }
             classes.set(name, origins);
-        } else if (ts.isCallExpression(node)) {
+        }
+        else if (ts.isCallExpression(node)) {
             let target = ts.isIdentifier(node.expression) ? fileIndex.fns.get(node.expression.text) : undefined;
             let targetPath = realpath;
             let targetSource = sourceFile;

@@ -220,7 +220,8 @@ const parseConfig = (text: string, projectRoot: string): AnalyzeConfig => {
     let parsed: RawConfig;
     try {
         parsed = JSON.parse(stripJsonc(text)) as RawConfig;
-    } catch (error) {
+    }
+    catch (error) {
         fail(`invalid JSONC: ${error instanceof Error ? error.message : String(error)}`);
     }
     return normalizeConfig(parsed, projectRoot);

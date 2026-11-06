@@ -46,7 +46,8 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
     let parsed: unknown;
     try {
         parsed = JSON.parse(stripJsonc(text));
-    } catch (error) {
+    }
+    catch (error) {
         throw new Error(
             `@esportsplus/typescript: analyze overlay: invalid JSONC in ${name}: ${error instanceof Error ? error.message : String(error)}`,
             {
