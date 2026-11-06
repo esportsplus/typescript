@@ -19,9 +19,11 @@ const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     async: [],
     exceptions: ['report'],
-    loc: [],
+    loc: ['files'],
     resources: [],
 };
+
+const LIMITS = ['error', 'warn'] as const;
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
@@ -65,7 +67,55 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
         }
         options[key] = raw[key];
     }
+    if (name === 'loc' && options['files'] !== undefined) {
+        validateLocFiles(options['files']);
+    }
     return { options, severity: parseSeverity(raw['severity'], name) };
+}
+
+// `loc.files`: file pattern -> `{ warn, error }`, two positive integers with warn below error.
+function validateLocFiles(files: unknown): void {
+    if (!isPlainObject(files)) {
+        fail(`loc.files must be an object mapping a file pattern to { "warn": number, "error": number }`);
+    }
+
+    for (let pattern of Object.keys(files)) {
+        let at = `loc.files["${pattern}"]`,
+            limits = files[pattern];
+
+        if (absent(limits)) {
+            continue;
+        }
+
+        if (pattern.trim() === '') {
+            fail(`loc.files keys must be non-empty file patterns`);
+        }
+
+        if (!isPlainObject(limits)) {
+            fail(`${at} must be an object { "warn": number, "error": number }`);
+        }
+
+        for (let key of Object.keys(limits)) {
+            if (!(LIMITS as ReadonlyArray<string>).includes(key)) {
+                fail(`${at}.${key} is not a supported option (expected "warn" and "error")`);
+            }
+        }
+
+        for (let key of LIMITS) {
+            let value = limits[key];
+
+            if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+                fail(`${at}.${key} must be a positive integer`);
+            }
+        }
+
+        let error = limits['error'] as number,
+            warn = limits['warn'] as number;
+
+        if (warn >= error) {
+            fail(`${at}.warn (${warn}) must be less than ${at}.error (${error})`);
+        }
+    }
 }
 
 // Turn the raw parsed `tsc-guard` object into a validated, defaulted config.

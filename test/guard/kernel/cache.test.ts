@@ -36,7 +36,7 @@ describe('guard/kernel/cache', () => {
     });
 
     it('reuses the findings of an unchanged project', () => {
-        let run = vi.fn(() => [FINDING]);
+        let run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
 
         expect(cache.findings(config, files, run)).toEqual([FINDING]);
         expect(cache.findings(config, files, run)).toEqual([FINDING]);
@@ -45,7 +45,7 @@ describe('guard/kernel/cache', () => {
     });
 
     it('re-runs when a file, the file set, the config or the lockfile changes', () => {
-        let run = vi.fn(() => [FINDING]);
+        let run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
 
         cache.findings(config, files, run);
         fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 2;');
@@ -59,8 +59,26 @@ describe('guard/kernel/cache', () => {
         expect(run).toHaveBeenCalledTimes(5);
     });
 
+    it('re-runs when a file read outside the program changes, appears or disappears', () => {
+        let asset = path.join(root, 'src/a.scss'),
+            partial = path.join(root, 'src/_b.scss'),
+            run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [asset, partial] }));
+
+        fs.writeFileSync(asset, 'a {}');
+        cache.findings(config, files, run);
+        cache.findings(config, files, run);
+        fs.writeFileSync(asset, 'a {}\nb {}');
+        cache.findings(config, files, run);
+        fs.writeFileSync(partial, '');
+        cache.findings(config, files, run);
+        fs.rmSync(partial);
+        cache.findings(config, files, run);
+
+        expect(run).toHaveBeenCalledTimes(4);
+    });
+
     it('keeps one entry per tsconfig', () => {
-        let run = vi.fn(() => []),
+        let run = vi.fn(() => ({ diagnostics: [], inputs: [] })),
             other = { ...config, tsconfigPath: path.join(root, 'tsconfig.build.json') };
 
         cache.findings(config, files, run);
@@ -72,7 +90,7 @@ describe('guard/kernel/cache', () => {
     });
 
     it('is disabled by ESPORTSPLUS_ANALYZE_CACHE=0', () => {
-        let run = vi.fn(() => []);
+        let run = vi.fn(() => ({ diagnostics: [], inputs: [] }));
 
         vi.stubEnv('ESPORTSPLUS_ANALYZE_CACHE', '0');
         cache.findings(config, files, run);
@@ -142,7 +160,7 @@ describe('guard/kernel/cache stamp', () => {
 
     it('is the stamp a cache restored onto a fresh install of this analyzer is keyed by', () => {
         let root = fs.mkdtempSync(path.join(os.tmpdir(), 'guard-restored-')),
-            run = vi.fn(() => [FINDING]);
+            run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
 
         installs.push(root);
         fs.mkdirSync(path.join(root, 'node_modules'));

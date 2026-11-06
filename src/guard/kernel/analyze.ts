@@ -22,6 +22,8 @@ import type { ThrowIndex } from '../exceptions/derive';
 
 type AnalyzeResult  = {
     readonly diagnostics: ReadonlyArray<Diagnostic>;
+    // Files read from disk outside the program (the assets `loc` discovers and every path it probed).
+    readonly inputs: ReadonlyArray<string>;
 };
 
 // Analyze an already-built Program — the path the language-service plugin takes,
@@ -107,15 +109,18 @@ function runAnalysis(
     }
 
     const diagnostics: Diagnostic[] = [];
+    let inputs: ReadonlyArray<string> = [];
     if (enabled.has('loc')) {
         const counted = timing('analyze: loc');
-        diagnostics.push(...loc.check(program));
+        const checked = loc.check(program, config.channels['loc']!.options, config.projectRoot);
+        diagnostics.push(...checked.diagnostics);
+        inputs = checked.inputs;
         counted();
     }
 
     if (runnable.size === 0) {
         total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
-        return { diagnostics };
+        return { diagnostics, inputs };
     }
 
     const overlays = loadOverlays();
@@ -145,7 +150,7 @@ function runAnalysis(
 
     total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
 
-    return { diagnostics };
+    return { diagnostics, inputs };
 }
 
 // Build a Program from the config's tsconfig, then analyze it — the CLI path.

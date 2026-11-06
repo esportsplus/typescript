@@ -15,6 +15,7 @@ import type { Diagnostic } from '~/guard/kernel/types';
 // `entryPoints` is ignored — analysis is always whole-project.
 type AnalyzeOptions = {
     channels: Record<string, unknown>;
+    compilerOptions?: Record<string, unknown>;
     entryPoints?: ReadonlyArray<string>;
 };
 
@@ -60,11 +61,11 @@ function writeSources(dir: string, sources: Record<string, string>): void {
 }
 
 
-let analyzeFixture = (sources: Record<string, string>, { channels }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
+let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptions }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
     let dir = createFixtureDir('.fixture-guard-');
 
     try {
-        fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify(tsconfig));
+        fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, ...compilerOptions } }));
         writeSources(dir, sources);
 
         let built = buildProgram(path.join(dir, 'tsconfig.json'));
