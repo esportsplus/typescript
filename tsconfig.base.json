@@ -47,7 +47,27 @@
         "loc": {
             "target": 500,
             "warn": 800,
-            "error": 1000
+            "error": 1000,
+            "width": 120
+        },
+        "comments": {
+            "severity": "error",
+            "line": 3,
+            "block": 3,
+            "jsdoc": 12
+        },
+        "complexity": {
+            "severity": "error",
+            "cognitive": 21
+        },
+        "crap": {
+            "severity": "error",
+            "max": 24,
+            "coverage": "coverage/coverage-final.json"
+        },
+        "duplicates": {
+            "severity": "error",
+            "min": 2
         }
     }
 }

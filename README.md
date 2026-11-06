@@ -282,6 +282,8 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 { "extends": "@esportsplus/typescript/tsconfig.package.dev.json" }
 ```
 
+Every target extends `tsconfig.base.json`, whose `tsc-guard` enables every channel at `error` (`async` at `info`) and writes each option out, so the defaults are visible: `comments` `3`/`3`/`12`, `complexity.cognitive` `21`, `crap.max` `24` against `coverage/coverage-final.json`, `duplicates.min` `2`, and `loc` `500`/`800`/`1000` with `width` `120`. A project that does not run its tests with coverage before `tsc` gets the `crap` not-checked warning; set `"crap": null` to drop the channel.
+
 `tsconfig.package.dev.json` additionally sets `tsc-guard` to `warn` for `exceptions` and `resources`, so the analyzer reports over your sources during development without failing the typecheck.
 
 ### Lint
