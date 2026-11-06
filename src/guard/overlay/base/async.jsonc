@@ -1,12 +1,43 @@
 // Base async-channel overlay bundle. The "async" section maps a lib symbol (see
-// load.ts overlayKey) to an async entry. Cancellable leaves accept an
-// `AbortSignal` and should be forwarded any signal the calling function holds:
-//   { "cancellable": true }   - awaiting this without the held signal is a finding
+// load.ts overlayKey) to an async entry:
+//   { "cancellable": true }   - accepts an `AbortSignal`; awaiting it without the
+//                               signal the calling function holds is a finding
+//   { "deadline": [...] }     - waits on a peer that may never answer; awaiting it
+//                               (or starting it in a promise executor) with none of
+//                               these reachable is a finding. Plain names are option
+//                               keys that bound it (`signal`, `timeout`); `#`-prefixed
+//                               names are methods on the returned handle that do
+//   { "options": 1 }          - argument index of the options bag, where a
+//                               `signal: AbortSignal.timeout(…)` fix can go
 {
   "overlay": {
     "async": {
       "global": {
-        "fetch": { "cancellable": true }
+        "fetch": { "cancellable": true, "deadline": ["signal"], "options": 1 },
+        "WebSocket": { "deadline": [] }
+      },
+
+      "node:http": {
+        "get": { "deadline": ["signal", "timeout", "#setTimeout"] },
+        "request": { "deadline": ["signal", "timeout", "#setTimeout"] }
+      },
+
+      "node:http2": {
+        "connect": { "deadline": ["signal", "timeout", "#setTimeout"] }
+      },
+
+      "node:https": {
+        "get": { "deadline": ["signal", "timeout", "#setTimeout"] },
+        "request": { "deadline": ["signal", "timeout", "#setTimeout"] }
+      },
+
+      "node:net": {
+        "connect": { "deadline": ["signal", "timeout", "#setTimeout"] },
+        "createConnection": { "deadline": ["signal", "timeout", "#setTimeout"] }
+      },
+
+      "node:tls": {
+        "connect": { "deadline": ["signal", "timeout", "#setTimeout"] }
       }
     }
   }

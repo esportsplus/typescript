@@ -12,29 +12,32 @@ import type {
     Summary,
     TransferContext,
 } from '../kernel/types';
-import { bodyOf, constituents, hasModifier, isAwaited, unwrap } from '../kernel/ast';
+import { bodyOf, hasModifier, isAwaited, unwrap } from '../kernel/ast';
 import { isFunctionLike, locationOf } from '../kernel/ids';
+import { calleeText, CHAIN_METHODS, optionFix } from './calls';
+import { checkLoops } from './loop';
 import { type Caches, isPromiseType, prefetchPromiseTypes, prefetchReturnTypes, returnsPromise } from './returns';
+import { heldSignalNames, type HeldSignals } from './signal';
+import { checkTimeout } from './timeout';
 import { type AsyncValue, bottom, equals, promise, widen } from './value';
 
 // The async aggregators whose input decides fan-out width, and whose result is a
 // promise ownership moves into.
 const AGGREGATORS = new Set(['all', 'allSettled', 'race', 'any']);
-// Promise combinators that move ownership onto their result (the chain top).
-const CHAIN_METHODS = new Set(['catch', 'finally', 'then']);
 // Tuple element flags that make a tuple's length unbounded (Rest | Variadic).
 const UNBOUNDED_TUPLE_FLAGS = 12;
 
 // Per-diagnose working state shared by the ownership/fan-out walk.
 type Env  = {
     readonly checker: ts.TypeChecker;
+    readonly fn: FunctionLike;
     readonly summaryOf: (fn: FunctionInfo) => Summary<AsyncValue>;
     readonly resolveCall: (
         call: ts.CallExpression | ts.NewExpression,
     ) => CalleeResolution;
-    readonly heldSignalNames: (fn: FunctionInfo) => ReadonlySet<string>;
+    readonly heldSignalNames: (fn: FunctionInfo) => HeldSignals;
     // Names bound to an AbortSignal the current function holds (A3).
-    readonly held: ReadonlySet<string>;
+    readonly held: HeldSignals;
     readonly promiseTypes: Map<number, boolean>;
 };
 // Promise typing
@@ -89,36 +92,6 @@ function aggregatorOf(call: ts.CallExpression): string | undefined {
     return callee.name.text;
 }
 
-// Descend a `.then/.catch/.finally` chain to the call that seeded it, so a
-// dropped chain is named after its promise source rather than the combinator.
-function chainRoot(
-    call: ts.CallExpression | ts.NewExpression,
-): ts.CallExpression | ts.NewExpression {
-    let cur: ts.CallExpression | ts.NewExpression = call;
-    while (
-        ts.isPropertyAccessExpression(cur.expression) &&
-        CHAIN_METHODS.has(cur.expression.name.text)
-    ) {
-        const receiver = cur.expression.expression;
-        if (!ts.isCallExpression(receiver) && !ts.isNewExpression(receiver)) {
-            break;
-        }
-        cur = receiver;
-    }
-    return cur;
-}
-
-function calleeText(node: ts.CallExpression | ts.NewExpression): string {
-    const call = chainRoot(node);
-    const callee = call.expression;
-    if (ts.isIdentifier(callee)) {
-        return callee.text;
-    }
-    if (ts.isPropertyAccessExpression(callee)) {
-        return callee.name.text;
-    }
-    return callee.getText(callee.getSourceFile());
-}
 // Ownership classification
 
 // A call is a promise-chain continuation when its result feeds a `.then/.catch/
@@ -213,56 +186,6 @@ function isBoundedInput(env: Env, arg: ts.Expression): boolean {
 }
 // Cancellation (A3)
 
-function isAbortSignalType(type: ts.Type | undefined): boolean {
-    if (!type) {
-        return false;
-    }
-    for (const c of constituents(type)) {
-        const sym = c.getSymbol() ?? c.getAliasSymbol();
-        if (sym && sym.name === 'AbortSignal') {
-            return true;
-        }
-    }
-    return false;
-}
-
-// The binding names a parameter carries that are typed `AbortSignal`, including
-// destructured option properties (`{ signal }: { signal: AbortSignal }`).
-// Name-based: a forwarded signal is passed by its binding name at the call site.
-function collectSignalNames(
-    checker: ts.TypeChecker,
-    name: ts.BindingName,
-    out: Set<string>,
-): void {
-    if (ts.isIdentifier(name)) {
-        if (isAbortSignalType(checker.getTypeAtLocation(name))) {
-            out.add(name.text);
-        }
-        return;
-    }
-    if (ts.isObjectBindingPattern(name)) {
-        for (const el of name.elements) {
-            if (el.name) {
-                collectSignalNames(checker, el.name, out);
-            }
-        }
-    }
-}
-
-function heldSignalNames(
-    checker: ts.TypeChecker,
-    node: FunctionLike,
-): Set<string> {
-    const out = new Set<string>();
-    const params =
-        (node as { parameters?: ReadonlyArray<ts.ParameterDeclaration> })
-            .parameters ?? [];
-    for (const p of params) {
-        collectSignalNames(checker, p.name, out);
-    }
-    return out;
-}
-
 function overlayCancellable(env: Env, call: ts.CallExpression): boolean {
     const entry = env.resolveCall(call).overlay?.entry as
         | { cancellable?: unknown }
@@ -287,7 +210,7 @@ function callRequiresSignal(env: Env, call: ts.CallExpression): boolean {
 // `fn(signal)`, shorthand `{ signal }`, or `{ signal: signal }`).
 function forwardsSignal(
     call: ts.CallExpression,
-    held: ReadonlySet<string>,
+    held: HeldSignals,
 ): boolean {
     let found = false;
     const visit = (n: ts.Node): void => {
@@ -365,39 +288,18 @@ function signalFix(
         return undefined;
     }
 
-    const name: string | undefined = env.held.values().next().value;
+    const name: string | undefined = env.held.keys().next().value;
 
     if (!name) {
         return undefined;
     }
 
-    const sf = call.getSourceFile();
-    const prop = name === 'signal' ? 'signal' : `signal: ${name}`;
-    const last =
-        call.arguments.length > 0
-            ? call.arguments[call.arguments.length - 1]
-            : undefined;
-
-    if (last && ts.isObjectLiteralExpression(last)) {
-        const at = last.getStart(sf) + 1;
-        const newText = last.properties.length > 0 ? ` ${prop},` : ` ${prop} `;
-
-        return [
-            {
-                edits: [{ end: at, fileName: sf.fileName, newText, pos: at }],
-                title: 'Forward the AbortSignal',
-            },
-        ];
-    }
-
-    const close = call.getEnd() - 1;
-    const newText = call.arguments.length > 0 ? `, { ${prop} }` : `{ ${prop} }`;
-
     return [
-        {
-            edits: [{ end: close, fileName: sf.fileName, newText, pos: close }],
-            title: 'Forward the AbortSignal',
-        },
+        optionFix(
+            call,
+            name === 'signal' ? 'signal' : `signal: ${name}`,
+            'Forward the AbortSignal',
+        ),
     ];
 }
 
@@ -476,6 +378,7 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
         }
         if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
             checkOwnership(env, n, out);
+            checkTimeout(env, n, out);
         }
         ts.forEachChild(n, visit);
     };
@@ -483,11 +386,11 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
 }
 
 function createAsyncChannel(): Channel<AsyncValue> {
-    const heldByFunction = new Map<FunctionInfo, ReadonlySet<string>>();
+    const heldByFunction = new Map<FunctionInfo, HeldSignals>();
     const getHeldSignalNames = (
         checker: ts.TypeChecker,
         fn: FunctionInfo,
-    ): ReadonlySet<string> => {
+    ): HeldSignals => {
         let held = heldByFunction.get(fn);
         if (!held) {
             held = heldSignalNames(checker, fn.node);
@@ -519,6 +422,7 @@ function createAsyncChannel(): Channel<AsyncValue> {
             }
             const env: Env = {
                 checker: ctx.checker,
+                fn: ctx.fn.node,
                 held: getHeldSignalNames(ctx.checker, ctx.fn),
                 heldSignalNames: (fn) => getHeldSignalNames(ctx.checker, fn),
                 promiseTypes: caches.promiseTypes,
@@ -527,6 +431,7 @@ function createAsyncChannel(): Channel<AsyncValue> {
             };
             const out: Diagnostic[] = [];
             walk(env, body, out);
+            checkLoops(body, env.held, out, out);
             return out;
         },
         equals,
