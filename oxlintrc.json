@@ -9,7 +9,40 @@
         "unicorn"
     ],
     "rules": {
-        "no-unused-vars": "off",
+        "complexity": [
+            "error",
+            {
+                "max": 21,
+                "variant": "classic"
+            }
+        ],
+        "max-depth": [
+            "error",
+            {
+                "max": 4
+            }
+        ],
+        "max-lines-per-function": [
+            "error",
+            {
+                "max": 100,
+                "skipBlankLines": true,
+                "skipComments": true
+            }
+        ],
+        "max-nested-callbacks": [
+            "error",
+            {
+                "max": 4
+            }
+        ],
+        "max-params": [
+            "error",
+            {
+                "max": 5
+            }
+        ],
+        "no-unused-vars": "error",
         "sort-imports": [
             "error",
             {
@@ -25,7 +58,24 @@
             }
         ],
         "typescript/await-thenable": "error",
-        "typescript/no-floating-promises": "error",
-        "typescript/no-misused-promises": "error"
+        "typescript/no-explicit-any": "error",
+        "typescript/no-floating-promises": [
+            "error",
+            {
+                "checkThenables": true
+            }
+        ],
+        "typescript/no-misused-promises": "error",
+        "typescript/no-unsafe-argument": "error",
+        "typescript/no-unsafe-assignment": "error",
+        "typescript/no-unsafe-call": "error",
+        "typescript/no-unsafe-declaration-merging": "error",
+        "typescript/no-unsafe-enum-assignment": "error",
+        "typescript/no-unsafe-enum-comparison": "error",
+        "typescript/no-unsafe-function-type": "error",
+        "typescript/no-unsafe-member-access": "error",
+        "typescript/no-unsafe-return": "error",
+        "typescript/no-unsafe-type-assertion": "error",
+        "typescript/no-unsafe-unary-minus": "error"
     }
 }

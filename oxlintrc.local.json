@@ -1,0 +1,205 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "extends": [
+        "./oxlintrc.json"
+    ],
+    "overrides": [
+        {
+            "files": [
+                "test/**"
+            ],
+            "rules": {
+                "max-lines-per-function": "off",
+                "typescript/no-unsafe-type-assertion": "off"
+            }
+        },
+        {
+            "files": [
+                "src/cli/tsc.ts",
+                "src/compiler/coordinator.ts",
+                "src/compiler/imports.ts",
+                "src/guard/exceptions/derive.ts",
+                "src/jsonc.ts"
+            ],
+            "rules": {
+                "complexity": "off"
+            }
+        },
+        {
+            "files": [
+                "src/compiler/imports.ts",
+                "src/guard/exceptions/derive.ts",
+                "src/guard/kernel/fixpoint.ts",
+                "src/guard/overlay/load.ts"
+            ],
+            "rules": {
+                "max-depth": "off"
+            }
+        },
+        {
+            "files": [
+                "src/compiler/coordinator.ts",
+                "src/compiler/plugins/vite.ts",
+                "src/guard/exceptions/channel.ts",
+                "src/guard/kernel/fixpoint.ts",
+                "src/guard/kernel/graph.ts",
+                "src/lsp/server.ts"
+            ],
+            "rules": {
+                "max-lines-per-function": "off"
+            }
+        },
+        {
+            "files": [
+                "test/compiler/coordinator.test.ts"
+            ],
+            "rules": {
+                "max-nested-callbacks": "off"
+            }
+        },
+        {
+            "files": [
+                "src/compiler/coordinator.ts",
+                "src/compiler/plugins/cache.ts",
+                "src/compiler/plugins/vite.ts",
+                "src/guard/exceptions/derive.ts",
+                "src/guard/exceptions/diagnostics.ts",
+                "src/guard/resources/discharge.ts",
+                "src/guard/resources/fixes.ts",
+                "test/compiler/plugins.test.ts"
+            ],
+            "rules": {
+                "max-params": "off"
+            }
+        },
+        {
+            "files": [
+                "src/cli/tsc.ts",
+                "src/compiler/manifest.ts",
+                "test/cli/emit-contract.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-argument": "off"
+            }
+        },
+        {
+            "files": [
+                "bench/compiler/references.bench.ts",
+                "src/cli/tsc.ts",
+                "src/compiler/checker.ts",
+                "src/compiler/manifest.ts",
+                "src/compiler/plugins/vite/state.ts",
+                "src/guard/checker.ts",
+                "test/cli/emit-contract.test.ts",
+                "test/cli/tsc.test.ts",
+                "test/compiler/checker.test.ts",
+                "test/compiler/references.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-assignment": "off"
+            }
+        },
+        {
+            "files": [
+                "bench/compiler/references.bench.ts",
+                "src/cli/tsc.ts",
+                "src/compiler/checker.ts",
+                "src/compiler/plugins/vite/state.ts",
+                "src/guard/checker.ts",
+                "test/compiler/references.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-call": "off"
+            }
+        },
+        {
+            "files": [
+                "src/cli/diagnostics.ts",
+                "test/compiler/checker.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-enum-assignment": "off"
+            }
+        },
+        {
+            "files": [
+                "src/cli/tsc.ts",
+                "src/compiler/language-service.ts",
+                "src/guard/kernel/program.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-enum-comparison": "off"
+            }
+        },
+        {
+            "files": [
+                "bench/compiler/references.bench.ts",
+                "src/cli/tsc.ts",
+                "src/compiler/checker.ts",
+                "src/compiler/manifest.ts",
+                "src/compiler/plugins/vite/state.ts",
+                "src/guard/checker.ts",
+                "test/cli/emit-contract.test.ts",
+                "test/compiler/references.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-member-access": "off"
+            }
+        },
+        {
+            "files": [
+                "bench/compiler/references.bench.ts",
+                "src/compiler/checker.ts",
+                "src/compiler/plugins/vite/state.ts",
+                "src/guard/checker.ts",
+                "test/compiler/checker.test.ts",
+                "test/compiler/references.test.ts",
+                "test/jsonc.test.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-return": "off"
+            }
+        },
+        {
+            "files": [
+                "bench/compiler/coordinator.bench.ts",
+                "bench/compiler/references.bench.ts",
+                "src/cli/specifiers.ts",
+                "src/cli/tsc.ts",
+                "src/compiler/checker.ts",
+                "src/compiler/manifest.ts",
+                "src/compiler/plugins/cache.ts",
+                "src/compiler/plugins/vite.ts",
+                "src/compiler/references.ts",
+                "src/guard/adapter.ts",
+                "src/guard/async/channel.ts",
+                "src/guard/async/returns.ts",
+                "src/guard/channels.ts",
+                "src/guard/checker.ts",
+                "src/guard/comments/check.ts",
+                "src/guard/exceptions/catch.ts",
+                "src/guard/exceptions/channel.ts",
+                "src/guard/exceptions/derive.ts",
+                "src/guard/exceptions/diagnostics.ts",
+                "src/guard/exceptions/jsdoc.ts",
+                "src/guard/kernel/ast.ts",
+                "src/guard/kernel/cache.ts",
+                "src/guard/kernel/config.ts",
+                "src/guard/kernel/graph.ts",
+                "src/guard/kernel/ids.ts",
+                "src/guard/loc/check.ts",
+                "src/guard/loc/files.ts",
+                "src/guard/overlay/load.ts",
+                "src/guard/resources/ast.ts",
+                "src/guard/resources/diagnostics.ts",
+                "src/guard/resources/discharge.ts",
+                "src/guard/resources/env.ts",
+                "src/shared.ts",
+                "src/tsconfig.ts"
+            ],
+            "rules": {
+                "typescript/no-unsafe-type-assertion": "off"
+            }
+        }
+    ]
+}
