@@ -1,3 +1,10 @@
 {
-    "extends": "./tsconfig.package.dev.json"
+    "extends": "./tsconfig.package.dev.json",
+    "tsc-guard": {
+        "deadcode": {
+            "ignore": [
+                "src/guard/adapter.ts#ModifierFlags"
+            ]
+        }
+    }
 }

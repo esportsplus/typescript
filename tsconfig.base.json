@@ -48,6 +48,15 @@
             "target": 500,
             "warn": 800,
             "error": 1000
+        },
+        "deadcode": {
+            "severity": "error"
+        },
+        "package": {
+            "severity": "error"
+        },
+        "styles": {
+            "severity": "error"
         }
     }
 }
