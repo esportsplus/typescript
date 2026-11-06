@@ -48,7 +48,7 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
         parsed = JSON.parse(stripJsonc(text));
     } catch (error) {
         throw new Error(
-            `analyze overlay: invalid JSONC in ${name}: ${(error as Error).message}`,
+            `analyze overlay: invalid JSONC in ${name}: ${error instanceof Error ? error.message : String(error)}`,
             {
                 cause: error,
             },

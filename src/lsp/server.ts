@@ -111,7 +111,7 @@ function createServer(connection: Connection): void {
             workspace.refresh(changed);
         }
         catch (error) {
-            connection.console.error(`analyze: snapshot refresh failed — ${(error as Error).message}`);
+            connection.console.error(`analyze: snapshot refresh failed — ${error instanceof Error ? error.message : String(error)}`);
             return;
         }
 
