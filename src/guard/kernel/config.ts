@@ -3,6 +3,9 @@ import * as NodePath from 'node:path';
 import { readGuardConfig } from '../../tsconfig';
 import { stripJsonc } from '../../jsonc';
 
+import files from '../loc/files';
+
+import type { Limits } from '../loc/files';
 import type {
     AnalyzeConfig,
     ChannelConfig,
@@ -16,7 +19,7 @@ const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'c
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
-const LOC_ENTRY_KEYS = ['error', 'warn'] as const;
+const LOC_ENTRY_KEYS = ['error', 'target', 'warn'] as const;
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
@@ -35,7 +38,11 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
     'crap.max': (value, at) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : `${at} must be a non-negative number`),
     'duplicates.min': positive,
     'exceptions.report': () => undefined,
+    'loc': (options, at) => locOrder({ ...files.DEFAULTS, ...(options as Partial<Limits>) }, at),
+    'loc.error': positive,
     'loc.files': locFiles,
+    'loc.target': positive,
+    'loc.warn': positive,
 };
 
 
@@ -53,7 +60,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// One `loc.files` value: `{ warn, error }`, two positive integers with warn below error
+// One `loc.files` value: `{ target?, warn, error }`, positive integers ordered as `locOrder` requires
 function locEntry(limits: unknown, at: string): string | undefined {
     if (!isPlainObject(limits)) {
         return `${at} must be an object { "warn": number, "error": number }`;
@@ -61,11 +68,15 @@ function locEntry(limits: unknown, at: string): string | undefined {
 
     for (let key of Object.keys(limits)) {
         if (!(LOC_ENTRY_KEYS as ReadonlyArray<string>).includes(key)) {
-            return `${at}.${key} is not a supported option (expected "warn" and "error")`;
+            return `${at}.${key} is not a supported option (expected "target", "warn" and "error")`;
         }
     }
 
     for (let key of LOC_ENTRY_KEYS) {
+        if (key === 'target' && absent(limits[key])) {
+            continue;
+        }
+
         let invalid = positive(limits[key], `${at}.${key}`);
 
         if (invalid) {
@@ -73,10 +84,7 @@ function locEntry(limits: unknown, at: string): string | undefined {
         }
     }
 
-    let error = limits['error'] as number,
-        warn = limits['warn'] as number;
-
-    return warn < error ? undefined : `${at}.warn (${warn}) must be less than ${at}.error (${error})`;
+    return locOrder(limits as Limits, at);
 }
 
 // `loc.files`: file pattern -> limits; a `null` value deletes an inherited pattern
@@ -97,6 +105,19 @@ function locFiles(files: unknown, at: string): string | undefined {
         if (invalid) {
             return invalid;
         }
+    }
+
+    return undefined;
+}
+
+// `target <= warn < error`: the target may sit at the soft limit, but a warning must come before the error
+function locOrder({ error, target, warn }: Limits, at: string): string | undefined {
+    if (warn >= error) {
+        return `${at}.warn (${warn}) must be less than ${at}.error (${error})`;
+    }
+
+    if (!absent(target) && target! > warn) {
+        return `${at}.target (${target}) must be at most ${at}.warn (${warn})`;
     }
 
     return undefined;

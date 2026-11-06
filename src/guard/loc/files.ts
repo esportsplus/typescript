@@ -3,6 +3,7 @@ import path from 'path';
 
 type Limits = {
     error: number;
+    target?: number;
     warn: number;
 };
 
@@ -14,6 +15,9 @@ type Rule = Limits & {
 
 
 const BACKSLASH = /\\/g;
+
+// TS/JS limits when `loc` sets none
+const DEFAULTS: Readonly<Required<Limits>> = { error: 1000, target: 500, warn: 800 };
 
 const GLOB = /[*?{]/;
 
@@ -89,7 +93,7 @@ function compile(files: unknown): Rule[] {
                 ? new RegExp('^.+' + escape(pattern.startsWith('.') ? pattern : '.' + pattern) + '$')
                 : glob(pattern.startsWith('./') ? pattern.slice(2) : pattern);
 
-        rules.push({ basename, error: limits.error, pattern, test, warn: limits.warn });
+        rules.push({ basename, error: limits.error, pattern, target: limits.target ?? undefined, test, warn: limits.warn });
     }
 
     return rules;
@@ -124,5 +128,5 @@ function match(rules: ReadonlyArray<Rule>, fileName: string, projectRoot: string
 }
 
 
-export default { compile, match };
+export default { compile, DEFAULTS, match };
 export type { Limits, Rule };

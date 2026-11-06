@@ -2,7 +2,7 @@ import { getEntrySourceFiles } from '../adapter';
 
 import type * as ts from '../adapter';
 import type { Diagnostic } from '../kernel/types';
-import type { Rule } from './files';
+import type { Limits } from './files';
 
 import discover from './discover';
 import files from './files';
@@ -14,12 +14,9 @@ type Checked = {
     inputs: string[];
 };
 
-
-const HARD = 1000;
-
-const SOFT = 800;
-
-const TARGET = 500;
+type Options = Partial<Limits> & {
+    files?: unknown;
+};
 
 
 // Physical lines, as the editor numbers them; a trailing newline does not open another line
@@ -39,49 +36,53 @@ function count(text: string): number {
     return text.charCodeAt(text.length - 1) === 10 ? lines - 1 : lines;
 }
 
-function diagnose(fileName: string, text: string, rule: Rule | undefined): Diagnostic | undefined {
-    let lines = count(text),
-        soft = rule?.warn ?? SOFT;
+function diagnose(fileName: string, text: string, limits: Limits, pattern?: string): Diagnostic | undefined {
+    let lines = count(text);
 
-    if (lines < soft) {
+    if (lines < limits.warn) {
         return undefined;
     }
 
     let end = text.indexOf('\n'),
-        error = rule?.error ?? HARD,
-        hard = lines >= error,
-        message: string;
-
-    if (rule) {
-        message = hard
-            ? `file has ${lines} LOC; ${error} LOC is the hard limit for "${rule.pattern}" and fails the build. Under ${rule.warn} LOC per file is the target, split this file.`
-            : `file has ${lines} LOC; ${rule.warn} LOC is a soft limit for "${rule.pattern}" and we recommend refactoring.`;
-    }
-    else {
-        message = hard
-            ? `file has ${lines} LOC; ${HARD} LOC is the hard limit and fails the build. ${TARGET} LOC or less per file is the target, split this file.`
-            : `file has ${lines} LOC; ${TARGET} LOC or less per file is the target, ${SOFT} LOC is a soft limit and we recommend refactoring.`;
-    }
+        hard = lines >= limits.error;
 
     return {
         channel: 'loc',
         location: { column: 1, end: end === -1 ? text.length : end, fileName, line: 1, pos: 0 },
-        message,
+        message: message(lines, hard, limits, pattern),
         related: [],
         severity: hard ? 'error' : 'warn',
     };
 }
 
-// TS/JS files keep the 800/1000 defaults unless a configured pattern matches them; any other file the
+// A `loc.files` pattern without a target names warn as the target instead
+function message(lines: number, hard: boolean, { error, target, warn }: Limits, pattern?: string): string {
+    let scope = pattern === undefined ? '' : ` for "${pattern}"`;
+
+    if (hard) {
+        return `file has ${lines} LOC; ${error} LOC is the hard limit${scope} and fails the build. `
+            + (target === undefined ? `Under ${warn} LOC per file is the target` : `${target} LOC or less per file is the target`)
+            + ', split this file.';
+    }
+
+    return target === undefined
+        ? `file has ${lines} LOC; ${warn} LOC is a soft limit${scope} and we recommend refactoring.`
+        : `file has ${lines} LOC; ${target} LOC or less per file is the target, ${warn} LOC is a soft limit${scope} and we recommend refactoring.`;
+}
+
+// TS/JS files use the top-level limits unless a configured pattern matches them; any other file the
 // project imports is checked only when one does
 function check(program: ts.Program, options: unknown, projectRoot: string): Checked {
-    let diagnostics: Diagnostic[] = [],
-        rules = files.compile((options as { files?: unknown } | undefined)?.files),
+    let { error = files.DEFAULTS.error, files: patterns, target = files.DEFAULTS.target, warn = files.DEFAULTS.warn } = options as Options,
+        base: Limits = { error, target, warn },
+        diagnostics: Diagnostic[] = [],
+        rules = files.compile(patterns),
         sources = getEntrySourceFiles(program);
 
     for (let i = 0, n = sources.length; i < n; i++) {
         let sf = sources[i]!,
-            diagnostic = diagnose(sf.fileName, sf.text, files.match(rules, sf.fileName, projectRoot));
+            rule = files.match(rules, sf.fileName, projectRoot),
+            diagnostic = rule ? diagnose(sf.fileName, sf.text, rule, rule.pattern) : diagnose(sf.fileName, sf.text, base);
 
         if (diagnostic) {
             diagnostics.push(diagnostic);
@@ -122,7 +123,7 @@ function check(program: ts.Program, options: unknown, projectRoot: string): Chec
         }
 
         let text = read(file),
-            diagnostic = text === undefined ? undefined : diagnose(file, text, rule);
+            diagnostic = text === undefined ? undefined : diagnose(file, text, rule, rule.pattern);
 
         if (diagnostic) {
             diagnostics.push(diagnostic);

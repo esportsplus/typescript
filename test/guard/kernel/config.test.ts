@@ -66,6 +66,11 @@ describe("kernel config — channels and options", () => {
         expect(config.channels["exceptions"]!.options).toEqual({ report: "all" });
     });
 
+    it("rejects a non-object root or channel", () => {
+        expect(() => configFromObject([], ROOT)).toThrow("analyze config: root must be a JSON object");
+        expect(() => configFromObject({ loc: true }, ROOT)).toThrow("analyze config: loc must be an object");
+    });
+
     it("rejects an unknown channel", () => {
         expect(() => configFromObject({ bogus: {} }, ROOT)).toThrow(/unknown channel "bogus"/);
     });

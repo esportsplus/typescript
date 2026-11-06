@@ -49,8 +49,59 @@ describe('loc — thresholds', () => {
         expect(diags[0]!.location.line).toBe(1);
     });
 
+    it('reads the default messages', () => {
+        expect(run({ 'a.ts': lines(800) })[0]!.message).toBe('file has 800 LOC; 500 LOC or less per file is the target, 800 LOC is a soft limit and we recommend refactoring.');
+        expect(run({ 'a.ts': lines(1000) })[0]!.message).toBe('file has 1000 LOC; 1000 LOC is the hard limit and fails the build. 500 LOC or less per file is the target, split this file.');
+    });
+
     it('is off unless configured', () => {
         expect(analyzeFixture({ 'a.ts': lines(1000) }, { channels: {} })).toEqual([]);
+    });
+});
+
+describe('loc — configured limits', () => {
+    let limits = (options: Record<string, unknown>, n: number) => analyzeFixture({ 'a.ts': lines(n) }, { channels: { loc: options } });
+
+    it('uses the top-level target, warn and error for TS/JS files', () => {
+        let options = { error: 30, target: 10, warn: 20 };
+
+        expect(limits(options, 19)).toEqual([]);
+        expect(limits(options, 20)[0]!.message).toBe('file has 20 LOC; 10 LOC or less per file is the target, 20 LOC is a soft limit and we recommend refactoring.');
+        expect(limits(options, 30)[0]!.message).toBe('file has 30 LOC; 30 LOC is the hard limit and fails the build. 10 LOC or less per file is the target, split this file.');
+        expect(limits(options, 30)[0]!.severity).toBe('error');
+    });
+
+    it('fills the unset limits from the defaults', () => {
+        expect(limits({ warn: 600 }, 600)[0]!.message).toBe('file has 600 LOC; 500 LOC or less per file is the target, 600 LOC is a soft limit and we recommend refactoring.');
+    });
+});
+
+describe('loc — limits config', () => {
+    let parse = (options: Record<string, unknown>) => configFromObject({ loc: options }, '/');
+
+    it('accepts target <= warn < error', () => {
+        expect(parse({ error: 1000, target: 500, warn: 800 }).channels['loc']!.options).toEqual({ error: 1000, target: 500, warn: 800 });
+        expect(() => parse({ error: 2, target: 1, warn: 1 })).not.toThrow();
+        expect(() => parse({ error: null, target: null, warn: null })).not.toThrow();
+    });
+
+    it('rejects a non-integer or non-positive limit', () => {
+        expect(() => parse({ target: 0 })).toThrow('analyze config: loc.target must be a positive integer');
+        expect(() => parse({ warn: 1.5 })).toThrow('analyze config: loc.warn must be a positive integer');
+        expect(() => parse({ error: '1000' })).toThrow('analyze config: loc.error must be a positive integer');
+    });
+
+    it('rejects warn >= error with the numbers', () => {
+        expect(() => parse({ error: 800, warn: 800 })).toThrow('analyze config: loc.warn (800) must be less than loc.error (800)');
+        expect(() => parse({ warn: 1200 })).toThrow('analyze config: loc.warn (1200) must be less than loc.error (1000)');
+    });
+
+    it('rejects target > warn with the numbers', () => {
+        expect(() => parse({ target: 900 })).toThrow('analyze config: loc.target (900) must be at most loc.warn (800)');
+    });
+
+    it('rejects an unknown option', () => {
+        expect(() => parse({ soft: 800 })).toThrow('analyze config: loc.soft is not a supported option');
     });
 });
 

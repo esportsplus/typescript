@@ -44,6 +44,10 @@
         "async": {
             "severity": "info"
         },
-        "loc": {}
+        "loc": {
+            "target": 500,
+            "warn": 800,
+            "error": 1000
+        }
     }
 }

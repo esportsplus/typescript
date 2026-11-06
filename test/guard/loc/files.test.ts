@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { analyzeFixture } from '../harness';
 import { configFromObject } from '~/guard/kernel/config';
 
 import files from '~/guard/loc/files';
+import fs from 'fs';
 
 
 function lines(n: number, line = 'a {}'): string {
@@ -84,6 +85,33 @@ describe('loc — configured thresholds', () => {
         expect(diags[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss" and fails the build. Under 300 LOC per file is the target, split this file.');
     });
 
+    it('names the configured target in both messages', () => {
+        let target = { '*.scss': { error: 500, target: 200, warn: 300 } },
+            soft = run({ 'a.scss': lines(300), 'a.ts': `import './a.scss';
+` }, target),
+            hard = run({ 'a.scss': lines(500), 'a.ts': `import './a.scss';
+` }, target);
+
+        expect(soft[0]!.message).toBe('file has 300 LOC; 200 LOC or less per file is the target, 300 LOC is a soft limit for "*.scss" and we recommend refactoring.');
+        expect(hard[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss" and fails the build. 200 LOC or less per file is the target, split this file.');
+    });
+
+    it('skips an asset that cannot be read', () => {
+        let readFileSync = fs.readFileSync;
+
+        using spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, ...rest: unknown[]) => {
+            if (String(file).endsWith('.scss')) {
+                throw new Error('EACCES');
+            }
+
+            return (readFileSync as (...args: unknown[]) => unknown)(file, ...rest);
+        }) as typeof fs.readFileSync);
+
+        expect(run({ 'a.scss': lines(600), 'a.ts': `import './a.scss';
+` }, patterns)).toEqual([]);
+        expect(spy).toHaveBeenCalled();
+    });
+
     it('checks only files a configured pattern matches', () => {
         expect(run({ 'a.glsl': lines(600), 'a.ts': `import './a.glsl';\n` }, patterns)).toEqual([]);
     });
@@ -136,7 +164,21 @@ describe('loc — files config', () => {
     });
 
     it('rejects an unknown key', () => {
-        expect(() => parse({ '*.scss': { error: 500, target: 100, warn: 300 } })).toThrow(/\.target is not a supported option/);
+        expect(() => parse({ '*.scss': { error: 500, max: 100, warn: 300 } })).toThrow('analyze config: loc.files["*.scss"].max is not a supported option (expected "target", "warn" and "error")');
+    });
+
+    it('accepts an optional target at or below warn', () => {
+        expect(() => parse({ '*.scss': { error: 500, target: 300, warn: 300 } })).not.toThrow();
+        expect(() => parse({ '*.scss': { error: 500, target: null, warn: 300 } })).not.toThrow();
+    });
+
+    it('rejects a non-integer or non-positive target', () => {
+        expect(() => parse({ '*.scss': { error: 500, target: 0, warn: 300 } })).toThrow('analyze config: loc.files["*.scss"].target must be a positive integer');
+        expect(() => parse({ '*.scss': { error: 500, target: 1.5, warn: 300 } })).toThrow(/\.target must be a positive integer/);
+    });
+
+    it('rejects target > warn', () => {
+        expect(() => parse({ '*.scss': { error: 500, target: 301, warn: 300 } })).toThrow('analyze config: loc.files["*.scss"].target (301) must be at most loc.files["*.scss"].warn (300)');
     });
 
     it('rejects warn >= error', () => {
