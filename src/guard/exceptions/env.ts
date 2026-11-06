@@ -6,6 +6,7 @@ import { bottom, type ExceptionOrigin, type ExceptionsValue, join, refOfType, si
 
 import type { CalleeResolution, FunctionInfo, Summary, TransferContext } from '../kernel/types';
 
+
 type CallLike = ts.CallExpression | ts.NewExpression;
 
 type ExceptionsOverlayEntry = {
@@ -52,6 +53,7 @@ type Env = {
     // Boundary-gated modes only: a call whose origins all miss `origins` is handled by some ancestor.
     readonly unhandled?: Unhandled;
 };
+
 
 const originKey = (o: ExceptionOrigin): string => {
     return `${o.fileName}:${o.pos}`;
@@ -111,6 +113,7 @@ const bindingSymOf = (env: Env, cc: ts.CatchClause): ts.Symbol | undefined => {
 const isBindingRef = (env: Env, expr: ts.Expression, bindSym: ts.Symbol | undefined): boolean => {
     return bindSym !== undefined && ts.isIdentifier(expr) && env.checker.getSymbolAtLocation(expr) === bindSym;
 };
+
 
 export {
     bindingSymOf,

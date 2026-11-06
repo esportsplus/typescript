@@ -13,6 +13,7 @@ import { ORIGIN_CAP, originOf } from './value';
 import type { ExceptionOrigin } from './value';
 import { type FileSystemCallbacks, serverFS } from 'typescript/fs';
 
+
 // Thrown constructors we map to a concrete error class. Anything else (a local
 // subclass, `throw err`, `throw obj`) becomes `Error` — never TOP, which would
 // defeat instanceof discharge in the exceptions channel.
@@ -34,6 +35,7 @@ const MAX_FILE_BYTES = 512 * 1024;
 
 // Reachable-throw recursion bound (across same-file siblings and followed imports).
 const MAX_DEPTH = 6;
+
 
 // An import binding: the module it came from and the export it names.
 type ImportTarget = {
@@ -100,6 +102,7 @@ type LocatedTarget = {
     readonly target: ts.Node;
 };
 
+
 const createThrowIndex = (): ThrowIndex => {
     return {
         api: null,
@@ -138,6 +141,8 @@ const disposeThrowIndex = (index: ThrowIndex): void => {
     index.snapshots.length = 0;
     index.summaries.clear();
 };
+
+
 // Parsing
 
 function isMinified(text: string): boolean {
@@ -677,6 +682,7 @@ function computeSummary(index: ThrowIndex, realpath: string, exportName: string,
         classes: computeEscaping(index, located.realpath, located.sourceFile, located.fileIndex, target, MAX_DEPTH, new Set()),
     };
 }
+
 
 // Derive the throw summary for a third-party call keyed by (specifier, export,
 // member). Undefined when the backing `.js` is unresolvable/unscannable, the

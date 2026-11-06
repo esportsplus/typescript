@@ -5,7 +5,9 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt } from "~/lsp/diagnostics";
 import type { Diagnostic } from "~/guard/kernel/types";
 
+
 const URI = "file:///x.ts";
+
 
 function doc(text: string): TextDocument {
     return TextDocument.create(URI, "typescript", 1, text);

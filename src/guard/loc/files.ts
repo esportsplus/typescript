@@ -75,6 +75,7 @@ function glob(pattern: string): RegExp {
     return new RegExp('^' + source + '$');
 }
 
+
 // A key without glob characters or a slash is an extension (`scss`, `.scss`, `.module.scss`); a glob
 // without a slash matches the file name, one with a slash the path relative to the project root
 const compile = (files: unknown): Rule[] => {

@@ -1,7 +1,9 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+
 type TypeAssertionExpression = ESTree.TSAsExpression | ESTree.TSTypeAssertion;
+
 
 function isTypeAssertionExpression(node: ESTree.Node): node is TypeAssertionExpression {
   return node.type === "TSAsExpression" || node.type === "TSTypeAssertion";
@@ -35,6 +37,7 @@ function isForbiddenAssertionChain(node: TypeAssertionExpression): boolean {
 
   return assertionCount > 1 && hasNonConstAssertion;
 }
+
 
 /** Disallow nested TypeScript type assertions, while permitting chains made only of const assertions. */
 export const noChainedTypeAssertionsRule = defineRule({

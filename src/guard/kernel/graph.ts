@@ -11,6 +11,7 @@ import type {
     OverlaySet,
 } from './types';
 
+
 // Channel-independent facts about one call site, computed once and cached. The
 // per-channel overlay lookup is layered on top in `resolveCall`.
 type CallCore  = {
@@ -21,6 +22,7 @@ type CallCore  = {
     // value (a parameter/variable holding a function), or an abstract method.
     readonly unresolved: boolean;
 };
+
 
 const buildCallGraph = (
     program: ts.Program,

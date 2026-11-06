@@ -4,10 +4,12 @@ import { analyzeFixture } from "./harness";
 
 import type { Diagnostic } from "~/guard/kernel/types";
 
+
 const RISKY = `async function load(): Promise<string> { throw new TypeError('x'); }
 async function safe(): Promise<string> { return 'ok'; }
 function report(error: unknown): void { void error; }
 `;
+
 
 function swallows(source: string): ReadonlyArray<Diagnostic> {
     return analyzeFixture({ "a.ts": RISKY + source }).filter((d) =>

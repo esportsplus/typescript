@@ -2,10 +2,12 @@ import * as ts from '../adapter';
 
 import type { FunctionLike } from './types';
 
+
 type UnwrapOptions = {
     assertions?: boolean;
     awaits?: boolean;
 };
+
 
 function shouldUnwrap(expr: ts.Expression, options: UnwrapOptions): boolean {
     return (
@@ -17,6 +19,7 @@ function shouldUnwrap(expr: ts.Expression, options: UnwrapOptions): boolean {
         (options.awaits === true && ts.isAwaitExpression(expr))
     );
 }
+
 
 const bodyOf = (node: ts.Node): ts.Node | undefined => {
     return (node as { body?: ts.Node }).body;
@@ -93,5 +96,6 @@ const unwrap = (
 
     return unwrapped;
 };
+
 
 export { bodyOf, constituents, hasModifier, isAwaited, paramSymbols, unwrap };

@@ -4,6 +4,7 @@ import { isFunctionLike } from '../kernel/ids';
 import { bindingSymOf, type Env, isBindingRef } from './env';
 import { type ExceptionsValue, subtract, TOP_KEY } from './value';
 
+
 // What a try body leaks through its catch: the try escapes minus what the catch discharges.
 const catchRemainder = (
     env: Env,
@@ -14,6 +15,7 @@ const catchRemainder = (
     let bindSym = bindingSymOf(env, cc) ?? binding;
     return { bindSym, rem: subtract(tryEsc, dischargedKeys(env, cc, tryEsc, bindSym)) };
 };
+
 
 // The try keys minus what the catch rethrows. Bare rethrows under `instanceof` narrowing rethrow
 // only the consistent types; unconditional/unresolvable rethrows rethrow everything.
@@ -225,5 +227,6 @@ function isSubclassOf(c: ts.Type, base: ts.Type, seen = new Set<ts.Type>()): boo
     seen.add(c);
     return ((c as ts.InterfaceType).getBaseTypes() ?? []).some((b) => isSubclassOf(b, base, seen));
 }
+
 
 export { catchRemainder };

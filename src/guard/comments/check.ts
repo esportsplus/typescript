@@ -122,6 +122,7 @@ const check = (program: ts.Program, raw: unknown): Diagnostic[] => {
     return diagnostics;
 };
 
+
 function group(comments: Comment[]): Group[] {
     let groups: Group[] = [],
         open: Group | undefined;
@@ -169,6 +170,7 @@ function literals(sf: ts.SourceFile): Map<number, number> {
 
     return out;
 }
+
 
 const scan = (sf: ts.SourceFile, starts: number[]): Comment[] => {
     let comments: Comment[] = [],

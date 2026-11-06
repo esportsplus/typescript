@@ -11,6 +11,8 @@ import {
 	resolvedTypeMatches,
 	type TypeAliasEnvironment,
 } from "../shared/type-alias-resolution";
+
+
 type ParameterOwner =
 	| ESTree.ArrowFunctionExpression
 	| ESTree.Function
@@ -19,6 +21,7 @@ type ParameterOwner =
 	| ESTree.TSConstructorType
 	| ESTree.TSFunctionType
 	| ESTree.TSMethodSignature;
+
 
 /** Ban the broad object type on function inputs, including local aliases to object. */
 export const noObjectParametersRule = defineRule({

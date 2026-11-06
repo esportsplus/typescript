@@ -45,9 +45,11 @@ function elements(cursor: Cursor, keys: string[]): void {
     cursor.at++;
 }
 
+
 const isRecord = (value: unknown): value is Record<string, unknown> => {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 };
+
 
 function members(cursor: Cursor, keys: string[]): void {
     cursor.at++;

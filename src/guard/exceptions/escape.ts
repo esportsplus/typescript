@@ -16,6 +16,7 @@ import { bottom, type ExceptionsValue, join, originOf, single, withOrigin } from
 
 import type { CalleeResolution } from '../kernel/types';
 
+
 // Does not descend into nested function bodies (their own graph nodes). A bare rethrow of
 // `binding` (the enclosing catch variable) contributes nothing: the try remainder carries it.
 const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): ExceptionsValue => {
@@ -69,6 +70,7 @@ const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): Exce
     return acc;
 };
 
+
 function tryEscape(env: Env, node: ts.TryStatement, binding: ts.Symbol | undefined): ExceptionsValue {
     let result = escapeOf(env, node.tryBlock, binding);
     if (node.catchClause) {
@@ -83,6 +85,7 @@ function tryEscape(env: Env, node: ts.TryStatement, binding: ts.Symbol | undefin
 
     return result;
 }
+
 
 const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
     let cached = env.callCache?.get(call);
@@ -117,6 +120,7 @@ const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
     env.callCache?.set(call, v);
     return v;
 };
+
 
 function joinFunctionArgs(env: Env, res: CalleeResolution, index: number, v: ExceptionsValue): ExceptionsValue {
     for (let f of res.functionArgs.get(index) ?? []) {
@@ -211,5 +215,6 @@ function detectParamCall(env: Env, call: CallLike): void {
         env.fromCallbacks.add(idx);
     }
 }
+
 
 export { callEscape, escapeOf };

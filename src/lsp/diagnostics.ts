@@ -4,9 +4,11 @@ import type { CodeAction, DiagnosticRelatedInformation, Hover, Diagnostic as Lsp
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import type { Diagnostic as AnalyzeDiagnostic, SourceLocation } from '../guard/kernel/types';
 
+
 // Resolves an analyze absolute file path to the client's open document, so ranges
 // come from the exact buffer the editor holds (and its URI matches the client's).
 export type DocumentResolver = (fileName: string) => TextDocument | undefined;
+
 
 // An analyze SourceLocation carries 1-based line/column for display plus absolute
 // pos/end offsets. LSP wants 0-based positions; prefer the open document's
@@ -40,6 +42,7 @@ function toLspDiagnostic(diagnostic: AnalyzeDiagnostic, severity: DiagnosticSeve
         source: 'analyze',
     };
 }
+
 
 // Group findings by their anchor file, mapping each to LSP form. Each finding's
 // squiggle severity comes from `severityOf` (its own level capped by its channel's).
@@ -120,5 +123,6 @@ const codeActionsAt = (
 
     return actions;
 };
+
 
 export { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt };

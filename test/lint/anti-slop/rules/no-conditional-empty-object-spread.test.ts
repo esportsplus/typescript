@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 
 import { noConditionalEmptyObjectSpreadRule } from "../../../../src/lint/anti-slop/rules/no-conditional-empty-object-spread";
 
+
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
 const error = { messageId: "avoid" };

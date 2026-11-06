@@ -232,6 +232,7 @@ const classifyFlags = (args: string[]): Flags => {
     return flags;
 };
 
+
 function collectMaps(dir: string, results: string[]): void {
     for (let entry of fs.readdirSync(dir, { withFileTypes: true })) {
         let full = path.join(dir, entry.name);
@@ -418,9 +419,11 @@ async function emit(tsconfig: string, fileNames: string[], transformedFiles: Map
     }
 }
 
+
 const isPlugin = (value: unknown): value is Plugin => {
     return typeof value === 'object' && value !== null && 'transform' in value && typeof (value as Plugin).transform === 'function';
 };
+
 
 // The project's resolved options with the layout flags given on the command line applied, as tsc.js
 // applies them
@@ -457,6 +460,7 @@ function link(source: string, target: string): void {
         fs.copyFileSync(source, target);
     }
 }
+
 
 const loadPlugins = async (configs: PluginConfig[], root: string): Promise<Plugin[]> => {
     let plugins: Plugin[] = [],
@@ -574,12 +578,14 @@ const projectPath = (args: string[]): string | null => {
     return null;
 };
 
+
 async function rewrite(files: string[], config: Config): Promise<void> {
     let stop = timing('rewrite specifiers');
 
     await specifiers.rewrite(files, config);
     stop(`over ${files.length} emitted files`);
 }
+
 
 const runAnalyze = (tsconfig: string, program?: Program, checker?: Checker): void => {
     let config;
@@ -626,6 +632,7 @@ const runAnalyze = (tsconfig: string, program?: Program, checker?: Checker): voi
     }
 };
 
+
 // `tsconfig` is the project whose emit is post-processed, or null when tsc.js emits nothing to rewrite;
 // `linted` is the project linted once tsc.js succeeds, or null when none is
 function passthrough(tsconfig: string | null, linted: string | null): void {
@@ -659,6 +666,7 @@ async function settle(code: number, linted: string | null, args: string[]): Prom
         : code);
 }
 
+
 const resolvePluginConfigs = (tsconfig: string): PluginConfig[] => {
     let plugins = readPlugins(tsconfig);
 
@@ -670,6 +678,7 @@ const resolvePluginConfigs = (tsconfig: string): PluginConfig[] => {
         (p: unknown): p is PluginConfig => typeof p === 'object' && p !== null && 'transform' in p
     );
 };
+
 
 // Emits with --listEmittedFiles so exactly the files this run wrote are post-processed; the listing
 // is consumed here and every other line of output passes through

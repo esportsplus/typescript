@@ -1,7 +1,9 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+
 const FORBIDDEN_SYMBOL_NAME = "shape";
+
 
 function containsForbiddenSymbolName(name: string): boolean {
   return name.toLowerCase().includes(FORBIDDEN_SYMBOL_NAME);
@@ -13,6 +15,7 @@ function isBorrowedMemberName(node: ESTree.Node): boolean {
   if (parent === null || parent.type !== "MemberExpression") return false;
   return parent.property === node && parent.computed === false;
 }
+
 
 /** Ban the case-insensitive substring "shape" in every JavaScript and TypeScript symbol name. */
 export const noForbiddenTermInSymbolNamesRule = defineRule({

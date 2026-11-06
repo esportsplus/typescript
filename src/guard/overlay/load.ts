@@ -10,6 +10,7 @@ import type {
     OverlaySet,
 } from '../kernel/types';
 
+
 // Namespace-like globals whose members read as `Global.member` instead of
 // `Interface#method`. The `Constructor` suffix on the declaring interface
 // (e.g. NumberConstructor) is stripped before this check, so `Number.parseInt`
@@ -31,6 +32,7 @@ const KNOWN_NAMESPACES = new Set([
 // them; searching `global` last closes that gap regardless of hint kind.
 const GLOBAL_SECTION = 'global';
 
+
 // A section's symbol->entry table, and a channel's section tables.
 type SectionTable = Map<string, unknown>;
 type ChannelTable = Map<string, SectionTable>;
@@ -41,6 +43,7 @@ type MergedOverlay  = {
     readonly channels: ReadonlyMap<string, ChannelTable>;
     entry(channel: string, section: string, key: string): unknown;
 };
+
 
 function parseJsonc(name: string, text: string): Record<string, unknown> {
     let parsed: unknown;
@@ -95,6 +98,7 @@ function mergeSections(
     }
 }
 
+
 // Merge overlay files in precedence order (later wins). A file is either a
 // bundle (has `overlay`) or a bare exceptions section map.
 const mergeOverlayData = (
@@ -107,6 +111,7 @@ const mergeOverlayData = (
         })),
     );
 };
+
 
 function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverlay {
     let channels = new Map<string, ChannelTable>(),
@@ -151,6 +156,8 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
         },
     };
 }
+
+
 // Key format (pure — directly testable)
 
 // Build the overlay key. Discriminator: a namespace-like parent (JSON, Math,
@@ -169,6 +176,7 @@ const overlayKey = (
         ? `${parentName}.${memberName}`
         : `${parentName}#${memberName}`;
 };
+
 
 function stripConstructor(name: string): string {
     return name.endsWith('Constructor')
@@ -191,6 +199,7 @@ function declaredParentName(symbol: ts.Symbol): string | undefined {
     return undefined;
 }
 
+
 // Section-name convention: a lib file `lib.<x>[.<sub>].d.ts` collapses to
 // `lib.<x>` (so `lib.es2015.core.d.ts` -> `lib.es2015`). A node type/module
 // file `<mod>.d.ts` under @types/node (or a `node:` module) -> `node:<mod>`.
@@ -198,6 +207,7 @@ type SourceHint  = {
     kind: 'lib' | 'node' | 'other';
     section: string | undefined;
 };
+
 
 function sourceHint(symbol: ts.Symbol): SourceHint {
     for (let decl of ts.symbolDeclarations(symbol)) {
@@ -270,12 +280,15 @@ function findInGlobal(
 
     return undefined;
 }
+
+
 // Loading
 
 const HERE = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 
 const shippedOverlayCache = new Map<string, OverlayFile>();
 let mergedOverlayCache: MergedOverlay | undefined;
+
 
 function readShippedOverlay(file: string): OverlayFile {
     let cached = shippedOverlayCache.get(file);
@@ -289,6 +302,7 @@ function readShippedOverlay(file: string): OverlayFile {
 
     return cached;
 }
+
 
 // Load the shipped, built-in platform model. There is no user overlay: models
 // are internal, and `sourceHint` + the `global` fallback do all the gating.

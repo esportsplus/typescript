@@ -21,12 +21,14 @@ import { heldSignalNames, type HeldSignals } from './signal';
 import { checkTimeout } from './timeout';
 import { type AsyncValue, bottom, equals, promise, widen } from './value';
 
+
 // The async aggregators whose input decides fan-out width, and whose result is a
 // promise ownership moves into.
 const AGGREGATORS = new Set(['all', 'allSettled', 'race', 'any']);
 
 // Tuple element flags that make a tuple's length unbounded (Rest | Variadic).
 const UNBOUNDED_TUPLE_FLAGS = 12;
+
 
 // Per-diagnose working state shared by the ownership/fan-out walk.
 type Env  = {
@@ -41,6 +43,8 @@ type Env  = {
     readonly held: HeldSignals;
     readonly promiseTypes: Map<number, boolean>;
 };
+
+
 // Promise typing
 
 // Whether the nearest enclosing function is async — `await` is only a valid fix
@@ -414,6 +418,7 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
 
     ts.forEachChild(body, visit);
 }
+
 
 const createAsyncChannel = (): Channel<AsyncValue> => {
     let heldByFunction = new Map<FunctionInfo, HeldSignals>();

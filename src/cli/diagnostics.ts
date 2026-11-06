@@ -24,7 +24,9 @@ const BACKSLASH_REGEX = /\\/g;
 
 const TRAILING_NEWLINE_REGEX = /\r?\n$/;
 
+
 type SourceInfo = { lineStarts: readonly number[]; text: string | undefined };
+
 
 function categoryColor(category: DiagnosticCategory): string {
     switch (category) {

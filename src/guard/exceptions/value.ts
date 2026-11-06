@@ -3,6 +3,7 @@ import * as ts from '../adapter';
 import { constituents } from '../kernel/ast';
 import { locationOf } from '../kernel/ids';
 
+
 // One `throw` site a type escaped from: enough to render and jump to it inline.
 type ExceptionOrigin  = {
     readonly fileName: string;
@@ -23,6 +24,7 @@ type ExceptionsValue  = {
     readonly origins: ReadonlyMap<string, ReadonlyArray<ExceptionOrigin>>; // key -> throw sites
 };
 
+
 // Reserved key/display for `any`/`unknown` thrown values, which collapse to TOP.
 const TOP_KEY = '\u0000top';
 
@@ -38,6 +40,7 @@ const NO_ORIGINS: ReadonlyMap<
     string,
     ReadonlyArray<ExceptionOrigin>
 > = new Map();
+
 
 function originId(o: ExceptionOrigin): string {
     return `${o.fileName}:${o.pos}`;
@@ -69,6 +72,7 @@ function mergeOrigins(
 
     return m;
 }
+
 
 const bottom = (): ExceptionsValue => {
     return { origins: NO_ORIGINS, top: false, types: new Map() };
@@ -197,10 +201,12 @@ const originOf = (
     };
 };
 
+
 function basename(p: string): string {
     let i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
     return i >= 0 ? p.slice(i + 1) : p;
 }
+
 
 // Canonical identity for a single (non-union) type: `<decl-file-basename>:<qname>`
 // from its symbol (stable across runs and serializable), falling back to the

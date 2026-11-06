@@ -2,6 +2,7 @@ import * as ts from '../adapter';
 
 import type { FunctionInfo, FunctionLike, SourceLocation } from './types';
 
+
 const FUNCTION_LIKE_KINDS = new Set<ts.SyntaxKind>([
     ts.SyntaxKind.FunctionDeclaration,
     ts.SyntaxKind.FunctionExpression,
@@ -12,10 +13,12 @@ const FUNCTION_LIKE_KINDS = new Set<ts.SyntaxKind>([
     ts.SyntaxKind.Constructor,
 ]);
 
+
 // Narrow any node to the FunctionLike union the kernel treats as a graph node.
 const isFunctionLike = (node: ts.Node): node is FunctionLike => {
     return FUNCTION_LIKE_KINDS.has(node.kind);
 };
+
 
 // Best-effort display name for a function-like node.
 function functionName(node: FunctionLike): string {
@@ -60,6 +63,7 @@ function functionId(
 ): string {
     return `${sourceFile.fileName}:${node.getStart(sourceFile)}`;
 }
+
 
 const makeFunctionInfo = (
     node: FunctionLike,

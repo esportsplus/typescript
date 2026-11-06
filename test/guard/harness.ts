@@ -24,6 +24,7 @@ type AnalyzeOptions = {
     nodeTypes?: boolean;
 };
 
+
 function toFlatConfig(channels: Record<string, unknown>): Record<string, unknown> {
     let flat: Record<string, unknown> = {};
 

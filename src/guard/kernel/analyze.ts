@@ -28,6 +28,7 @@ import type {
 } from './types';
 import type { ThrowIndex } from '../exceptions/derive';
 
+
 type AnalyzeResult  = {
     readonly diagnostics: ReadonlyArray<Diagnostic>;
     // Files read from disk outside the program (the assets `loc` discovers and every path it probed).
@@ -112,6 +113,7 @@ const analyzeProgram = (
         }
     }
 };
+
 
 // complexity and crap score the same functions, so one measuring pass serves both
 function measured(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): FileRuleResult {
@@ -256,6 +258,7 @@ function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: Reado
 
     return { diagnostics, inputs: [...inputs].sort() };
 }
+
 
 // Build a Program from the config's tsconfig, then analyze it — the CLI path.
 const analyze = (config: AnalyzeConfig): AnalyzeResult => {

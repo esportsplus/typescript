@@ -17,6 +17,7 @@ const expression = {
     }
 };
 
+
 const inRange = (ranges: Range[], start: number, end: number): boolean => {
     for (let i = 0, n = ranges.length; i < n; i++) {
         let r = ranges[i];
@@ -28,6 +29,7 @@ const inRange = (ranges: Range[], start: number, end: number): boolean => {
 
     return false;
 };
+
 
 const property = {
     path: (node: Expression): string | null => {
@@ -47,6 +49,7 @@ const property = {
         return null;
     }
 };
+
 
 const test = (node: Node, fn: (n: Node) => boolean): boolean => {
     if (fn(node)) {

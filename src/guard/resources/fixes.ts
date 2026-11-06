@@ -5,6 +5,7 @@ import { type Acquire, type Env, hasDispose } from './env';
 
 import type { DiagnosticFix } from '../kernel/types';
 
+
 // Replace `const`/`let` with `using` for a sync-Disposable acquire; the source-text check guards
 // against a flag/source mismatch.
 const usingFix = (env: Env, call: CallLike): DiagnosticFix | undefined => {
@@ -37,6 +38,7 @@ const usingFix = (env: Env, call: CallLike): DiagnosticFix | undefined => {
     };
 };
 
+
 // Unknown/async release yields no text (no fix).
 function releaseText(env: Env, acq: Acquire, name: string, call: CallLike): string | undefined {
     if (acq.releasedBy) {
@@ -57,6 +59,7 @@ function lineStartOf(text: string, pos: number): number {
 
     return start;
 }
+
 
 // Wrap the statements after the acquire (to the end of its block) in try/finally with the
 // synthesized release, indented to match the acquire.
@@ -100,5 +103,6 @@ const tryFinallyFix = (
         title: 'Wrap in try/finally',
     };
 };
+
 
 export { tryFinallyFix, usingFix };

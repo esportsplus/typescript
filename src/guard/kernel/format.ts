@@ -2,6 +2,7 @@ import * as NodePath from 'node:path';
 
 import type { Diagnostic } from './types';
 
+
 function rel(projectRoot: string, fileName: string): string {
     let r = NodePath.relative(projectRoot, fileName);
     return r === '' || r.startsWith('..')
@@ -29,6 +30,7 @@ function formatDiagnostic(
         .join('\n');
     return `${head}\n${chain}`;
 }
+
 
 const formatDiagnostics = (
     diagnostics: ReadonlyArray<Diagnostic>,

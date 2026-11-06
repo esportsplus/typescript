@@ -1,6 +1,8 @@
 import type { ESTree } from "@oxlint/plugins";
 
+
 type VisitorKeys = Readonly<Record<string, readonly string[]>>;
+
 
 function isNode(value: unknown): value is ESTree.Node {
 	return (
@@ -31,6 +33,7 @@ function collectInferTypeParameterNames(
 		}
 	}
 }
+
 
 /** Collect type binders that are in scope at a node and can shadow module aliases. */
 export const lexicalTypeParameterNames = (

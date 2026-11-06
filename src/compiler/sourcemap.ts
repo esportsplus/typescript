@@ -1,5 +1,6 @@
 import { lineOfPosition } from './position';
 
+
 type Edit = {
     end: number;
     newText: string;
@@ -190,6 +191,7 @@ function resolveGeneration(anchors: OffsetAnchor[], offset: number): number {
     return found.beforeStart;
 }
 
+
 const resolveOffset = (mapping: PositionMapping, offset: number): number => {
     let generations = mapping.generations,
         result = offset;
@@ -200,6 +202,7 @@ const resolveOffset = (mapping: PositionMapping, offset: number): number => {
 
     return result;
 };
+
 
 function resolveOffsets(mapping: PositionMapping): (offset: number) => number {
     let cursors = mapping.generations.map(() => 0);

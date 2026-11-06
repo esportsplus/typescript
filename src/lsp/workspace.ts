@@ -11,7 +11,9 @@ import type { AnalyzeResult } from '../guard/kernel/analyze';
 import type { ThrowIndex } from '../guard/exceptions/derive';
 import type { AnalyzeConfig } from '../guard/kernel/types';
 
+
 type Snapshot = ReturnType<ts.API['createSnapshot']>;
+
 
 // Owns one long-lived native compiler session for a project and re-runs analyze's
 // whole-project analysis against its incrementally-updated program. The API/snapshot
@@ -100,5 +102,6 @@ class AnalyzeWorkspace {
         this.api.close();
     }
 }
+
 
 export { AnalyzeWorkspace };

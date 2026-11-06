@@ -4,12 +4,14 @@ import { PACKAGE_NAME } from '../../constants';
 import checkers from '../checker';
 import path from 'path';
 
+
 type BuiltProgram = {
     program: ts.Program;
     checker: ts.Checker;
     // The snapshot/api own the compiler server; dispose once analysis is done.
     dispose(): void;
 };
+
 
 // Build a host Program + Checker from a tsconfig via the native sync API. The
 // returned `dispose` must be called after all analysis is finished (the

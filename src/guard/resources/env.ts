@@ -8,6 +8,7 @@ import type { ResourcesValue } from './value';
 
 import type { CalleeResolution, FunctionInfo, Summary, TransferContext } from '../kernel/types';
 
+
 // The raw per-symbol overlay entry (see overlay/base/resources.jsonc). `releasedBy` is a
 // free function/sibling call by bare name, or a method on the tracked value as "#close";
 // `pairKey` lists argument indices that must match between acquire and release.
@@ -38,6 +39,7 @@ type Env = {
     readonly resolveExceptions: (call: CallLike) => CalleeResolution;
     readonly summaryOf: (fn: FunctionInfo) => Summary<ResourcesValue>;
 };
+
 
 const refsSym = (env: Env, expr: ts.Expression, sym: ts.Symbol): boolean => {
     let e = strip(expr);
@@ -165,6 +167,7 @@ const makeEnv = (
         summaryOf: ctx.summaryOf,
     };
 };
+
 
 export {
     type Acquire,

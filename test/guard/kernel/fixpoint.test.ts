@@ -5,10 +5,12 @@ import { runChannel } from "~/guard/kernel/fixpoint";
 
 import type { Channel, Diagnostic } from "~/guard/kernel/types";
 
+
 interface Growable {
     readonly count: number;
     readonly top: boolean;
 }
+
 
 let built: BuiltAnalysis | undefined;
 

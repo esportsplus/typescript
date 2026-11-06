@@ -6,6 +6,7 @@ import path from "node:path";
 import { AnalyzeWorkspace } from "~/lsp/workspace";
 import { createFixtureDir } from "../cli/fixtures";
 
+
 const TSCONFIG = {
     compilerOptions: { lib: ["esnext"], module: "esnext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, strict: true, target: "esnext", types: [] as string[] },
     include: ["src"],

@@ -10,6 +10,7 @@ import { visibleTypeAlias } from "../shared/type-alias-resolution";
 
 import type { ESTree } from "@oxlint/plugins";
 
+
 const typeNodeKinds: ReadonlySet<string> = new Set([
 	"JSDocNonNullableType",
 	"JSDocNullableType",
@@ -49,6 +50,7 @@ const typeNodeKinds: ReadonlySet<string> = new Set([
 	"TSUnknownKeyword",
 	"TSVoidKeyword",
 ]);
+
 
 function isTypeNode(node: ESTree.Node): node is ESTree.TSType {
 	return typeNodeKinds.has(node.type);
@@ -103,6 +105,7 @@ function shouldReportType(node: ESTree.TSType, environment: TypeEnvironment): bo
 
 	return true;
 }
+
 
 /** Disallow object-dictionary contracts whose direct value type is an unsafe escape hatch. */
 export const noUnsafeDictionaryTypeRule = defineRule({

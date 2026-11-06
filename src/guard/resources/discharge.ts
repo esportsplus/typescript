@@ -5,7 +5,9 @@ import { type Acquire, callCanThrow, type Env, refsSym, refsSymDeep, type Resour
 import { bodyOf } from '../kernel/ast';
 import { isFunctionLike } from '../kernel/ids';
 
+
 type Outcome = 'safe' | 'leak' | 'degrade';
+
 
 const DISPOSE_METHODS = new Set(['close', 'destroy', 'disconnect', 'dispose', 'release', 'unsubscribe']);
 
@@ -13,6 +15,7 @@ const FREE_RELEASERS = new Set(['clearImmediate', 'clearInterval', 'clearTimeout
 
 // Container/escape methods that make a tracked value opaque (v1 stops tracking).
 const OPAQUE_METHODS = new Set(['add', 'append', 'enqueue', 'push', 'set', 'unshift']);
+
 
 function isDischargeCall(
     expr: ts.Node,
@@ -61,6 +64,7 @@ function isDischargeCall(
 
     return false;
 }
+
 
 function isDischargeOf(env: Env, expr: ts.Node, sym: ts.Symbol, acq: Acquire | undefined): boolean {
     return isDischargeCall(expr, acq, (e) => refsSym(env, e, sym));
@@ -192,6 +196,7 @@ function releasedInClosure(env: Env, sym: ts.Symbol, acq: Acquire | undefined, b
     );
 }
 
+
 const handleOutcome = (env: Env, acq: Acquire, sym: ts.Symbol, declStmt: ts.Node, block: ts.Block, body: ts.Node): Outcome => {
     if (
         finallyDischarges(env, sym, acq, declStmt, body) ||
@@ -204,6 +209,7 @@ const handleOutcome = (env: Env, acq: Acquire, sym: ts.Symbol, declStmt: ts.Node
     return hasOpaqueUse(env, sym, body) ? 'degrade' : 'leak';
 };
 
+
 // Presence-based (v1): any discharging/transfer use marks ownership, the conservative direction
 // for silencing callers. A bare `return param` hands the resource back to the still-accountable caller.
 function ownsParam(env: Env, sym: ts.Symbol, body: ts.Node): boolean {
@@ -215,6 +221,7 @@ function ownsParam(env: Env, sym: ts.Symbol, body: ts.Node): boolean {
         return ts.isBinaryExpression(n) && isTransferExpr(env, n, sym);
     });
 }
+
 
 const computeOwnership = (env: Env): Set<number> => {
     let body = bodyOf(env.fn.node),
@@ -232,5 +239,6 @@ const computeOwnership = (env: Env): Set<number> => {
 
     return owned;
 };
+
 
 export { computeOwnership, handleOutcome, isDischargeCall };

@@ -33,6 +33,7 @@ function add(map: Map<string, Unit[]>, key: string, unit: Unit): void {
     }
 }
 
+
 const check = (program: ts.Program, options: unknown): Diagnostic[] => {
     let clones: Unit[][] = [],
         diagnostics: Diagnostic[] = [],
@@ -84,6 +85,7 @@ const check = (program: ts.Program, options: unknown): Diagnostic[] => {
 
     return diagnostics;
 };
+
 
 function collect(sf: ts.SourceFile, min: number, groups: Map<string, Unit[]>): void {
     let visit = (node: ts.Node): undefined => {
@@ -159,6 +161,7 @@ function describe(unit: Unit): string {
     return unit.function ? 'function body' : 'block';
 }
 
+
 // Identifiers are numbered by first appearance within the unit, so a renamed
 // copy matches while `a + a` still differs from `a + b`. Literals keep only their
 // kind. Unary operators are fields, not child tokens, so `!x` and `-x` need them read.
@@ -201,6 +204,7 @@ const fingerprint = (body: ts.Node, exact = false): string => {
 
     return createHash('sha1').update(parts.join(' ')).digest('base64');
 };
+
 
 function isLiteral(kind: SyntaxKind): boolean {
     return (kind >= SyntaxKind.FirstLiteralToken && kind <= SyntaxKind.LastLiteralToken)

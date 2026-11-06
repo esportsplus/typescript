@@ -4,7 +4,9 @@ import { resolveVariable } from "../shared/scope";
 
 import type { ESTree, SourceCode } from "@oxlint/plugins";
 
+
 const moduleMockMethods = new Set(["doMock", "mock", "unstable_mockModule"]);
+
 
 function importedName(node: ESTree.Node): string | null {
   if (node.type !== "ImportSpecifier") return null;
@@ -55,6 +57,7 @@ function moduleMockCall(sourceCode: SourceCode, callee: ESTree.Expression): bool
           : null;
   return method !== null && moduleMockMethods.has(method);
 }
+
 
 /** Ban test framework module mocking in favor of real dependency seams. */
 export const noModuleMockingRule = defineRule({

@@ -9,11 +9,13 @@ import type {
     TransferContext,
 } from './types';
 
+
 // After this many rounds an SCC folds new values toward top via `widen`.
 const WIDEN_AFTER = 3;
 
 // Hard backstop so a misbehaving channel can never spin forever.
 const MAX_ROUNDS = 12;
+
 
 function setsEqual(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
     if (a.size !== b.size) {
@@ -113,6 +115,7 @@ function tarjanSccs(
 
     return sccs;
 }
+
 
 const runChannel = <V>(
     analysis: Analysis,

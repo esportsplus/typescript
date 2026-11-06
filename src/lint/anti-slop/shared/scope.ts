@@ -1,5 +1,6 @@
 import type { ESTree, Scope, SourceCode, Variable } from "@oxlint/plugins";
 
+
 /** Resolve an identifier to its binding by walking lexical scopes upward. */
 export const resolveVariable = (
 	sourceCode: SourceCode,

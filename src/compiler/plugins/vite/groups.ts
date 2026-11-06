@@ -15,6 +15,7 @@ function interposed(registry: Registry, from: number, to: number, entries: Set<o
     return false;
 }
 
+
 // Runs of adjacent hosts of one project with no foreign transform between them. A wrapped host ends
 // its run and compiles for it, so its wrapper's work wraps the compile; otherwise the first does.
 const partition = (registry: Registry): Map<Host, Group> => {

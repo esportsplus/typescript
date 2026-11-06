@@ -20,6 +20,7 @@ import { bottom, equals, type ExceptionsValue, isEmpty, originsOf, render, subtr
 
 import type { Channel, DiagnoseContext, Diagnostic, Summary, TransferContext } from '../kernel/types';
 
+
 // Exposed for peer channels (resources) that consult exception behavior.
 const overlayThrows = (entry: unknown): boolean => {
     let e = (entry ?? {}) as ExceptionsOverlayEntry;
@@ -170,5 +171,6 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
         widen,
     };
 };
+
 
 export { createExceptionsChannel, overlayThrows };

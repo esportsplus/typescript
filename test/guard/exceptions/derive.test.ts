@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { createThrowIndex, type DerivedSummary, deriveThrows, disposeThrowIndex, type ThrowIndex } from "~/guard/exceptions/derive";
 
+
 const IMPORTER = path.resolve(import.meta.dirname, "../../fixtures/importer.js");
 
 let index: ThrowIndex = createThrowIndex();

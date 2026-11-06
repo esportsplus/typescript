@@ -7,6 +7,7 @@ import {
 	type TypeAliasEnvironment as LexicalTypeAliasEnvironment,
 } from "./type-alias-resolution";
 
+
 const BUILT_INS = new Set([
 	"Record",
 	"Readonly",
@@ -19,6 +20,7 @@ const BUILT_INS = new Set([
 ]);
 
 const TRANSPARENT_WRAPPERS = new Set(["Readonly", "Partial", "Required", "NonNullable"]);
+
 
 type TypeAliasEnvironment = ReadonlyMap<string, ESTree.TSType>;
 
@@ -48,12 +50,14 @@ export type TypeEnvironment = {
 	readonly typeAliases: LexicalTypeAliasEnvironment;
 };
 
+
 function declaredStatement(statement: ESTree.Statement): ESTree.Node | null {
 	return statement.type === "ExportNamedDeclaration" ||
 		statement.type === "ExportDefaultDeclaration"
 		? (statement.declaration ?? null)
 		: statement;
 }
+
 
 export const createTypeEnvironment = (
 	program: ESTree.Program,
@@ -74,6 +78,7 @@ export const createTypeEnvironment = (
 		typeAliases: createTypeAliasEnvironment(program, visitorKeys),
 	};
 };
+
 
 function typeReferenceName(type: ESTree.TSTypeReference): string | null {
 	return type.typeName.type === "Identifier" ? type.typeName.name : null;
@@ -300,6 +305,7 @@ function dictionaryValueTypes(
 	return dictionaryValueTypes(alias.typeAnnotation, environment, nextSubstitutions, nextResolving);
 }
 
+
 export const classifyUnsafeDictionaryValue = (
 	valueType: ESTree.TSType,
 	environment: TypeEnvironment,
@@ -374,6 +380,7 @@ export const classifyWideningTarget = (
 	// Without type parameters there is nothing to substitute
 	return classifyAliasBroadTarget(alias.typeAnnotation, environment, new Map(), new Set([name]));
 };
+
 
 function hasBroadRecordKey(
 	type: ESTree.TSTypeReference,
@@ -490,6 +497,7 @@ function classifyAliasBroadTarget(
 		nextResolving,
 	);
 }
+
 
 export const isKnownEvidenceExpression = (expression: ESTree.Expression): boolean => {
 	let current = expression;

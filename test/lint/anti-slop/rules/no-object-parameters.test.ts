@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 
 import { noObjectParametersRule } from "../../../../src/lint/anti-slop/rules/no-object-parameters";
 
+
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
 const error = { messageId: "objectParameter" };

@@ -36,6 +36,7 @@ const count = (text: string): number => {
     return text.charCodeAt(text.length - 1) === 10 ? lines - 1 : lines;
 };
 
+
 // The file's LOC finding, if any, then one finding per line wider than `width`
 function diagnose(fileName: string, text: string, limits: Limits, width: number, pattern?: string): Diagnostic[] {
     let diagnostics = wide(fileName, text, width, pattern),
@@ -126,6 +127,7 @@ function wide(fileName: string, text: string, width: number, pattern?: string): 
 
     return diagnostics;
 }
+
 
 // TS/JS files use the top-level limits unless a configured pattern matches them; any other file the
 // project imports is checked only when one does

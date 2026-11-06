@@ -9,6 +9,7 @@ import { bottom, type ExceptionsValue, isEmpty, join, ORIGIN_CAP, render } from 
 
 import type { Diagnostic, DiagnosticFix, DiagnosticRelated, FunctionLike, SourceLocation } from '../kernel/types';
 
+
 // How a handler discards the error: no statements, only logger calls, or a final return of an empty value.
 type Shape =
     | { readonly kind: 'empty' }
@@ -21,6 +22,7 @@ type Site = {
     readonly node: ts.Node;
     readonly value: ExceptionsValue;
 };
+
 
 const CHAIN_METHODS = new Set(['catch', 'finally', 'then']);
 
@@ -354,6 +356,7 @@ function verb(shape: Shape, subject: string, value: ExceptionsValue): string {
 
     return `${subject} turns ${types} into \`${shape.value}\``;
 }
+
 
 // Flag handlers that turn a known failure into silence: a `catch` or promise rejection handler that is
 // empty, only logs, or returns an empty value, around a call the channel knows can throw.

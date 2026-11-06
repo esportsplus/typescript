@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 
 import { noReflectApplyRule } from "../../../../src/lint/anti-slop/rules/no-reflect-apply";
 
+
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
 const error = { messageId: "reflectApply" };

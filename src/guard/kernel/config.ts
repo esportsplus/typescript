@@ -13,6 +13,7 @@ import type {
     Severity,
 } from './types';
 
+
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
 const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap', 'deadcode', 'duplicates', 'package', 'styles'] as const;
@@ -28,10 +29,12 @@ const LOC_OPTIONAL_KEYS: ReadonlyArray<string> = ['target', 'width'];
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
+
 type RawConfig = Record<string, unknown>;
 
 // Returns the error message for `value` at config path `at`, or undefined when it is valid
 type Validator = (value: unknown, at: string) => string | undefined;
+
 
 // Keyed by `channel.option`, which also makes the option supported; a bare `channel` key checks the
 // channel's options together, after each one passed its own validator
@@ -221,6 +224,7 @@ function normalizeConfig(raw: RawConfig, projectRoot: string): AnalyzeConfig {
         tsconfigPath: NodePath.join(projectRoot, 'tsconfig.json'),
     };
 }
+
 
 // Parse config text (JSONC) into a validated config anchored at `projectRoot`.
 const parseConfig = (text: string, projectRoot: string): AnalyzeConfig => {

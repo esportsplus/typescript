@@ -16,4 +16,5 @@ const lineOfPosition = (lineStarts: readonly number[], position: number): number
     return high < 0 ? 0 : high;
 };
 
+
 export { lineOfPosition };

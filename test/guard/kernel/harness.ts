@@ -8,6 +8,7 @@ import { loadOverlays } from "~/guard/overlay/load";
 
 import type { Analysis, CallGraph } from "~/guard/kernel/types";
 
+
 const TSCONFIG = {
     compilerOptions: {
         allowJs: true,
@@ -23,6 +24,7 @@ const TSCONFIG = {
     include: ["src", "node_modules"],
 };
 
+
 interface BuildOptions {
     // Extra files written verbatim relative to the fixture root (e.g. a
     // `node_modules/dep/index.js` dependency body), for exclusion tests.
@@ -34,6 +36,7 @@ export interface BuiltAnalysis {
     readonly graph: CallGraph;
     dispose(): void;
 }
+
 
 // Build a full kernel Analysis (program + checker + graph + overlays) from inline
 // sources so graph and fixpoint units can drive the real pipeline. `sources` are

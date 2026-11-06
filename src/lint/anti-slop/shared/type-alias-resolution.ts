@@ -2,6 +2,7 @@ import type { ESTree } from "@oxlint/plugins";
 
 import { lexicalTypeParameterNames } from "./lexical-type-parameters";
 
+
 type VisitorKeys = Readonly<Record<string, readonly string[]>>;
 type TypeScope = ESTree.Node;
 
@@ -29,7 +30,9 @@ export type ResolvedTypeMatcher = (
 	matches: (child: ESTree.TSType) => boolean,
 ) => boolean;
 
+
 const environmentsByProgram = new WeakMap<ESTree.Program, TypeAliasEnvironment>();
+
 
 function isNode(value: unknown): value is ESTree.Node {
 	return (
@@ -118,6 +121,7 @@ function collectTypeBindings(
 	}
 }
 
+
 /** Collect every lexical type alias and competing type binding in a program. */
 export const createTypeAliasEnvironment = (
 	program: ESTree.Program,
@@ -132,6 +136,7 @@ export const createTypeAliasEnvironment = (
 	environmentsByProgram.set(program, environment);
 	return environment;
 };
+
 
 function ancestorDistance(ancestor: ESTree.Node, node: ESTree.Node): number | null {
 	let current: ESTree.Node | null = node,
@@ -168,6 +173,7 @@ function nearestTypeBindings(
 	return nearest;
 }
 
+
 /** Resolve the nearest visible alias with this name, respecting lexical shadowing. */
 export const visibleTypeAlias = (
 	name: string,
@@ -190,6 +196,7 @@ export const hasVisibleTypeBinding = (
 		nearestTypeBindings(name, use, environment).length > 0
 	);
 };
+
 
 function typeReferenceName(type: ESTree.TSTypeReference): string | null {
 	return type.typeName.type === "Identifier" ? type.typeName.name : null;
@@ -216,6 +223,7 @@ function aliasSubstitutions(
 
 	return next;
 }
+
 
 /** Match a type after resolving visible aliases and substituting their type parameters. */
 export const resolvedTypeMatches = (

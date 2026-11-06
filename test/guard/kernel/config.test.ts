@@ -7,6 +7,7 @@ import path from 'node:path';
 import { configFromObject, loadConfigFromTsconfig, parseConfig, severityOf } from "~/guard/kernel/config";
 import { stripJsonc } from '~/jsonc';
 
+
 let ROOT = "/project";
 
 describe("kernel config — JSONC parsing", () => {

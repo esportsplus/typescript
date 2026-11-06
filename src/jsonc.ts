@@ -88,4 +88,5 @@ const stripJsonc = (text: string): string => {
     return result + stripped.slice(start);
 };
 
+
 export { stripJsonc };

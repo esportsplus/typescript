@@ -3,7 +3,9 @@ import * as ts from '../adapter';
 import { unwrap } from '../kernel/ast';
 import { isFunctionLike } from '../kernel/ids';
 
+
 type CallLike = ts.CallExpression | ts.NewExpression;
+
 
 const strip = (expr: ts.Expression): ts.Expression => {
     return unwrap(expr, { assertions: true, awaits: true });
@@ -98,6 +100,7 @@ const bindingDeclOf = (call: CallLike): ts.VariableDeclaration | undefined => {
     return ts.isVariableDeclaration(parent) ? parent : undefined;
 };
 
+
 function bindingParentOf(call: CallLike): ts.Node {
     let parent: ts.Node = call;
 
@@ -113,6 +116,7 @@ function bindingParentOf(call: CallLike): ts.Node {
 
     return parent;
 }
+
 
 // `NodeFlags.AwaitUsing` is `Using` | a bit `Const` shares, so the `Using` bit alone tells a
 // `using`/`await using` binding from a plain `const`/`let`.
@@ -141,6 +145,7 @@ const className = (cls: ts.Node): string => {
 
     return name && ts.isIdentifier(name) ? name.text : '<anonymous>';
 };
+
 
 export {
     bindingDeclOf,

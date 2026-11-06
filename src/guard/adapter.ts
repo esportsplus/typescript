@@ -7,6 +7,7 @@ export * from 'typescript/sync';
 // ModifierFlags is exported by both ast and sync; pick one to resolve the star.
 export { ModifierFlags } from 'typescript/sync';
 
+
 import {
     type Node,
     type SourceFile,
@@ -23,8 +24,10 @@ import {
 
 import checkers from './checker';
 
+
 // Classic name for the checker.
 export type TypeChecker = Checker;
+
 
 // Classic `ts.forEachChild(node, cb)` → the node method on the native AST.
 const forEachChild = <T>(

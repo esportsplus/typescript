@@ -2,7 +2,9 @@ import { defineRule } from "@oxlint/plugins";
 
 import type { ESTree } from "@oxlint/plugins";
 
+
 type RuntimeFunction = ESTree.ArrowFunctionExpression | ESTree.Function;
+
 
 function isRuntimeFunction(node: ESTree.Node): node is RuntimeFunction {
 	return (
@@ -33,6 +35,7 @@ function isExistenceProbe(node: ESTree.UnaryExpression): boolean {
 	let other = parent.left === node ? parent.right : parent.left;
 	return other.type === "Literal" && other.value === "undefined";
 }
+
 
 /** Disallow runtime typeof checks that narrow unparsed values instead of decoding them. */
 export const noRuntimeTypeofRule = defineRule({

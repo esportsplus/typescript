@@ -3,6 +3,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 
 import { noKnownValueWideningRule } from "../../../../src/lint/anti-slop/rules/no-known-value-widening";
 
+
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
 
 const error = { messageId: "widening" };

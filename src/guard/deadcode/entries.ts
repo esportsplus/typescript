@@ -325,6 +325,7 @@ const unused = (data: Readonly<Record<string, unknown>>, root: string, specifier
     return out;
 };
 
+
 // The commands an installed package provides
 function bins(root: string, name: string, inputs: Set<string>): string[] {
     let directory = slash(path.join(root, 'node_modules', name)),

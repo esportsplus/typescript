@@ -8,7 +8,9 @@ type ResourcesValue  = {
     readonly ownsParams: ReadonlySet<number>;
 };
 
+
 const EMPTY: ReadonlySet<number> = new Set();
+
 
 const bottom = (): ResourcesValue => {
     return { ownsParams: EMPTY };

@@ -4,6 +4,7 @@ import { analyzeFixture } from "./harness";
 
 import type { Diagnostic } from "~/guard/kernel/types";
 
+
 function messages(diags: ReadonlyArray<Diagnostic>): string[] {
     return diags.map((d) => d.message);
 }

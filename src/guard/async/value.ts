@@ -8,6 +8,7 @@ type AsyncValue  = {
     readonly returnsPromise: boolean;
 };
 
+
 const bottom = (): AsyncValue => {
     return { returnsPromise: false };
 };

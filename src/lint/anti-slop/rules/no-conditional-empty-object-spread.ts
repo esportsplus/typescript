@@ -1,6 +1,7 @@
 import { defineRule } from "@oxlint/plugins";
 import type { ESTree } from "@oxlint/plugins";
 
+
 function isEmptyObjectExpression(node: ESTree.Expression): boolean {
   return node.type === "ObjectExpression" && node.properties.length === 0;
 }
@@ -12,6 +13,7 @@ function isConditionalEmptyObjectSpread(conditional: ESTree.Expression): boolean
       isEmptyObjectExpression(conditional.alternate))
   );
 }
+
 
 /** Ban conditional empty-object spreads without changing their omission semantics. */
 export const noConditionalEmptyObjectSpreadRule = defineRule({

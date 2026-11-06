@@ -23,6 +23,7 @@ import { locationOf } from '../kernel/ids';
 
 import type { Diagnostic, DiagnosticFix } from '../kernel/types';
 
+
 function parsePairKey(raw: unknown): ReadonlyArray<number> | undefined {
     if (!Array.isArray(raw)) {
         return undefined;
@@ -32,6 +33,7 @@ function parsePairKey(raw: unknown): ReadonlyArray<number> | undefined {
 
     return out.length > 0 ? out : undefined;
 }
+
 
 const acquireAt = (env: Env, call: CallLike): Acquire | undefined => {
     let res = env.resolveCall(call);
@@ -62,6 +64,7 @@ const acquireAt = (env: Env, call: CallLike): Acquire | undefined => {
 
     return undefined;
 };
+
 
 // The binding an acquire flows into: `using` (self-discharging), a plain single variable, or unbound.
 function handleBinding(env: Env, call: CallLike): { using: true } | { using: false; sym: ts.Symbol } | undefined {
@@ -202,6 +205,7 @@ function selfRemovingListener(call: CallLike): boolean {
     });
 }
 
+
 const diagnoseAcquire = (env: Env, call: CallLike, acq: Acquire, out: Diagnostic[]): void => {
     if (acq.kind === 'pair') {
         if (!selfRemovingListener(call) && !hasMatchingRelease(env, call, acq)) {
@@ -277,5 +281,6 @@ const diagnoseClassFields = (env: Env, out: Diagnostic[]): void => {
         });
     }
 };
+
 
 export { acquireAt, diagnoseAcquire, diagnoseClassFields };

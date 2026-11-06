@@ -154,6 +154,7 @@ const release = (): Promise<void> => {
     return Promise.all(writes).then(() => undefined);
 };
 
+
 function retract(identity: string): void {
     let ids = state.emitters.get(identity);
 

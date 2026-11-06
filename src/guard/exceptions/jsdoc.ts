@@ -11,6 +11,7 @@ import {
     typeRef,
 } from './value';
 
+
 // Parse `@throws {TypeName}` / `@throws TypeName` (and `@exception`) tags on a
 // function, resolving each named type to a canonical key at the function's scope.
 // `declared` is true when at least one throws tag is present (opt-in checked
@@ -46,6 +47,7 @@ const declaredExceptions = (
 
     return { declared, value };
 };
+
 
 function refsToValue(
     refs: ReadonlyArray<{ key: string; display: string }>,

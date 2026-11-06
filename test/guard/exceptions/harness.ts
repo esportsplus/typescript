@@ -8,6 +8,7 @@ import { createFixtureDir } from "../../cli/fixtures";
 
 import type { Diagnostic } from "~/guard/kernel/types";
 
+
 const TSCONFIG = {
     compilerOptions: {
         lib: ["esnext", "dom"],
@@ -21,11 +22,13 @@ const TSCONFIG = {
     include: ["src"],
 };
 
+
 interface AnalyzeOptions {
     // Restrict @types to node so `node:*` built-in models resolve deterministically.
     readonly nodeTypes?: boolean;
     readonly report?: "all" | "consumers" | "cross-module";
 }
+
 
 // Build a fixture project from `sources` (relative path -> TS text), run ONLY the
 // exceptions channel over it (whole-project mode: every function is a boundary),

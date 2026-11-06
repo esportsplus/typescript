@@ -6,6 +6,7 @@ import "../../tester";
 
 import type { Context, ESTree } from "@oxlint/plugins";
 
+
 let calls: unknown[] = [];
 
 const rule = {

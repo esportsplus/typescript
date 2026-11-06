@@ -4,7 +4,9 @@ import * as path from 'node:path';
 
 import { stripJsonc } from './jsonc';
 
+
 let require = createRequire(import.meta.url);
+
 
 // Recursive merge with child (override) winning per key. Plain objects merge
 // deeply so a package can set `tsc-guard.channels.exceptions.report` without
@@ -105,6 +107,7 @@ function walkExtends<T>(
     return read(tsconfigPath, undefined);
 }
 
+
 // Every config the tsconfig's `extends` chain reads, bases first
 const configFiles = (tsconfigPath: string): string[] =>
     walkExtends<string[]>(tsconfigPath, (_config, inherited, file) => [...(inherited ?? []), file]) ?? [];
@@ -134,5 +137,6 @@ const readGuardConfig = (tsconfigPath: string): Record<string, unknown> | undefi
             ? own
             : deepMerge(inherited, own) as Record<string, unknown>;
     });
+
 
 export { configFiles, readGuardConfig, readPlugins };

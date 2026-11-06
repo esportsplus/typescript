@@ -20,6 +20,7 @@ function analyzeFixture(sources: Record<string, string>, options: AnalyzeOptions
     });
 }
 
+
 const MAKE_RESOURCE = "export function makeResource(): Disposable { return { [Symbol.dispose]() {} }; }\n";
 
 describe("resources channel — R1", () => {

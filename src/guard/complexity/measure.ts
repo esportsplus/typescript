@@ -53,6 +53,7 @@ const anchorOf = (node: FunctionLike, sf: ts.SourceFile): SourceLocation => {
     return { ...location, end: newline === -1 ? location.end : Math.min(location.end, newline) };
 };
 
+
 function bump(frame: Frame | undefined, cognitive: number, cyclomatic: number): void {
     if (!frame) {
         return;
@@ -159,6 +160,7 @@ function logical(node: ts.BinaryExpression, frame: Frame | undefined): void {
     }
 }
 
+
 // Every function in the project's own files, each with its own cognitive and cyclomatic score
 const measure = (program: ts.Program): Measure[] => {
     let files = getEntrySourceFiles(program),
@@ -178,6 +180,7 @@ const measureFile = (sf: ts.SourceFile): Measure[] => {
 
     return walk.out;
 };
+
 
 // Structures that nest what they guard; false when `node` is none of them
 function nest(walk: Walk, node: ts.Node, nesting: number, frame: Frame | undefined): boolean {

@@ -10,6 +10,7 @@ import { bottom, equals, fromParams, type ResourcesValue, widen } from './value'
 
 import type { Channel, Diagnostic, PrepareContext } from '../kernel/types';
 
+
 // With the `exceptions` peer disabled its summaries are absent, so app calls count as non-throwing
 // and only overlay throwers and (pessimist) unresolved callees remain bypass paths.
 const createResourcesChannel = (
@@ -92,5 +93,6 @@ const createResourcesChannel = (
         widen,
     };
 };
+
 
 export { createResourcesChannel };

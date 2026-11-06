@@ -16,6 +16,7 @@ import type {
     FunctionInfo,
 } from '../kernel/types';
 
+
 // Channel `report` mode:
 //  - "all":          throws AND every uncaught call.
 //  - "consumers":    (default) uncaught calls only, and only when the throwing callee lives in a
@@ -33,6 +34,7 @@ const reportMode = (ctx: DiagnoseContext<ExceptionsValue>): string => {
     return 'consumers';
 };
 
+
 function consumersOnly(env: Env): boolean {
     return env.reportMode === 'consumers' || env.reportMode === 'cross-module';
 }
@@ -47,6 +49,7 @@ function hasCauseArg(node: ts.NewExpression): boolean {
             }),
     );
 }
+
 
 // Flag `catch (e) { … throw new X(…) }` without `{ cause }`: the caught error and its stack are dropped.
 const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
@@ -82,11 +85,14 @@ const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
     ts.forEachChild(node, visit);
 };
 
+
 function normalizeSlashes(fileName: string): string {
     return fileName.replace(/\\/g, '/');
 }
 
+
 const packageRootCache = new Map<string, string>();
+
 
 // Nearest ancestor directory containing a package.json.
 function packageRootOf(fileName: string): string {
@@ -150,6 +156,7 @@ function reachesTop(env: Env, rem: ExceptionsValue): boolean {
     return originsOf(rem).some((o) => u.origins.has(originKey(o)));
 }
 
+
 // Anchor each escape where it leaves the function: inside a catch, a bare rethrow of `binding`
 // carries `remainder` (the un-discharged try set).
 const walkDiagnostics = (
@@ -202,6 +209,7 @@ const walkDiagnostics = (
 
     ts.forEachChild(node, visit);
 };
+
 
 // tryBlock sites under a catch never escape directly; their remainder is attributed to rethrows in the catch.
 function handleTry(
@@ -271,6 +279,7 @@ function buildRelated(targets: ReadonlyArray<FunctionInfo>): ReadonlyArray<Diagn
     }));
 }
 
+
 const calleeDisplay = (res: CalleeResolution, call: CallLike): string | undefined => {
     if (res.overlay) {
         return res.overlay.symbol;
@@ -287,5 +296,6 @@ const calleeDisplay = (res: CalleeResolution, call: CallLike): string | undefine
 
     return ts.isIdentifier(callee) ? callee.text : undefined;
 };
+
 
 export { calleeDisplay, checkErrorCause, reportMode, walkDiagnostics };

@@ -11,6 +11,7 @@ import { createThrowIndex, disposeThrowIndex } from "~/guard/exceptions/derive";
 
 import type { Diagnostic } from "~/guard/kernel/types";
 
+
 const TSCONFIG = {
     compilerOptions: { allowJs: true, lib: ["esnext"], module: "esnext", moduleResolution: "bundler", noEmit: true, skipLibCheck: true, strict: true, target: "esnext", types: [] as string[] },
     include: ["src"],

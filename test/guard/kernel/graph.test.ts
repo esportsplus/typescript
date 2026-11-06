@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { buildAnalysis, type BuiltAnalysis, reachedNames } from "./harness";
 
+
 const IMPORT_TREE = {
     "a.ts": `import { deep } from './sub/c';
 export function entryA(): void { helperA(); deep(); }

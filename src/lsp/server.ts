@@ -13,6 +13,7 @@ import type { Connection } from 'vscode-languageserver/node';
 import type { DocumentResolver } from './diagnostics';
 import type { Diagnostic as AnalyzeDiagnostic } from '../guard/kernel/types';
 
+
 // Windows hands back file URIs with inconsistent drive-letter casing and percent
 // encoding; a case-folded absolute path is the only stable key across the native
 // program's file names and the client's document URIs.
@@ -47,6 +48,7 @@ function rootFromInitialize(params: { rootUri?: string | null; workspaceFolders?
 
     return folder ? fileURLToPath(folder) : undefined;
 }
+
 
 // Wire an analyze language server onto a JSON-RPC connection. The native compiler
 // serves standard TypeScript features; this server publishes only analyze's
@@ -261,5 +263,6 @@ const createServer = (connection: Connection): void => {
 const startServer = (): void => {
     createServer(createConnection(ProposedFeatures.all, new StreamMessageReader(process.stdin), new StreamMessageWriter(process.stdout)));
 };
+
 
 export { createServer, startServer };

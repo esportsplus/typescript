@@ -114,6 +114,7 @@ const check = (projectRoot: string, options: unknown): Checked => {
     return { diagnostics: findings.map((finding) => diagnose(manifest, finding)), inputs: [manifest.file] };
 };
 
+
 const diagnose = (manifest: Manifest, { keys, message }: Finding): Diagnostic => ({
     channel: 'package',
     location: manifest.locate(...keys),
