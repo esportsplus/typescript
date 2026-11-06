@@ -31,8 +31,9 @@ type Validator = (value: unknown, at: string) => string | undefined;
 // Keyed by `channel.option`, which also makes the option supported; a bare `channel` key checks the
 // channel's options together, after each one passed its own validator
 const VALIDATORS: Readonly<Record<string, Validator>> = {
-    'comments.exclude': (value, at) => (Array.isArray(value) && value.every((e) => e === 'jsdoc') ? undefined : `${at} must be an array of "jsdoc"`),
-    'comments.max': positive,
+    'comments.block': positive,
+    'comments.jsdoc': positive,
+    'comments.line': positive,
     'complexity.cognitive': (value, at) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : `${at} must be a non-negative integer`),
     'crap.coverage': (value, at) => (typeof value === 'string' && value !== '' ? undefined : `${at} must be a non-empty path`),
     'crap.max': (value, at) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : `${at} must be a non-negative number`),

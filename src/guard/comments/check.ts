@@ -8,8 +8,7 @@ import type { Diagnostic } from '../kernel/types';
 type Comment = {
     end: number;
     first: number;
-    jsdoc: boolean;
-    kind: SyntaxKind;
+    kind: Kind;
     last: number;
     pos: number;
     trailing: boolean;
@@ -18,16 +17,24 @@ type Comment = {
 type Group = {
     end: number;
     first: number;
+    kind: Kind;
     last: number;
     lines: number;
     pos: number;
 };
 
+type Kind = keyof Options;
+
 type Options = {
-    jsdoc: boolean;
-    max: number;
+    block: number;
+    jsdoc: number;
+    line: number;
 };
 
+
+const DEFAULTS: Readonly<Options> = { block: 3, jsdoc: 12, line: 3 };
+
+const LABELS: Readonly<Record<Kind, string>> = { block: 'block comment', jsdoc: 'JSDoc block', line: 'line comment' };
 
 const LITERALS = new Set<SyntaxKind>([
     SyntaxKind.JsxText,
@@ -40,30 +47,71 @@ const LITERALS = new Set<SyntaxKind>([
     SyntaxKind.TemplateTail,
 ]);
 
+// Phrases that narrate a comment's edit history instead of the code as it is
+const NARRATION = new RegExp([
+    String.raw`\bused to\b`,
+    String.raw`\bpreviously`,
+    String.raw`\bprevious (version|implementation|approach|impl|code|logic)`,
+    String.raw`\bchanged from`,
+    String.raw`\bswitched (from|away from)`,
+    String.raw`\bmigrated (from|away)`,
+    String.raw`\bupgraded (from|to)\b`,
+    String.raw`\breplaced (the old|the previous)`,
+    String.raw`\breplaces the old`,
+    String.raw`\bformerly`,
+    String.raw`\boriginally (this|we|it|the)`,
+    String.raw`\bin the past`,
+    String.raw`\bold (approach|version|way|implementation|impl|code|method|logic)`,
+    String.raw`\blegacy (approach|version|impl|implementation|code)`,
+    String.raw`\bdeprecated in favor`,
+    String.raw`\bno longer (needed|used|necessary|required|exists)`,
+    String.raw`\bhistorically`,
+    String.raw`\bv[0-9]+ (did|failed|broke|implemented|was)`,
+    String.raw`\bmoved (here|there|from|away|to)\b`,
+    String.raw`\bdropped now\b`,
+    String.raw`\bnow dropped\b`,
+].join('|'), 'i');
+
 const PRAGMA = /^(?:\/\/\/\s*<|(?:\/\/|\/\*)\s*(?:@ts-|(?:es|ox)lint-(?:disable|enable)))/;
 
 
 function check(program: ts.Program, raw: unknown): Diagnostic[] {
     let diagnostics: Diagnostic[] = [],
         files = getEntrySourceFiles(program),
-        options = parse(raw);
+        options = { ...DEFAULTS, ...(raw as Partial<Options>) };
 
     for (let i = 0, n = files.length; i < n; i++) {
         let sf = files[i]!,
             starts = computeLineStarts(sf.text),
-            groups = group(scan(sf, starts), options);
+            comments = scan(sf, starts),
+            groups = group(comments);
 
         for (let j = 0, m = groups.length; j < m; j++) {
-            let { end, first, lines, pos } = groups[j]!;
+            let { end, first, kind, lines, pos } = groups[j]!;
 
-            if (lines <= options.max) {
+            if (lines <= options[kind]) {
                 continue;
             }
 
             diagnostics.push({
                 channel: 'comments',
                 location: { column: pos - starts[first]! + 1, end, fileName: sf.fileName, line: first + 1, pos },
-                message: `comment spans ${lines} lines; the max is ${options.max}. Cut the comment or move the rationale to the commit message.`,
+                message: `${LABELS[kind]} spans ${lines} lines; the ${kind} max is ${options[kind]}. Cut the comment or move the rationale to the commit message.`,
+                related: [],
+            });
+        }
+
+        for (let j = 0, m = comments.length; j < m; j++) {
+            let { end, first, pos } = comments[j]!;
+
+            if (!NARRATION.test(sf.text.slice(pos, end))) {
+                continue;
+            }
+
+            diagnostics.push({
+                channel: 'comments',
+                location: { column: pos - starts[first]! + 1, end, fileName: sf.fileName, line: first + 1, pos },
+                message: 'comment narrates edit history; comments describe the code as it is. Remove it or move it to the commit message.',
                 related: [],
             });
         }
@@ -72,19 +120,13 @@ function check(program: ts.Program, raw: unknown): Diagnostic[] {
     return diagnostics;
 }
 
-function group(comments: Comment[], options: Options): Group[] {
+function group(comments: Comment[]): Group[] {
     let groups: Group[] = [],
         open: Group | undefined;
 
     for (let i = 0, n = comments.length; i < n; i++) {
-        let comment = comments[i]!;
-
-        if (options.jsdoc && comment.jsdoc) {
-            open = undefined;
-            continue;
-        }
-
-        let joinable = comment.kind === SyntaxKind.SingleLineCommentTrivia && !comment.trailing;
+        let comment = comments[i]!,
+            joinable = comment.kind === 'line' && !comment.trailing;
 
         if (joinable && open && open.last + 1 === comment.first) {
             open.end = comment.end;
@@ -93,7 +135,7 @@ function group(comments: Comment[], options: Options): Group[] {
             continue;
         }
 
-        let next = { end: comment.end, first: comment.first, last: comment.last, lines: comment.last - comment.first + 1, pos: comment.pos };
+        let next = { end: comment.end, first: comment.first, kind: comment.kind, last: comment.last, lines: comment.last - comment.first + 1, pos: comment.pos };
 
         groups.push(next);
         open = joinable ? next : undefined;
@@ -145,15 +187,6 @@ function literals(sf: ts.SourceFile): Map<number, number> {
     return out;
 }
 
-function parse(raw: unknown): Options {
-    let { exclude, max } = raw as { exclude?: ReadonlyArray<string>; max?: number };
-
-    return {
-        jsdoc: exclude?.includes('jsdoc') ?? false,
-        max: max ?? 3,
-    };
-}
-
 function scan(sf: ts.SourceFile, starts: number[]): Comment[] {
     let comments: Comment[] = [],
         skip = literals(sf),
@@ -184,8 +217,7 @@ function scan(sf: ts.SourceFile, starts: number[]): Comment[] {
         comments.push({
             end,
             first,
-            jsdoc: kind === SyntaxKind.MultiLineCommentTrivia && text.charCodeAt(pos + 2) === 42 && end - pos > 4,
-            kind,
+            kind: kind === SyntaxKind.SingleLineCommentTrivia ? 'line' : text.charCodeAt(pos + 2) === 42 && end - pos > 4 ? 'jsdoc' : 'block',
             last: lineOf(starts, end - 1),
             pos,
             trailing: text.slice(starts[first], pos).trim() !== '',

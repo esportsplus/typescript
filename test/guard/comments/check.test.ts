@@ -8,9 +8,9 @@ function lines(source: string, options: Record<string, unknown> = {}): number[] 
     return run(source, options).map((d) => d.location.line);
 }
 
-// The grouping cases are written against a one-line max; the default has its own test
+// The grouping cases are written against a one-line max per kind; the defaults have their own test
 function run(source: string, options: Record<string, unknown> = {}, file = 'a.ts') {
-    return analyzeFixture({ [file]: source }, { channels: { comments: { max: 1, ...options } } });
+    return analyzeFixture({ [file]: source }, { channels: { comments: { block: 1, jsdoc: 1, line: 1, ...options } } });
 }
 
 
@@ -40,39 +40,85 @@ describe('comments — grouping', () => {
         expect(diags).toHaveLength(1);
         expect(diags[0]!.location.line).toBe(2);
         expect(diags[0]!.location.column).toBe(5);
-        expect(diags[0]!.message).toBe('comment spans 3 lines; the max is 1. Cut the comment or move the rationale to the commit message.');
+        expect(diags[0]!.message).toBe('line comment spans 3 lines; the line max is 1. Cut the comment or move the rationale to the commit message.');
     });
 });
 
-describe('comments — options', () => {
-    let source = '// one\n// two\nlet a = 1;\n/**\n * one\n * two\n */\nlet b = a;\n';
+describe('comments — limits by kind', () => {
+    let source = '// one\n// two\nlet a = 1;\n/*\n * one\n */\nlet b = a;\n/**\n * one\n * two\n */\nlet c = b;\n';
 
-    it('defaults max to 3', () => {
-        let diags = analyzeFixture({ 'a.ts': '// one\n// two\n// three\nlet a = 1;\n\n// one\n// two\n// three\n// four\nlet b = a;\n' }, { channels: { comments: {} } });
+    it('defaults line and block to 3 and jsdoc to 12', () => {
+        let jsdoc = (n: number) => '/**\n' + ' * x\n'.repeat(n - 2) + ' */\n',
+            diags = analyzeFixture({
+                'a.ts': [
+                    '// one\n// two\n// three\nlet a = 1;\n',
+                    '// one\n// two\n// three\n// four\nlet b = a;\n',
+                    '/*\n * one\n */\nlet c = b;\n',
+                    '/*\n * one\n * two\n */\nlet d = c;\n',
+                    jsdoc(12) + 'let e = d;\n',
+                    jsdoc(13) + 'let f = e;\n',
+                ].join(''),
+            }, { channels: { comments: {} } });
 
-        expect(diags.map((d) => d.location.line)).toEqual([6]);
-        expect(diags[0]!.message).toBe('comment spans 4 lines; the max is 3. Cut the comment or move the rationale to the commit message.');
+        expect(diags.map((d) => d.message)).toEqual([
+            'line comment spans 4 lines; the line max is 3. Cut the comment or move the rationale to the commit message.',
+            'block comment spans 4 lines; the block max is 3. Cut the comment or move the rationale to the commit message.',
+            'JSDoc block spans 13 lines; the jsdoc max is 12. Cut the comment or move the rationale to the commit message.',
+        ]);
     });
 
-    it('raises the limit with max', () => {
-        expect(lines(source, { max: 2 })).toEqual([4]);
-        expect(lines(source, { max: 4 })).toEqual([]);
+    it('limits each kind on its own', () => {
+        expect(lines(source, { block: 3, jsdoc: 4, line: 2 })).toEqual([]);
+        expect(lines(source, { block: 3, jsdoc: 4, line: 1 })).toEqual([1]);
+        expect(lines(source, { block: 2, jsdoc: 4, line: 2 })).toEqual([4]);
+        expect(lines(source, { block: 3, jsdoc: 3, line: 2 })).toEqual([8]);
     });
 
-    it('skips JSDoc blocks with exclude: ["jsdoc"], but not plain blocks', () => {
-        expect(lines(source, { exclude: ['jsdoc'] })).toEqual([1]);
-        expect(lines('/*\n * one\n */\nlet a = 1;\n', { exclude: ['jsdoc'] })).toEqual([1]);
-    });
+    it('rejects an invalid limit and the removed options', () => {
+        for (let kind of ['block', 'jsdoc', 'line']) {
+            expect(() => configFromObject({ comments: { [kind]: 0 } }, '/')).toThrow(`comments.${kind} must be a positive integer`);
+            expect(() => configFromObject({ comments: { [kind]: 1.5 } }, '/')).toThrow(`comments.${kind} must be a positive integer`);
+        }
 
-    it('rejects an invalid max or exclude', () => {
-        expect(() => configFromObject({ comments: { max: 0 } }, '/')).toThrow(/comments\.max must be a positive integer/);
-        expect(() => configFromObject({ comments: { max: 1.5 } }, '/')).toThrow(/comments\.max must be a positive integer/);
-        expect(() => configFromObject({ comments: { exclude: ['block'] } }, '/')).toThrow(/comments\.exclude must be an array of "jsdoc"/);
-        expect(() => configFromObject({ comments: { min: 1 } }, '/')).toThrow(/comments\.min is not a supported option/);
+        expect(() => configFromObject({ comments: { max: 3 } }, '/')).toThrow(/comments\.max is not a supported option/);
+        expect(() => configFromObject({ comments: { exclude: ['jsdoc'] } }, '/')).toThrow(/comments\.exclude is not a supported option/);
     });
 
     it('is off unless configured', () => {
         expect(analyzeFixture({ 'a.ts': source }, { channels: {} })).toEqual([]);
+    });
+});
+
+describe('comments — edit history', () => {
+    let message = 'comment narrates edit history; comments describe the code as it is. Remove it or move it to the commit message.';
+
+    it('flags each comment that narrates its history, at the comment', () => {
+        let diags = run([
+            'let a = 1;',
+            '    // this used to be a Map',
+            '/* switched from fetch to undici */',
+            'let b = a; /** no longer needed here */',
+            '// v2 failed under load',
+        ].join('\n'));
+
+        expect(diags.map((d) => [d.location.line, d.location.column, d.message])).toEqual([
+            [2, 5, message],
+            [3, 1, message],
+            [4, 12, message],
+            [5, 1, message],
+        ]);
+    });
+
+    it('matches case-insensitively, inside a longer group', () => {
+        expect(run('// one\n// Previously this was sync\nlet a = 1;\n', { line: 3 }).map((d) => d.message)).toEqual([message]);
+    });
+
+    it('allows comments about the code as it is', () => {
+        expect(run('// array, not Map: hot path\nlet a = [1];\n/* moving average */\nlet b = a;\n')).toEqual([]);
+    });
+
+    it('ignores history phrases in strings and pragmas', () => {
+        expect(run('let a = "used to";\n// @ts-expect-error previously typed\nlet b: number = "";\n')).toEqual([]);
     });
 });
 
