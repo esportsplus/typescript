@@ -12,7 +12,7 @@ import type {
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap', 'duplicates'] as const;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
@@ -21,6 +21,7 @@ const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     comments: ['exclude', 'max'],
     complexity: ['cognitive'],
     crap: ['coverage', 'max'],
+    duplicates: ['min'],
     exceptions: ['report'],
     loc: ['files'],
     resources: [],
@@ -33,6 +34,7 @@ const OPTION_VALUES: Readonly<Record<string, (value: unknown) => string | undefi
     'complexity.cognitive': (value) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : 'must be a non-negative integer'),
     'crap.coverage': (value) => (typeof value === 'string' && value !== '' ? undefined : 'must be a non-empty path'),
     'crap.max': (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : 'must be a non-negative number'),
+    'duplicates.min': (value) => (Number.isInteger(value) && (value as number) > 0 ? undefined : 'must be a positive integer'),
 };
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };

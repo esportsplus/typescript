@@ -121,4 +121,4 @@ function codeActionsAt(
     return actions;
 }
 
-export { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt, toLspDiagnostic };
+export { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt };

@@ -10,6 +10,7 @@ import checkers from '../checker';
 import comments from '../comments/check';
 import complexity from '../complexity/check';
 import crap from '../crap/check';
+import duplicates from '../duplicates/check';
 import loc from '../loc/check';
 import measure from '../complexity/measure';
 import timing from '../../timing';
@@ -140,6 +141,12 @@ function runAnalysis(
         }
 
         measured(`${functions.length} functions`);
+    }
+
+    if (enabled.has('duplicates')) {
+        const hashed = timing('analyze: duplicates');
+        diagnostics.push(...duplicates.check(program, config.channels['duplicates']!.options));
+        hashed();
     }
 
     if (runnable.size === 0) {

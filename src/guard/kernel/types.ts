@@ -222,4 +222,4 @@ type Analysis  = {
 };
 
 
-export { type Analysis, type AnalyzeConfig, type CallGraph, type CalleeResolution, type Channel, type ChannelConfig, type DiagnoseContext, type Diagnostic, type DiagnosticEdit, type DiagnosticFix, type DiagnosticRelated, type FunctionInfo, type OverlayLookup, type OverlaySet, type PrepareContext, type SourceLocation, type Summary, type SummaryStore, type TransferContext };
+export { type Analysis, type AnalyzeConfig, type CallGraph, type CalleeResolution, type Channel, type ChannelConfig, type DiagnoseContext, type Diagnostic, type DiagnosticFix, type DiagnosticRelated, type FunctionInfo, type OverlayLookup, type OverlaySet, type PrepareContext, type SourceLocation, type Summary, type SummaryStore, type TransferContext };

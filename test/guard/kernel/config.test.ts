@@ -39,6 +39,7 @@ describe("kernel config — severity defaults", () => {
         expect(config.channels["comments"]!.severity).toBe("off");
         expect(config.channels["complexity"]!.severity).toBe("off");
         expect(config.channels["crap"]!.severity).toBe("off");
+        expect(config.channels["duplicates"]!.severity).toBe("off");
     });
 
     it("defaults a present channel with no severity to error", () => {

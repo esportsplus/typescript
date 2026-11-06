@@ -329,4 +329,4 @@ function loadOverlays(): OverlaySet {
 }
 
 
-export { loadOverlays, mergeOverlayData, overlayKey, type MergedOverlay };
+export { loadOverlays, mergeOverlayData, overlayKey };
