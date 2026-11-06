@@ -288,4 +288,8 @@ This package targets `typescript@^7`, shipped as a regular `dependencies` entry.
 pnpm build       # tsc -p tsconfig.package.json
 pnpm test        # vitest run
 pnpm bench:run   # vitest bench --run
+pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up
+pnpm deadcode    # knip: unused files, exports and dependencies
 ```
+
+`pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per `src/` file below 100%, raised in place (`thresholds.autoUpdate`) whenever a full run beats it, so coverage cannot drop without failing the run; every file without an entry, a new one included, must be fully covered. Commit the rewritten config with the change that raised it, and delete a file's entry once it reaches 100%.

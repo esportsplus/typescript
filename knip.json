@@ -1,0 +1,20 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "entry": [
+        "src/cli/specifiers.ts",
+        "src/cli/tsc.ts",
+        "src/compiler/index.ts",
+        "src/index.ts",
+        "src/lsp/bin.ts",
+        "src/lsp/index.ts"
+    ],
+    "ignore": [
+        "test/**/fixtures/**"
+    ],
+    "project": [
+        "*.config.ts",
+        "bench/**/*.ts",
+        "src/**/*.ts",
+        "test/**/*.ts"
+    ]
+}
