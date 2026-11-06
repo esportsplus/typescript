@@ -27,18 +27,17 @@ const buildCallGraph = (
     checker: ts.TypeChecker,
     overlays: OverlaySet,
 ): CallGraph => {
-    let entryFiles = ts.getEntrySourceFiles(program);
-    let analyzableFiles = new Set(entryFiles);
-    let reached = new Map<FunctionLike, FunctionInfo>();
-    let worklist: FunctionInfo[] = [];
-
-    let coreCache = new Map<ts.CallExpression | ts.NewExpression, CallCore>();
-    let resolutionCache = new Map<ts.CallExpression | ts.NewExpression, Map<string, CalleeResolution>>();
-    let callsCache = new Map<
-        string,
-        ReadonlyArray<ts.CallExpression | ts.NewExpression>
-    >();
-    let calleesCache = new Map<string, ReadonlyArray<FunctionInfo>>();
+    let entryFiles = ts.getEntrySourceFiles(program),
+        analyzableFiles = new Set(entryFiles),
+        reached = new Map<FunctionLike, FunctionInfo>(),
+        worklist: FunctionInfo[] = [],
+        coreCache = new Map<ts.CallExpression | ts.NewExpression, CallCore>(),
+        resolutionCache = new Map<ts.CallExpression | ts.NewExpression, Map<string, CalleeResolution>>(),
+        callsCache = new Map<
+            string,
+            ReadonlyArray<ts.CallExpression | ts.NewExpression>
+        >(),
+        calleesCache = new Map<string, ReadonlyArray<FunctionInfo>>();
 
     // --- interning ----------------------------------------------------------
 
@@ -121,28 +120,27 @@ const buildCallGraph = (
     }
 
     function computeCore(call: ts.CallExpression | ts.NewExpression): CallCore {
-        let isNew = ts.isNewExpression(call);
-        let sym = calleeSymbol(call);
-        let functionArgs: Map<number, ReadonlyArray<FunctionInfo>> | undefined;
-
-        let resolveFunctionArgs = (): ReadonlyMap<number, ReadonlyArray<FunctionInfo>> => {
-            if (functionArgs) {
-                return functionArgs;
-            }
-
-            let resolved = new Map<number, ReadonlyArray<FunctionInfo>>();
-
-            functionArgs = resolved;
-            argExpressions(call).forEach((arg, index) => {
-                let infos = resolveFunctionValue(arg);
-
-                if (infos.length > 0) {
-                    resolved.set(index, infos);
+        let isNew = ts.isNewExpression(call),
+            sym = calleeSymbol(call),
+            functionArgs: Map<number, ReadonlyArray<FunctionInfo>> | undefined,
+            resolveFunctionArgs = (): ReadonlyMap<number, ReadonlyArray<FunctionInfo>> => {
+                if (functionArgs) {
+                    return functionArgs;
                 }
-            });
 
-            return functionArgs;
-        };
+                let resolved = new Map<number, ReadonlyArray<FunctionInfo>>();
+
+                functionArgs = resolved;
+                argExpressions(call).forEach((arg, index) => {
+                    let infos = resolveFunctionValue(arg);
+
+                    if (infos.length > 0) {
+                        resolved.set(index, infos);
+                    }
+                });
+
+                return functionArgs;
+            };
 
         if (!sym) {
             // No symbol: the callee flows through `any` or an untracked value.
@@ -154,9 +152,9 @@ const buildCallGraph = (
             };
         }
 
-        let fns = functionLikesFromSymbol(sym, isNew);
-        let seen = new Set<string>();
-        let targets: FunctionInfo[] = [];
+        let fns = functionLikesFromSymbol(sym, isNew),
+            seen = new Set<string>(),
+            targets: FunctionInfo[] = [];
         for (let fn of fns) {
             let info = intern(fn);
             if (info && !seen.has(info.id)) {
@@ -219,8 +217,8 @@ const buildCallGraph = (
                 return [];
             }
 
-            let seen = new Set<string>();
-            let out: FunctionInfo[] = [];
+            let seen = new Set<string>(),
+                out: FunctionInfo[] = [];
             for (let fn of functionLikesFromSymbol(sym, false)) {
                 let info = intern(fn);
                 if (info && !seen.has(info.id)) {
@@ -247,20 +245,19 @@ const buildCallGraph = (
             return cached;
         }
 
-        let calls: (ts.CallExpression | ts.NewExpression)[] = [];
-        let visit = (node: ts.Node): void => {
-            if (node !== fn.node && isFunctionLike(node)) {
-                return;
-            }
+        let calls: (ts.CallExpression | ts.NewExpression)[] = [],
+            visit = (node: ts.Node): void => {
+                if (node !== fn.node && isFunctionLike(node)) {
+                    return;
+                }
 
-            if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
-                calls.push(node);
-            }
+                if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
+                    calls.push(node);
+                }
 
-            ts.forEachChild(node, visit);
-        };
-
-        let body = (fn.node as { body?: ts.Node }).body;
+                ts.forEachChild(node, visit);
+            },
+            body = (fn.node as { body?: ts.Node }).body;
         if (body) {
             visit(body);
         }
@@ -281,17 +278,17 @@ const buildCallGraph = (
     // Every function-like node in a file, nested ones included — the roots for
     // whole-project mode, where each function is analyzed and reported on directly.
     function allFunctionLikesIn(sf: ts.SourceFile): FunctionLike[] {
-        let out: FunctionLike[] = [];
-        let visit = (node: ts.Node): void => {
-            if (
-                isFunctionLike(node) &&
-                (!ts.isFunctionDeclaration(node) || node.body)
-            ) {
-                out.push(node);
-            }
+        let out: FunctionLike[] = [],
+            visit = (node: ts.Node): void => {
+                if (
+                    isFunctionLike(node) &&
+                    (!ts.isFunctionDeclaration(node) || node.body)
+                ) {
+                    out.push(node);
+                }
 
-            ts.forEachChild(node, visit);
-        };
+                ts.forEachChild(node, visit);
+            };
 
         ts.forEachChild(sf, visit);
         return out;
@@ -321,9 +318,9 @@ const buildCallGraph = (
     // memoized checker then answers each later single query from its cache. The
     // answers are the same as asking one node at a time.
     function prefetch(fns: ReadonlyArray<FunctionInfo>): void {
-        let callees: ts.Node[] = [];
-        let symbols: ts.Node[] = [];
-        let types: ts.Node[] = [];
+        let callees: ts.Node[] = [],
+            symbols: ts.Node[] = [],
+            types: ts.Node[] = [];
         for (let fn of fns) {
             if (!hasModifier(fn.node, ts.SyntaxKind.AsyncKeyword)) {
                 types.push(fn.node);
@@ -354,8 +351,8 @@ const buildCallGraph = (
         }
 
         if (callees.length + symbols.length > 0) {
-            let resolved = checker.getSymbolAtLocation([...callees, ...symbols]);
-            let aliases: [ts.Symbol][] = [];
+            let resolved = checker.getSymbolAtLocation([...callees, ...symbols]),
+                aliases: [ts.Symbol][] = [];
             for (let i = 0; i < callees.length; i++) {
                 let sym = resolved[i];
                 if (sym && sym.flags & ts.SymbolFlags.Alias) {
@@ -413,8 +410,8 @@ const buildCallGraph = (
             return cached;
         }
 
-        let core = getCore(call);
-        let result: CalleeResolution;
+        let core = getCore(call),
+            result: CalleeResolution;
 
         if (core.targets.length > 0) {
             result = {
@@ -460,8 +457,8 @@ const buildCallGraph = (
             return cached;
         }
 
-        let seen = new Set<string>();
-        let out: FunctionInfo[] = [];
+        let seen = new Set<string>(),
+            out: FunctionInfo[] = [];
         for (let call of callsIn(fn)) {
             for (let target of getCore(call).targets) {
                 if (reached.has(target.node) && !seen.has(target.id)) {

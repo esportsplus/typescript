@@ -111,10 +111,10 @@ const configFiles = (tsconfigPath: string): string[] =>
 
 const readPlugins = (tsconfigPath: string): ReadonlyArray<unknown> | undefined =>
     walkExtends(tsconfigPath, (config, inherited) => {
-        let compilerOptions = config['compilerOptions'];
-        let plugins = isPlainObject(compilerOptions)
-            ? compilerOptions['plugins']
-            : undefined;
+        let compilerOptions = config['compilerOptions'],
+            plugins = isPlainObject(compilerOptions)
+                ? compilerOptions['plugins']
+                : undefined;
         return Array.isArray(plugins) ? plugins : inherited;
     });
 

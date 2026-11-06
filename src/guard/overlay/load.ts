@@ -109,17 +109,16 @@ const mergeOverlayData = (
 };
 
 function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverlay {
-    let channels = new Map<string, ChannelTable>();
+    let channels = new Map<string, ChannelTable>(),
+        channelFor = (channel: string): ChannelTable => {
+            let table = channels.get(channel);
+            if (!table) {
+                table = new Map();
+                channels.set(channel, table);
+            }
 
-    let channelFor = (channel: string): ChannelTable => {
-        let table = channels.get(channel);
-        if (!table) {
-            table = new Map();
-            channels.set(channel, table);
-        }
-
-        return table;
-    };
+            return table;
+        };
 
     for (let file of files) {
         let root = file.root;
@@ -202,9 +201,9 @@ type SourceHint  = {
 
 function sourceHint(symbol: ts.Symbol): SourceHint {
     for (let decl of ts.symbolDeclarations(symbol)) {
-        let file = decl.getSourceFile().fileName;
-        let base = NodePath.basename(file);
-        let libMatch = /^(lib(?:\.[a-z0-9]+){1,})\.d\.ts$/.exec(base);
+        let file = decl.getSourceFile().fileName,
+            base = NodePath.basename(file),
+            libMatch = /^(lib(?:\.[a-z0-9]+){1,})\.d\.ts$/.exec(base);
         if (libMatch) {
             let parts = libMatch[1]!.split('.');
             return { kind: 'lib', section: parts.slice(0, 2).join('.') };
@@ -226,9 +225,9 @@ function sourceHint(symbol: ts.Symbol): SourceHint {
 }
 
 function keyFor(symbol: ts.Symbol): string {
-    let parent = declaredParentName(symbol);
-    let stripped = parent ? stripConstructor(parent) : undefined;
-    let isNamespace = stripped ? KNOWN_NAMESPACES.has(stripped) : false;
+    let parent = declaredParentName(symbol),
+        stripped = parent ? stripConstructor(parent) : undefined,
+        isNamespace = stripped ? KNOWN_NAMESPACES.has(stripped) : false;
     return overlayKey(stripped, symbol.name, isNamespace);
 }
 
@@ -274,6 +273,7 @@ function findInGlobal(
 // Loading
 
 const HERE = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
+
 const shippedOverlayCache = new Map<string, OverlayFile>();
 let mergedOverlayCache: MergedOverlay | undefined;
 
@@ -301,11 +301,11 @@ const loadOverlays = (): OverlaySet => {
         ]);
     }
 
-    let merged = mergedOverlayCache;
-    let lookupCache = new Map<
-        ts.Symbol,
-        Map<string, OverlayLookup | undefined>
-    >();
+    let merged = mergedOverlayCache,
+        lookupCache = new Map<
+            ts.Symbol,
+            Map<string, OverlayLookup | undefined>
+        >();
 
     return {
         lookup(symbol, channel) {
@@ -327,17 +327,17 @@ const loadOverlays = (): OverlaySet => {
                 return undefined;
             }
 
-            let key = keyFor(symbol);
-            let hint = sourceHint(symbol);
-            let accept =
-                hint.kind === 'lib'
-                    ? (s: string): boolean => s.startsWith('lib.')
-                    : hint.kind === 'node'
-                      ? (s: string): boolean => s.startsWith('node:')
-                      : (s: string): boolean =>
-                          s !== GLOBAL_SECTION && !s.startsWith('lib.');
-            let found = findInSections(table, key, accept, hint.section);
-            let result = found ?? findInGlobal(table, key);
+            let key = keyFor(symbol),
+                hint = sourceHint(symbol),
+                accept =
+                    hint.kind === 'lib'
+                        ? (s: string): boolean => s.startsWith('lib.')
+                        : hint.kind === 'node'
+                          ? (s: string): boolean => s.startsWith('node:')
+                          : (s: string): boolean =>
+                              s !== GLOBAL_SECTION && !s.startsWith('lib.'),
+                found = findInSections(table, key, accept, hint.section),
+                result = found ?? findInGlobal(table, key);
 
             channels.set(channel, result);
             return result;

@@ -38,26 +38,25 @@ const containsMatch = (
     descendIntoFunctions = false,
     descend: (n: ts.Node) => boolean = () => true,
 ): boolean => {
-    let found = false;
+    let found = false,
+        rec = (n: ts.Node): void => {
+            if (found) {
+                return;
+            }
 
-    let rec = (n: ts.Node): void => {
-        if (found) {
-            return;
-        }
+            if (n !== node && !descendIntoFunctions && isFunctionLike(n)) {
+                return;
+            }
 
-        if (n !== node && !descendIntoFunctions && isFunctionLike(n)) {
-            return;
-        }
+            if (pred(n)) {
+                found = true;
+                return;
+            }
 
-        if (pred(n)) {
-            found = true;
-            return;
-        }
-
-        if (descend(n)) {
-            ts.forEachChild(n, rec);
-        }
-    };
+            if (descend(n)) {
+                ts.forEachChild(n, rec);
+            }
+        };
 
     rec(node);
 
@@ -123,8 +122,8 @@ const isUsingList = (list: ts.Node | undefined): boolean => {
 
 // A call whose value is bound to a variable, a property initializer, or `this.x = …`.
 const isInitializer = (call: CallLike): boolean => {
-    let parent = bindingParentOf(call);
-    let target = parent.parent;
+    let parent = bindingParentOf(call),
+        target = parent.parent;
 
     return (
         bindingDeclOf(call) !== undefined ||

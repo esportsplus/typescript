@@ -168,8 +168,8 @@ function hasKnownCallArgumentEvidence(
 	}
 
 	if (expression.type === "CallExpression") {
-		let owner = localFunctionForCall(sourceCode, expression.callee);
-		let returnType = owner?.returnType?.typeAnnotation;
+		let owner = localFunctionForCall(sourceCode, expression.callee),
+      returnType = owner?.returnType?.typeAnnotation;
 		return returnType !== undefined && hasInformativeType(returnType, environment);
 	}
 
@@ -208,11 +208,11 @@ function typePredicateSubjectIndex(
 		return null;
 	}
 
-	let predicateParameterName = predicate.parameterName.name;
-	let index = owner.params.findIndex(
-		(parameter) =>
-			functionParameterBindingName(parameter, sourceCode) === predicateParameterName,
-	);
+	let predicateParameterName = predicate.parameterName.name,
+     index = owner.params.findIndex(
+    		(parameter) =>
+    			functionParameterBindingName(parameter, sourceCode) === predicateParameterName,
+    	);
 	return index === -1 ? null : index;
 }
 
@@ -281,31 +281,29 @@ export const noKnownValueWideningRule = defineRule({
 		},
 	},
 	createOnce(context) {
-		let environment: TypeEnvironment | null = null;
+		let environment: TypeEnvironment | null = null,
+      reportFlow = (
+    			expression: ESTree.Expression,
+    			destination: WideningTarget | null,
+    			subject: string,
+    		) => {
+    			if (destination === null) return;
+    			if (
+    				isDictionaryAccumulatorTarget(destination) &&
+    				isEmptyObjectExpression(expression)
+    			) {
+    				return;
+    			}
 
-		let reportFlow = (
-			expression: ESTree.Expression,
-			destination: WideningTarget | null,
-			subject: string,
-		) => {
-			if (destination === null) return;
-			if (
-				isDictionaryAccumulatorTarget(destination) &&
-				isEmptyObjectExpression(expression)
-			) {
-				return;
-			}
-
-			if (!hasKnownEvidence(context.sourceCode, expression)) return;
-			context.report({
-				node: expression,
-				messageId: "widening",
-				data: { subject, target: destination.kind },
-			});
-		};
-
-		let targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
-			annotationTarget(annotation, environment);
+    			if (!hasKnownEvidence(context.sourceCode, expression)) return;
+    			context.report({
+    				node: expression,
+    				messageId: "widening",
+    				data: { subject, target: destination.kind },
+    			});
+    		},
+      targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
+    			annotationTarget(annotation, environment);
 
 		return {
 			Program(node) {
@@ -355,8 +353,8 @@ export const noKnownValueWideningRule = defineRule({
 				if (environment === null || owner === null) return;
 				let parameterIndex = typePredicateSubjectIndex(context.sourceCode, owner);
 				if (parameterIndex === null) return;
-				let parameter = owner.params[parameterIndex];
-				let argument = node.arguments[parameterIndex];
+				let parameter = owner.params[parameterIndex],
+        argument = node.arguments[parameterIndex];
 				if (parameter === undefined || argument === undefined || argument.type === "SpreadElement") {
 					return;
 				}

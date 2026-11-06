@@ -182,9 +182,8 @@ describe('classifyFlags', () => {
 
 
 describe('build', () => {
-    let COMPILER_OPTIONS = { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' };
-
-    let api: API,
+    let COMPILER_OPTIONS = { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
+        api: API,
         exits: number[],
         originalArgv: string[],
         tmpDir = useTmpDir('tsc-build-');
@@ -488,11 +487,9 @@ describe('runAnalyze', () => {
     let TSCONFIG = {
         compilerOptions: { lib: ['esnext'], module: 'esnext', moduleResolution: 'bundler', noEmit: true, skipLibCheck: true, strict: true, target: 'esnext', types: [] as string[] },
         include: ['src']
-    };
-
-    let JSON_PARSE_SOURCE = 'export function b(x: string): unknown { return JSON.parse(x); }\n';
-
-    let exits: number[],
+    },
+        JSON_PARSE_SOURCE = 'export function b(x: string): unknown { return JSON.parse(x); }\n',
+        exits: number[],
         fixtureDir: string;
 
     function writeProject(guard: Record<string, unknown> | undefined, source: string): string {
@@ -618,9 +615,8 @@ describe('diagnostics', () => {
             ],
             pos: 0,
             text: 'Top level error.'
-        };
-
-        let result = flatten(diagnostic);
+        },
+            result = flatten(diagnostic);
 
         expect(result).toContain('Top level error.');
         expect(result).toContain('\n  Child reason.');
@@ -634,9 +630,8 @@ describe('diagnostics', () => {
             end: 0,
             pos: 0,
             text: 'Global failure.'
-        };
-
-        let clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
+        },
+            clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
 
         expect(clean).toContain('error TS1234: Global failure.');
         expect(clean).not.toContain(':1:1');
@@ -656,9 +651,8 @@ describe('diagnostics', () => {
             fileName: sourcePath as Diagnostic['fileName'],
             pos,
             text: 'Cannot redeclare block-scoped variable.'
-        };
-
-        let clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
+        },
+            clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
 
         expect(clean).toContain('source.ts:2:7');
         expect(clean).toContain('const bad = 2;');

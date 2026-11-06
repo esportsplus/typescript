@@ -190,29 +190,28 @@ function located(sf: ts.SourceFile): string[] {
 // The names `local.x` / `local.X` reads off a namespace import, or undefined when the namespace escapes whole
 function members(sf: ts.SourceFile, local: string): string[] | undefined {
     let names: string[] = [],
-        whole = false;
+        whole = false,
+        visit = (node: ts.Node): void => {
+            if (!isIdentifier(node) || node.text !== local) {
+                forEachChild(node, visit);
 
-    let visit = (node: ts.Node): void => {
-        if (!isIdentifier(node) || node.text !== local) {
-            forEachChild(node, visit);
-
-            return;
-        }
-
-        let parent = node.parent;
-
-        if (isPropertyAccessExpression(parent) || isPropertyAssignment(parent)) {
-            if (isPropertyAccessExpression(parent) && parent.expression === node) {
-                names.push(parent.name.text);
+                return;
             }
-        }
-        else if (isQualifiedName(parent)) {
-            names.push(parent.right.text);
-        }
-        else if (!isNamespaceImport(parent)) {
-            whole = true;
-        }
-    };
+
+            let parent = node.parent;
+
+            if (isPropertyAccessExpression(parent) || isPropertyAssignment(parent)) {
+                if (isPropertyAccessExpression(parent) && parent.expression === node) {
+                    names.push(parent.name.text);
+                }
+            }
+            else if (isQualifiedName(parent)) {
+                names.push(parent.right.text);
+            }
+            else if (!isNamespaceImport(parent)) {
+                whole = true;
+            }
+        };
 
     visit(sf);
 

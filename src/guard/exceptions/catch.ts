@@ -27,19 +27,19 @@ function dischargedKeys(
         return new Set();
     }
 
-    let allKeys = new Set(tryEsc.types.keys());
-    let rethrows: ts.ThrowStatement[] = [];
-    let find = (n: ts.Node): void => {
-        if (isFunctionLike(n)) {
-            return;
-        }
+    let allKeys = new Set(tryEsc.types.keys()),
+        rethrows: ts.ThrowStatement[] = [],
+        find = (n: ts.Node): void => {
+            if (isFunctionLike(n)) {
+                return;
+            }
 
-        if (ts.isThrowStatement(n) && n.expression && isBindingRef(env, n.expression, bindSym)) {
-            rethrows.push(n);
-        }
+            if (ts.isThrowStatement(n) && n.expression && isBindingRef(env, n.expression, bindSym)) {
+                rethrows.push(n);
+            }
 
-        ts.forEachChild(n, find);
-    };
+            ts.forEachChild(n, find);
+        };
 
     ts.forEachChild(cc.block, find);
     if (rethrows.length === 0) {
@@ -79,12 +79,12 @@ function guardsFor(
     catchBlock: ts.Block,
     bindSym: ts.Symbol | undefined,
 ): { positives: ts.Type[]; negatives: ts.Type[]; unresolved: boolean } {
-    let positives: ts.Type[] = [];
-    let negatives: ts.Type[] = [];
-    let unresolved = false;
-    let child: ts.Node = rethrow;
-    let parent = rethrow.parent;
-    let stop = catchBlock.parent;
+    let positives: ts.Type[] = [],
+        negatives: ts.Type[] = [],
+        unresolved = false,
+        child: ts.Node = rethrow,
+        parent = rethrow.parent,
+        stop = catchBlock.parent;
     while (parent && parent !== stop) {
         if (ts.isIfStatement(parent) && (child === parent.thenStatement || child === parent.elseStatement)) {
             let info = parseInstanceof(env, parent.expression, bindSym);
@@ -148,8 +148,8 @@ function parseInstanceof(
         return undefined;
     }
 
-    let ctorSig = env.checker.getSignaturesOfType(rhsType, ts.SignatureKind.Construct)[0];
-    let type = ctorSig ? (env.checker.getReturnTypeOfSignature(ctorSig) ?? rhsType) : rhsType;
+    let ctorSig = env.checker.getSignaturesOfType(rhsType, ts.SignatureKind.Construct)[0],
+        type = ctorSig ? (env.checker.getReturnTypeOfSignature(ctorSig) ?? rhsType) : rhsType;
     return { positive: true, type };
 }
 
@@ -188,8 +188,8 @@ function resolveKeyType(env: Env, key: string): ts.Type | undefined {
         return undefined;
     }
 
-    let qname = key.slice(key.indexOf(':') + 1);
-    let simple = qname.slice(qname.lastIndexOf('.') + 1);
+    let qname = key.slice(key.indexOf(':') + 1),
+        simple = qname.slice(qname.lastIndexOf('.') + 1);
     if (!/^[A-Za-z_$][\w$]*$/.test(simple)) {
         return undefined;
     }

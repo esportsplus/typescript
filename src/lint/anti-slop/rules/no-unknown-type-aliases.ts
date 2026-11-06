@@ -22,14 +22,13 @@ export const noUnknownTypeAliasesRule = defineRule({
 		},
 	},
 	createOnce(context) {
-		let environment: TypeAliasEnvironment | null = null;
-
-		let resolvesToUnknown = (type: ESTree.TSType): boolean =>
-			environment !== null &&
-			resolvedTypeMatches(type, environment, (resolved, matches) => {
-				if (resolved.type === "TSUnknownKeyword") return true;
-				return resolved.type === "TSUnionType" && resolved.types.some(matches);
-			});
+		let environment: TypeAliasEnvironment | null = null,
+      resolvesToUnknown = (type: ESTree.TSType): boolean =>
+    			environment !== null &&
+    			resolvedTypeMatches(type, environment, (resolved, matches) => {
+    				if (resolved.type === "TSUnknownKeyword") return true;
+    				return resolved.type === "TSUnionType" && resolved.types.some(matches);
+    			});
 
 		return {
 			Program(node) {

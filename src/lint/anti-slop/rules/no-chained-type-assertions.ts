@@ -23,9 +23,9 @@ function isOutermostAssertionInChain(node: TypeAssertionExpression): boolean {
 }
 
 function isForbiddenAssertionChain(node: TypeAssertionExpression): boolean {
-  let assertionCount = 0;
-  let hasNonConstAssertion = false;
-  let current: ESTree.Expression = node;
+  let assertionCount = 0,
+      hasNonConstAssertion = false,
+      current: ESTree.Expression = node;
 
   while (isTypeAssertionExpression(current)) {
     assertionCount += 1;

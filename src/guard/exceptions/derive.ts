@@ -29,7 +29,9 @@ const GLOBAL_ERROR_CLASSES = new Set([
 
 // LSP hot-path bounds: skip a backing file that is too big or minified.
 const MAX_AVG_LINE = 300;
+
 const MAX_FILE_BYTES = 512 * 1024;
+
 // Reachable-throw recursion bound (across same-file siblings and followed imports).
 const MAX_DEPTH = 6;
 
@@ -247,13 +249,13 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
         text = '';
     }
 
-    let sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null;
-    let parsed: ParsedFile = {
-        fileIndex: sourceFile ? indexFile(sourceFile) : null,
-        mtimeMs: stat.mtimeMs,
-        size: stat.size,
-        sourceFile,
-    };
+    let sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null,
+        parsed: ParsedFile = {
+            fileIndex: sourceFile ? indexFile(sourceFile) : null,
+            mtimeMs: stat.mtimeMs,
+            size: stat.size,
+            sourceFile,
+        };
     index.parsed.set(realpath, parsed);
     return parsed;
 }
@@ -346,8 +348,8 @@ function collectDeclarations(
             }
         }
         else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause) {
-            let specifier = statement.moduleSpecifier.text;
-            let clause = statement.importClause;
+            let specifier = statement.moduleSpecifier.text,
+                clause = statement.importClause;
             if (clause.name) {
                 imports.set(clause.name.text, { exportName: 'default', specifier });
             }
@@ -371,17 +373,17 @@ function collectExports(
     exportsByName: Map<string, ts.Node>,
     reexports: Map<string, ImportTarget>,
 ): string | undefined {
-    let reexportAll: string | undefined;
-    let add = (name: string, expr: ts.Expression): void => {
-        let target = targetOf(expr, fns, classes);
-        if (target) {
-            exportsByName.set(name, target);
-        }
-    };
+    let reexportAll: string | undefined,
+        add = (name: string, expr: ts.Expression): void => {
+            let target = targetOf(expr, fns, classes);
+            if (target) {
+                exportsByName.set(name, target);
+            }
+        };
 
     for (let statement of sourceFile.statements) {
-        let exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
-        let defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+        let exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword),
+            defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
         if (ts.isFunctionDeclaration(statement) && exported) {
             exportsByName.set(defaultExport ? 'default' : statement.name?.text ?? 'default', statement);
         }
@@ -464,12 +466,12 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
 }
 
 function indexFile(sourceFile: ts.SourceFile): FileIndex {
-    let classes = new Map<string, ts.Node>();
-    let exportsByName = new Map<string, ts.Node>();
-    let fns = new Map<string, ts.Node>();
-    let imports = new Map<string, ImportTarget>();
-    let namespaces = new Map<string, string>();
-    let reexports = new Map<string, ImportTarget>();
+    let classes = new Map<string, ts.Node>(),
+        exportsByName = new Map<string, ts.Node>(),
+        fns = new Map<string, ts.Node>(),
+        imports = new Map<string, ImportTarget>(),
+        namespaces = new Map<string, string>(),
+        reexports = new Map<string, ImportTarget>();
     collectDeclarations(sourceFile, classes, fns, imports, namespaces);
     let reexportAll = collectExports(sourceFile, classes, fns, exportsByName, reexports);
     return { classes, exportsByName, fns, imports, namespaces, reexportAll, reexports };
@@ -605,50 +607,49 @@ function computeEscaping(
     depth: number,
     chain: ReadonlySet<ts.Node>,
 ): Map<string, ExceptionOrigin[]> {
-    let classes = new Map<string, ExceptionOrigin[]>();
-    let body = bodyOf(functionNode);
+    let classes = new Map<string, ExceptionOrigin[]>(),
+        body = bodyOf(functionNode);
     if (!body || depth <= 0 || chain.has(functionNode)) {
         return classes;
     }
 
-    let nextChain = new Set(chain).add(functionNode);
-
-    let visit = (node: ts.Node): void => {
-        if (node !== functionNode && isFunctionLike(node)) {
-            return;
-        }
-
-        if (ts.isThrowStatement(node)) {
-            let name = classifyThrow(node.expression);
-            let origins = classes.get(name) ?? [];
-            if (origins.length < ORIGIN_CAP) {
-                origins.push(originOf(node, sourceFile, realpath));
+    let nextChain = new Set(chain).add(functionNode),
+        visit = (node: ts.Node): void => {
+            if (node !== functionNode && isFunctionLike(node)) {
+                return;
             }
 
-            classes.set(name, origins);
-        }
-        else if (ts.isCallExpression(node)) {
-            let target = ts.isIdentifier(node.expression) ? fileIndex.fns.get(node.expression.text) : undefined;
-            let targetPath = realpath;
-            let targetSource = sourceFile;
-            let targetIndex = fileIndex;
-            if (!target) {
-                let imported = importedTarget(index, realpath, fileIndex, node);
-                if (imported) {
-                    target = imported.target;
-                    targetPath = imported.realpath;
-                    targetSource = imported.sourceFile;
-                    targetIndex = imported.fileIndex;
+            if (ts.isThrowStatement(node)) {
+                let name = classifyThrow(node.expression),
+                    origins = classes.get(name) ?? [];
+                if (origins.length < ORIGIN_CAP) {
+                    origins.push(originOf(node, sourceFile, realpath));
+                }
+
+                classes.set(name, origins);
+            }
+            else if (ts.isCallExpression(node)) {
+                let target = ts.isIdentifier(node.expression) ? fileIndex.fns.get(node.expression.text) : undefined,
+                    targetPath = realpath,
+                    targetSource = sourceFile,
+                    targetIndex = fileIndex;
+                if (!target) {
+                    let imported = importedTarget(index, realpath, fileIndex, node);
+                    if (imported) {
+                        target = imported.target;
+                        targetPath = imported.realpath;
+                        targetSource = imported.sourceFile;
+                        targetIndex = imported.fileIndex;
+                    }
+                }
+
+                if (target && !(hasModifier(target, ts.SyntaxKind.AsyncKeyword) && !isAwaited(node))) {
+                    mergeClasses(classes, computeEscaping(index, targetPath, targetSource, targetIndex, target, depth - 1, nextChain));
                 }
             }
 
-            if (target && !(hasModifier(target, ts.SyntaxKind.AsyncKeyword) && !isAwaited(node))) {
-                mergeClasses(classes, computeEscaping(index, targetPath, targetSource, targetIndex, target, depth - 1, nextChain));
-            }
-        }
-
-        ts.forEachChild(node, visit);
-    };
+            ts.forEachChild(node, visit);
+        };
 
     ts.forEachChild(body, visit);
     return classes;
@@ -696,8 +697,8 @@ const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary |
     // Parse up-front so a changed file invalidates stale summaries before the
     // summary cache is consulted.
     parseFile(index, realpath);
-    let key = `${realpath}\0${params.exportName}\0${params.memberName ?? ''}`;
-    let cached = index.summaries.get(key);
+    let key = `${realpath}\0${params.exportName}\0${params.memberName ?? ''}`,
+        cached = index.summaries.get(key);
     if (!index.summaries.has(key)) {
         cached = computeSummary(index, realpath, params.exportName, params.memberName);
         index.summaries.set(key, cached);

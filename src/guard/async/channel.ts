@@ -24,6 +24,7 @@ import { type AsyncValue, bottom, equals, promise, widen } from './value';
 // The async aggregators whose input decides fan-out width, and whose result is a
 // promise ownership moves into.
 const AGGREGATORS = new Set(['all', 'allSettled', 'race', 'any']);
+
 // Tuple element flags that make a tuple's length unbounded (Rest | Variadic).
 const UNBOUNDED_TUPLE_FLAGS = 12;
 
@@ -170,8 +171,8 @@ function isValueTransparent(node: ts.Node, child: ts.Node): boolean {
 }
 
 function isOrphan(node: ts.Node): boolean {
-    let child = node;
-    let parent = node.parent;
+    let child = node,
+        parent = node.parent;
     while (parent && isValueTransparent(parent, child)) {
         child = parent;
         parent = parent.parent;
@@ -228,19 +229,19 @@ function forwardsSignal(
     call: ts.CallExpression,
     held: HeldSignals,
 ): boolean {
-    let found = false;
-    let visit = (n: ts.Node): void => {
-        if (found) {
-            return;
-        }
+    let found = false,
+        visit = (n: ts.Node): void => {
+            if (found) {
+                return;
+            }
 
-        if (ts.isIdentifier(n) && held.has(n.text)) {
-            found = true;
-            return;
-        }
+            if (ts.isIdentifier(n) && held.has(n.text)) {
+                found = true;
+                return;
+            }
 
-        ts.forEachChild(n, visit);
-    };
+            ts.forEachChild(n, visit);
+        };
 
     for (let arg of call.arguments) {
         visit(arg);
@@ -462,8 +463,8 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
                 promiseTypes: caches.promiseTypes,
                 resolveCall: ctx.resolveCall,
                 summaryOf: ctx.summaryOf,
-            };
-            let out: Diagnostic[] = [];
+            },
+                out: Diagnostic[] = [];
             walk(env, body, out);
             checkLoops(body, env.held, out, out);
             return out;
@@ -474,22 +475,22 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
         // what diagnose asks of each call that resolves to no analyzed function
         // (whether its type is a promise), asked together.
         prepare(ctx: PrepareContext): void {
-            let leaves: (ts.CallExpression | ts.NewExpression)[] = [];
-            let visit = (n: ts.Node): void => {
-                if (isFunctionLike(n)) {
-                    return;
-                }
+            let leaves: (ts.CallExpression | ts.NewExpression)[] = [],
+                visit = (n: ts.Node): void => {
+                    if (isFunctionLike(n)) {
+                        return;
+                    }
 
-                if (
-                    (ts.isCallExpression(n) || ts.isNewExpression(n)) &&
-                    !isChainContinuation(n) &&
-                    ctx.resolveCall(n).targets.length === 0
-                ) {
-                    leaves.push(n);
-                }
+                    if (
+                        (ts.isCallExpression(n) || ts.isNewExpression(n)) &&
+                        !isChainContinuation(n) &&
+                        ctx.resolveCall(n).targets.length === 0
+                    ) {
+                        leaves.push(n);
+                    }
 
-                ts.forEachChild(n, visit);
-            };
+                    ts.forEachChild(n, visit);
+                };
 
             for (let fn of ctx.fns) {
                 let body = bodyOf(fn.node);
@@ -502,8 +503,8 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
                 ctx.checker,
                 ctx.fns.filter((fn) => !returnsByFunction.has(fn)).map((fn) => fn.node),
                 caches,
-            );
-            let called = leaves.length > 0 ? ctx.checker.getTypeAtLocation(leaves) : [];
+            ),
+                called = leaves.length > 0 ? ctx.checker.getTypeAtLocation(leaves) : [];
             prefetchPromiseTypes(ctx.checker, [...returned, ...called], caches.promiseTypes);
         },
         transfer(ctx: TransferContext<AsyncValue>): Summary<AsyncValue> {

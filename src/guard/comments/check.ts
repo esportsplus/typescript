@@ -149,22 +149,21 @@ function group(comments: Comment[]): Group[] {
 // Start -> end of every literal token, so the scanner skips what it cannot disambiguate alone (regex, template, JSX text)
 function literals(sf: ts.SourceFile): Map<number, number> {
     let out = new Map<number, number>(),
-        text = sf.text;
+        text = sf.text,
+        visit = (node: ts.Node): void => {
+            if (!LITERALS.has(node.kind)) {
+                node.forEachChild(visit);
+                return;
+            }
 
-    let visit = (node: ts.Node): void => {
-        if (!LITERALS.has(node.kind)) {
-            node.forEachChild(visit);
-            return;
-        }
+            let start = node.kind === SyntaxKind.JsxText || node.kind === SyntaxKind.JsxTextAllWhiteSpaces
+                ? node.pos
+                : skipTrivia(text, node.pos);
 
-        let start = node.kind === SyntaxKind.JsxText || node.kind === SyntaxKind.JsxTextAllWhiteSpaces
-            ? node.pos
-            : skipTrivia(text, node.pos);
-
-        if (start < node.end) {
-            out.set(start, node.end);
-        }
-    };
+            if (start < node.end) {
+                out.set(start, node.end);
+            }
+        };
 
     sf.forEachChild(visit);
 

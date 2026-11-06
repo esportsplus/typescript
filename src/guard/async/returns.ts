@@ -123,20 +123,19 @@ function isPromiseReference(type: ts.TypeNode): boolean {
 
 // Nested functions own their returns; `return;` yields nothing.
 function returnsValue(body: ts.Node): boolean {
-    let found = false;
+    let found = false,
+        visit = (node: ts.Node): void => {
+            if (found || isFunctionLike(node)) {
+                return;
+            }
 
-    let visit = (node: ts.Node): void => {
-        if (found || isFunctionLike(node)) {
-            return;
-        }
+            if (ts.isReturnStatement(node) && node.expression) {
+                found = true;
+                return;
+            }
 
-        if (ts.isReturnStatement(node) && node.expression) {
-            found = true;
-            return;
-        }
-
-        ts.forEachChild(node, visit);
-    };
+            ts.forEachChild(node, visit);
+        };
 
     ts.forEachChild(body, visit);
 

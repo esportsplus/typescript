@@ -38,8 +38,8 @@ function analyze(dep: { js: string }, callee: string): ReadonlyArray<Diagnostic>
     fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ main: "index.js", name: "dep", version: "1.0.0" }));
     fs.writeFileSync(path.join(pkg, "index.js"), dep.js);
 
-    let built = buildProgram(path.join(dir, "tsconfig.json"));
-    let index = createThrowIndex();
+    let built = buildProgram(path.join(dir, "tsconfig.json")),
+        index = createThrowIndex();
     try {
         let config = configFromObject({ exceptions: { report: "all", severity: "error" } }, dir);
         return analyzeProgram(built.program, built.checker, config, index)

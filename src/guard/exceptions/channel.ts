@@ -30,98 +30,97 @@ const overlayThrows = (entry: unknown): boolean => {
 };
 
 const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValue> => {
-    let unhandledCache: Unhandled | undefined;
-    let typeCache = new Map<ts.Node, ts.Type | undefined>();
-    let importIndex = new Map<ts.SourceFile, Map<string, ImportInfo>>();
-    let namedTypeCache = new Map<ts.SourceFile, Map<string, ts.Type | undefined>>();
-    let shared: Shared = {
-        importsFor: (sf) => {
-            let imports = importIndex.get(sf);
-            if (imports) {
-                return imports;
-            }
-
-            imports = new Map();
-            importIndex.set(sf, imports);
-            for (let statement of sf.statements) {
-                if (
-                    !ts.isImportDeclaration(statement) ||
-                    !ts.isStringLiteral(statement.moduleSpecifier) ||
-                    !statement.importClause
-                ) {
-                    continue;
+    let unhandledCache: Unhandled | undefined,
+        typeCache = new Map<ts.Node, ts.Type | undefined>(),
+        importIndex = new Map<ts.SourceFile, Map<string, ImportInfo>>(),
+        namedTypeCache = new Map<ts.SourceFile, Map<string, ts.Type | undefined>>(),
+        shared: Shared = {
+            importsFor: (sf) => {
+                let imports = importIndex.get(sf);
+                if (imports) {
+                    return imports;
                 }
 
-                let specifier = statement.moduleSpecifier.text;
-                if (specifier.startsWith('.') || specifier.startsWith('/')) {
-                    continue;
-                }
+                imports = new Map();
+                importIndex.set(sf, imports);
+                for (let statement of sf.statements) {
+                    if (
+                        !ts.isImportDeclaration(statement) ||
+                        !ts.isStringLiteral(statement.moduleSpecifier) ||
+                        !statement.importClause
+                    ) {
+                        continue;
+                    }
 
-                let add = (local: string, exportName: string, isNamespace: boolean): void => {
-                    imports.set(local, { exportName, isNamespace, memberName: undefined, specifier });
-                };
+                    let specifier = statement.moduleSpecifier.text;
+                    if (specifier.startsWith('.') || specifier.startsWith('/')) {
+                        continue;
+                    }
 
-                let { name, namedBindings } = statement.importClause;
-                if (name) {
-                    add(name.text, 'default', false);
-                }
+                    let add = (local: string, exportName: string, isNamespace: boolean): void => {
+                        imports.set(local, { exportName, isNamespace, memberName: undefined, specifier });
+                    },
+                        { name, namedBindings } = statement.importClause;
+                    if (name) {
+                        add(name.text, 'default', false);
+                    }
 
-                if (namedBindings && ts.isNamedImports(namedBindings)) {
-                    for (let element of namedBindings.elements) {
-                        add(element.name.text, (element.propertyName ?? element.name).text, false);
+                    if (namedBindings && ts.isNamedImports(namedBindings)) {
+                        for (let element of namedBindings.elements) {
+                            add(element.name.text, (element.propertyName ?? element.name).text, false);
+                        }
+                    }
+                    else if (namedBindings && ts.isNamespaceImport(namedBindings)) {
+                        add(namedBindings.name.text, '', true);
                     }
                 }
-                else if (namedBindings && ts.isNamespaceImport(namedBindings)) {
-                    add(namedBindings.name.text, '', true);
+
+                return imports;
+            },
+            namedTypeAt: (checker, name, location) => {
+                let sf = location.getSourceFile(),
+                    names = namedTypeCache.get(sf);
+                if (!names) {
+                    names = new Map();
+                    namedTypeCache.set(sf, names);
+                }
+
+                if (names.has(name)) {
+                    return names.get(name);
+                }
+
+                let sym = checker.resolveName(name, ts.SymbolFlags.Type, location, false),
+                    type = sym ? checker.getDeclaredTypeOfSymbol(sym) : undefined;
+                names.set(name, type);
+                return type;
+            },
+            throwIndex,
+            typeAt: (checker, node) => {
+                if (typeCache.has(node)) {
+                    return typeCache.get(node);
+                }
+
+                let type = checker.getTypeAtLocation(node);
+                typeCache.set(node, type);
+                return type;
+            },
+        },
+        computeUnhandled = (ctx: DiagnoseContext<ExceptionsValue>): Unhandled => {
+            if (unhandledCache) {
+                return unhandledCache;
+            }
+
+            let roots = ctx.roots(),
+                origins = new Set<string>();
+            for (let r of roots) {
+                for (let o of originsOf(ctx.summaryOf(r).value)) {
+                    origins.add(originKey(o));
                 }
             }
 
-            return imports;
-        },
-        namedTypeAt: (checker, name, location) => {
-            let sf = location.getSourceFile();
-            let names = namedTypeCache.get(sf);
-            if (!names) {
-                names = new Map();
-                namedTypeCache.set(sf, names);
-            }
-
-            if (names.has(name)) {
-                return names.get(name);
-            }
-
-            let sym = checker.resolveName(name, ts.SymbolFlags.Type, location, false);
-            let type = sym ? checker.getDeclaredTypeOfSymbol(sym) : undefined;
-            names.set(name, type);
-            return type;
-        },
-        throwIndex,
-        typeAt: (checker, node) => {
-            if (typeCache.has(node)) {
-                return typeCache.get(node);
-            }
-
-            let type = checker.getTypeAtLocation(node);
-            typeCache.set(node, type);
-            return type;
-        },
-    };
-    let computeUnhandled = (ctx: DiagnoseContext<ExceptionsValue>): Unhandled => {
-        if (unhandledCache) {
+            unhandledCache = { active: roots.length > 0, origins };
             return unhandledCache;
-        }
-
-        let roots = ctx.roots();
-        let origins = new Set<string>();
-        for (let r of roots) {
-            for (let o of originsOf(ctx.summaryOf(r).value)) {
-                origins.add(originKey(o));
-            }
-        }
-
-        unhandledCache = { active: roots.length > 0, origins };
-        return unhandledCache;
-    };
+        };
 
     return {
         bottom,

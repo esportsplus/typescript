@@ -36,10 +36,10 @@ describe("lsp diagnostics — hover", () => {
 
 describe("lsp diagnostics — per-channel severity", () => {
     it("maps each finding to its own channel's configured severity", () => {
-        let diags = [diag(0, 5, { channel: "exceptions" }), diag(6, 10, { channel: "async" })];
-        let severityOf = (diagnostic: Diagnostic) => (diagnostic.channel === "async" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error);
-        let grouped = groupByFile(diags, severityOf, () => undefined, (fileName) => `file://${fileName}`);
-        let list = grouped.get("/x.ts")!;
+        let diags = [diag(0, 5, { channel: "exceptions" }), diag(6, 10, { channel: "async" })],
+            severityOf = (diagnostic: Diagnostic) => (diagnostic.channel === "async" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error),
+            grouped = groupByFile(diags, severityOf, () => undefined, (fileName) => `file://${fileName}`),
+            list = grouped.get("/x.ts")!;
 
         expect(list.find((d) => d.code === "exceptions")!.severity).toBe(DiagnosticSeverity.Error);
         expect(list.find((d) => d.code === "async")!.severity).toBe(DiagnosticSeverity.Warning);
@@ -48,8 +48,8 @@ describe("lsp diagnostics — per-channel severity", () => {
 
 describe("lsp diagnostics — code actions", () => {
     it("maps a channel fix to a quick-fix with the document-mapped edit", () => {
-        let fixes = [{ edits: [{ end: 0, fileName: "/x.ts", newText: "void ", pos: 0 }], title: "Ignore the result with `void`" }];
-        let actions = codeActionsAt([diag(0, 5, { fixes })], 0, 5, doc("foo();\n"), () => URI);
+        let fixes = [{ edits: [{ end: 0, fileName: "/x.ts", newText: "void ", pos: 0 }], title: "Ignore the result with `void`" }],
+            actions = codeActionsAt([diag(0, 5, { fixes })], 0, 5, doc("foo();\n"), () => URI);
 
         expect(actions).toHaveLength(1);
         expect(actions[0]!.title).toContain("void");

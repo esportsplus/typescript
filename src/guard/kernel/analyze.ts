@@ -147,10 +147,10 @@ function runAnalysis(
             return cached;
         }
 
-        let channelConfig = config.channels[name];
-        let channel = channelConfig
-            ? channelFor(name, throwIndex)
-            : undefined;
+        let channelConfig = config.channels[name],
+            channel = channelConfig
+                ? channelFor(name, throwIndex)
+                : undefined;
         if (!channelConfig || !channel) {
             return undefined;
         }
@@ -171,24 +171,24 @@ function runAnalysis(
     // Runnable = enabled channels plus any channel they transitively `dependsOn`,
     // even when that dependency is `off` (a silent peer: it runs so its summaries
     // exist, but its diagnostics are discarded).
-    let runnable = new Set<string>();
-    let include = (name: string, stack: ReadonlySet<string>): void => {
-        if (runnable.has(name) || stack.has(name)) {
-            return;
-        }
+    let runnable = new Set<string>(),
+        include = (name: string, stack: ReadonlySet<string>): void => {
+            if (runnable.has(name) || stack.has(name)) {
+                return;
+            }
 
-        let inst = instance(name);
-        if (!inst) {
-            return;
-        }
+            let inst = instance(name);
+            if (!inst) {
+                return;
+            }
 
-        let next = new Set(stack).add(name);
-        for (let dep of inst[1].dependsOn ?? []) {
-            include(dep, next);
-        }
+            let next = new Set(stack).add(name);
+            for (let dep of inst[1].dependsOn ?? []) {
+                include(dep, next);
+            }
 
-        runnable.add(name);
-    };
+            runnable.add(name);
+        };
 
     for (let name of enabled) {
         include(name, new Set());
@@ -201,22 +201,22 @@ function runAnalysis(
         return { diagnostics, inputs };
     }
 
-    let overlays = loadOverlays();
-    let graphed = timing('analyze: call graph');
-    let graph = buildCallGraph(program, checker, overlays);
+    let overlays = loadOverlays(),
+        graphed = timing('analyze: call graph'),
+        graph = buildCallGraph(program, checker, overlays);
     graphed(roundTrips(started));
-    let analysis: Analysis = { checker, graph };
-    let peers = new Map<string, SummaryStore<unknown>>();
+    let analysis: Analysis = { checker, graph },
+        peers = new Map<string, SummaryStore<unknown>>();
     for (let name of runnable) {
-        let [channelConfig, channel] = instance(name)!;
-        let ran = timing(`analyze: ${name}`);
-        let before = checkers.sent(checker);
-        let result = runChannel(
-            analysis,
-            channel,
-            channelConfig.options,
-            peers,
-        );
+        let [channelConfig, channel] = instance(name)!,
+            ran = timing(`analyze: ${name}`),
+            before = checkers.sent(checker),
+            result = runChannel(
+                analysis,
+                channel,
+                channelConfig.options,
+                peers,
+            );
         ran(roundTrips(before));
         peers.set(name, result.store);
         // Silent peer: pulled in only as a dependency of an enabled channel; keep

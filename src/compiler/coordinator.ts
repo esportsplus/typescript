@@ -190,43 +190,40 @@ function compose(code: string, file: SourceFile, names: string[], intents: Inten
         }
 
         return intent.text;
-    };
+    },
+        splice = (start: number, end: number, within: Intent[], parts: string[], at: number): number => {
+            for (let i = after(within, start), n = within.length; i < n; i++) {
+                let intent = within[i];
 
-    let splice = (start: number, end: number, within: Intent[], parts: string[], at: number): number => {
-        for (let i = after(within, start), n = within.length; i < n; i++) {
-            let intent = within[i];
+                if (intent.start >= end) {
+                    break;
+                }
 
-            if (intent.start >= end) {
-                break;
+                if (intent.end <= start) {
+                    continue;
+                }
+
+                if (!intent.busy && intent.start >= start && intent.end <= end) {
+                    parts.push(code.slice(at, intent.start), generate(intent));
+                    at = intent.end;
+                }
+                else {
+                    at = splice(start, end, intent.children, parts, at);
+                }
             }
 
-            if (intent.end <= start) {
-                continue;
-            }
+            return at;
+        },
+        text: Text = (node) => {
+            let end = node.end,
+                parts: string[] = [],
+                start = node.getStart(file);
 
-            if (!intent.busy && intent.start >= start && intent.end <= end) {
-                parts.push(code.slice(at, intent.start), generate(intent));
-                at = intent.end;
-            }
-            else {
-                at = splice(start, end, intent.children, parts, at);
-            }
-        }
+            parts.push(code.slice(splice(start, end, roots, parts, start), end));
 
-        return at;
-    };
-
-    let text: Text = (node) => {
-        let end = node.end,
-            parts: string[] = [],
-            start = node.getStart(file);
-
-        parts.push(code.slice(splice(start, end, roots, parts, start), end));
-
-        return parts.join('');
-    };
-
-    let edits: Replacement[] = [];
+            return parts.join('');
+        },
+        edits: Replacement[] = [];
 
     for (let i = 0, n = roots.length; i < n; i++) {
         edits.push({ end: roots[i].end, newText: generate(roots[i]), start: roots[i].start });
@@ -479,23 +476,22 @@ async function run(plugins: Plugin[], code: string, file: SourceFile, project: {
         names: string[] = [],
         outlined = file,
         steps: { imports: ImportIntent[]; prepend: Prepend[] }[] = [],
-        warnings: Warning[] = [];
+        warnings: Warning[] = [],
+        layout = async (): Promise<Layout> => {
+            let result: Layout | null = outline(outlined);
 
-    let layout = async (): Promise<Layout> => {
-        let result: Layout | null = outline(outlined);
+            for (let i = 0, n = edited.length; i < n && result; i++) {
+                result = shift(result, edited[i]);
+            }
 
-        for (let i = 0, n = edited.length; i < n && result; i++) {
-            result = shift(result, edited[i]);
-        }
+            if (!result) {
+                outlined = await languageService.parse(fileName, currentCode);
+                edited = [];
+                result = outline(outlined);
+            }
 
-        if (!result) {
-            outlined = await languageService.parse(fileName, currentCode);
-            edited = [];
-            result = outline(outlined);
-        }
-
-        return result;
-    };
+            return result;
+        };
 
     for (let i = 0, n = plugins.length; i < n; i++) {
         let plugin = plugins[i];

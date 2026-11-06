@@ -87,8 +87,8 @@ describe("fixpoint — widening backstop", () => {
             "a.ts": `export function grows(): void { grows(); }
 `,
         });
-        let { store } = runChannel(built.analysis, everGrowing(), {}, new Map());
-        let fn = built.graph.reachedFunctions().find((f) => f.name === "grows")!;
+        let { store } = runChannel(built.analysis, everGrowing(), {}, new Map()),
+            fn = built.graph.reachedFunctions().find((f) => f.name === "grows")!;
         expect(store.get(fn.id).value.top).toBe(true);
     });
 });

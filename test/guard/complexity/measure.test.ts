@@ -237,10 +237,8 @@ export function labelled(xs: number[][]) {
     }
 }
 `,
-};
-
-
-let scores: ReturnType<typeof scoresOf>;
+},
+    scores: ReturnType<typeof scoresOf>;
 
 beforeAll(() => {
     scores = scoresOf(sources);

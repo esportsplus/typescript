@@ -98,8 +98,8 @@ function isReleaseCallForPair(node: ts.Node, acq: Acquire, acquireCall: CallLike
     }
 
     return (acq.pairKey ?? []).every((i) => {
-        let a = node.arguments?.[i];
-        let b = acquireCall.arguments?.[i];
+        let a = node.arguments?.[i],
+            b = acquireCall.arguments?.[i];
 
         return a !== undefined && b !== undefined && a.getText() === b.getText();
     });
@@ -112,8 +112,8 @@ function hasMatchingRelease(env: Env, acquireCall: CallLike, acq: Acquire): bool
         return false;
     }
 
-    let acqCallee = acquireCall.expression;
-    let acquireExpressionText = ts.isPropertyAccessExpression(acqCallee) ? acqCallee.expression.getText() : undefined;
+    let acqCallee = acquireCall.expression,
+        acquireExpressionText = ts.isPropertyAccessExpression(acqCallee) ? acqCallee.expression.getText() : undefined;
 
     // A listener registered on mount is commonly removed in a returned teardown closure (effect-cleanup style).
     return containsMatch(body, (n) => isReleaseCallForPair(n, acq, acquireCall, acquireExpressionText), true);
@@ -140,18 +140,18 @@ function classFieldAcquires(
     cls: ts.Node,
     ctorBody: ts.Node | undefined,
 ): ReadonlyArray<{ field: string; node: ts.Node; acq: Acquire }> {
-    let out: { field: string; node: ts.Node; acq: Acquire }[] = [];
-    let addIfHandle = (value: ts.Expression, field: string, node: ts.Node): void => {
-        let init = strip(value);
+    let out: { field: string; node: ts.Node; acq: Acquire }[] = [],
+        addIfHandle = (value: ts.Expression, field: string, node: ts.Node): void => {
+            let init = strip(value);
 
-        if (isCallLike(init)) {
-            let acq = acquireAt(env, init);
+            if (isCallLike(init)) {
+                let acq = acquireAt(env, init);
 
-            if (acq?.kind === 'handle') {
-                out.push({ acq, field, node });
+                if (acq?.kind === 'handle') {
+                    out.push({ acq, field, node });
+                }
             }
-        }
-    };
+        };
 
     for (let member of classMembers(cls)) {
         if (ts.isPropertyDeclaration(member) && member.initializer && ts.isIdentifier(member.name)) {
@@ -217,9 +217,9 @@ const diagnoseAcquire = (env: Env, call: CallLike, acq: Acquire, out: Diagnostic
         return;
     }
 
-    let declStmt = enclosingStatement(call);
-    let block = declStmt.parent && ts.isBlock(declStmt.parent) ? declStmt.parent : undefined;
-    let body = bodyOf(env.fn.node);
+    let declStmt = enclosingStatement(call),
+        block = declStmt.parent && ts.isBlock(declStmt.parent) ? declStmt.parent : undefined,
+        body = bodyOf(env.fn.node);
 
     if (!block || !body) {
         return;

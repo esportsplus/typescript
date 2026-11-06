@@ -22,8 +22,8 @@ function inner(): void {
     throw new TypeError('boom');
 }
 `,
-        }, { report: "all" });
-        let atBoundary = toBoundary(diags, "boundary");
+        }, { report: "all" }),
+            atBoundary = toBoundary(diags, "boundary");
         expect(atBoundary.length).toBe(1);
         expect(atBoundary[0]!.message).toContain("Call may throw TypeError");
         expect(atBoundary[0]!.message).toContain("from inner");
@@ -34,8 +34,8 @@ function inner(): void {
             "a.ts": `export function producer(): void { throw new TypeError('x'); }
 export function consumer(): void { producer(); }
 `,
-        };
-        let all = analyzeFixture(sources, { report: "all" });
+        },
+            all = analyzeFixture(sources, { report: "all" });
         expect(messages(all).some((m) => m.startsWith("Throw may throw TypeError"))).toBe(true);
         expect(toBoundary(all, "consumer").length).toBe(1);
 
@@ -102,8 +102,8 @@ export function b(): void {
 }
 function risky(): void { throw new AppError(); }
 `,
-        }, { report: "all" });
-        let atB = toBoundary(diags, "b");
+        }, { report: "all" }),
+            atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("AppError");
     });
@@ -140,8 +140,8 @@ function risky(): void { throw new AppError(); }
 function risky(): void { throw new TypeError('x'); }
 function cleanup(): void {}
 `,
-        }, { report: "all" });
-        let atB = toBoundary(diags, "b");
+        }, { report: "all" }),
+            atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("TypeError");
     });
@@ -157,8 +157,8 @@ export function b(): void {
     throw new RangeError('x');
 }
 `,
-        }, { report: "all" });
-        let under = diags.filter((d) => d.message.startsWith("Throws"));
+        }, { report: "all" }),
+            under = diags.filter((d) => d.message.startsWith("Throws"));
         expect(under.length).toBe(1);
         expect(under[0]!.message).toBe("Throws RangeError but declares only TypeError");
     });
@@ -208,8 +208,8 @@ describe("exceptions channel — built-in platform model", () => {
     return JSON.parse(x);
 }
 `,
-        }, { report: "all" });
-        let atB = toBoundary(diags, "b");
+        }, { report: "all" }),
+            atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("SyntaxError");
         expect(atB[0]!.message).toContain("from JSON.parse");
@@ -222,8 +222,8 @@ export function b(): string {
     return readFileSync('x', 'utf8');
 }
 `,
-        }, { nodeTypes: true, report: "all" });
-        let atB = toBoundary(diags, "b");
+        }, { nodeTypes: true, report: "all" }),
+            atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("Error");
         expect(atB[0]!.message).toContain("from readFileSync");
@@ -253,8 +253,8 @@ function nine(n: number): void {
 }
 export function caller(): void { nine(1); }
 `,
-        }, { report: "all" });
-        let atCaller = toBoundary(diags, "caller");
+        }, { report: "all" }),
+            atCaller = toBoundary(diags, "caller");
         expect(atCaller.length).toBe(1);
         expect(atCaller[0]!.message).toContain("an unknown error");
     });

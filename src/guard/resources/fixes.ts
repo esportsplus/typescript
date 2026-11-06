@@ -18,14 +18,14 @@ const usingFix = (env: Env, call: CallLike): DiagnosticFix | undefined => {
         return undefined;
     }
 
-    let sf = call.getSourceFile();
-    let start = list.getStart(sf);
-    let keyword =
-        (list.flags & ts.NodeFlags.Let) !== 0
-            ? 'let'
-            : (list.flags & ts.NodeFlags.Const) !== 0
-              ? 'const'
-              : undefined;
+    let sf = call.getSourceFile(),
+        start = list.getStart(sf),
+        keyword =
+            (list.flags & ts.NodeFlags.Let) !== 0
+                ? 'let'
+                : (list.flags & ts.NodeFlags.Const) !== 0
+                  ? 'const'
+                  : undefined;
 
     if (!keyword || sf.text.slice(start, start + keyword.length) !== keyword) {
         return undefined;
@@ -74,26 +74,26 @@ const tryFinallyFix = (
         return undefined;
     }
 
-    let stmts = block.statements;
-    let idx = stmts.findIndex((s) => s === declStmt);
+    let stmts = block.statements,
+        idx = stmts.findIndex((s) => s === declStmt);
 
     if (idx < 0 || idx + 1 >= stmts.length) {
         return undefined;
     }
 
-    let sf = call.getSourceFile();
-    let text = sf.text;
-    let declStart = declStmt.getStart(sf);
-    let lineStart = lineStartOf(text, stmts[idx + 1]!.getStart(sf));
-    let base = text.slice(lineStartOf(text, declStart), declStart);
-    let unit = '    ';
-    let regionEnd = stmts[stmts.length - 1]!.getEnd();
-    let region = text
-        .slice(lineStart, regionEnd)
-        .split('\n')
-        .map((line) => (line.length > 0 ? unit + line : line))
-        .join('\n');
-    let replacement = `${base}try {\n${region}\n${base}}\n${base}finally {\n${base}${unit}${release};\n${base}}`;
+    let sf = call.getSourceFile(),
+        text = sf.text,
+        declStart = declStmt.getStart(sf),
+        lineStart = lineStartOf(text, stmts[idx + 1]!.getStart(sf)),
+        base = text.slice(lineStartOf(text, declStart), declStart),
+        unit = '    ',
+        regionEnd = stmts[stmts.length - 1]!.getEnd(),
+        region = text
+            .slice(lineStart, regionEnd)
+            .split('\n')
+            .map((line) => (line.length > 0 ? unit + line : line))
+            .join('\n'),
+        replacement = `${base}try {\n${region}\n${base}}\n${base}finally {\n${base}${unit}${release};\n${base}}`;
 
     return {
         edits: [{ end: regionEnd, fileName: sf.fileName, newText: replacement, pos: lineStart }],

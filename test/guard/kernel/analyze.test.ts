@@ -61,11 +61,11 @@ describe("analyze — silent peer channels", () => {
             let built = buildProgram(path.join(dir, "tsconfig.json"));
 
             try {
-                let config = configFromObject({ resources: { severity: "error" } }, dir);
-                let diags = analyzeProgram(built.program, built.checker, {
-                    ...config,
-                    channels: { resources: config.channels["resources"]! },
-                }).diagnostics;
+                let config = configFromObject({ resources: { severity: "error" } }, dir),
+                    diags = analyzeProgram(built.program, built.checker, {
+                        ...config,
+                        channels: { resources: config.channels["resources"]! },
+                    }).diagnostics;
 
                 expect(diags.some((d) => d.channel === "exceptions")).toBe(false);
                 expect(diags.some((d) => d.channel === "resources" && /leak/.test(d.message))).toBe(true);

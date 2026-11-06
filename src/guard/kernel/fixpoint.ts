@@ -11,6 +11,7 @@ import type {
 
 // After this many rounds an SCC folds new values toward top via `widen`.
 const WIDEN_AFTER = 3;
+
 // Hard backstop so a misbehaving channel can never spin forever.
 const MAX_ROUNDS = 12;
 
@@ -36,12 +37,12 @@ function tarjanSccs(
     nodes: ReadonlyArray<FunctionInfo>,
     successors: (fn: FunctionInfo) => ReadonlyArray<FunctionInfo>,
 ): FunctionInfo[][] {
-    let index = new Map<string, number>();
-    let low = new Map<string, number>();
-    let onStack = new Set<string>();
-    let stack: FunctionInfo[] = [];
-    let sccs: FunctionInfo[][] = [];
-    let counter = 0;
+    let index = new Map<string, number>(),
+        low = new Map<string, number>(),
+        onStack = new Set<string>(),
+        stack: FunctionInfo[] = [],
+        sccs: FunctionInfo[][] = [],
+        counter = 0;
 
     type Frame  = {
         readonly node: FunctionInfo;
@@ -65,8 +66,8 @@ function tarjanSccs(
 
         let work: Frame[] = [open(start)];
         while (work.length > 0) {
-            let frame = work[work.length - 1]!;
-            let node = frame.node;
+            let frame = work[work.length - 1]!,
+                node = frame.node;
             if (frame.i < frame.succ.length) {
                 let w = frame.succ[frame.i]!;
                 frame.i += 1;
@@ -119,28 +120,26 @@ const runChannel = <V>(
     channelConfig: unknown,
     peers: ReadonlyMap<string, SummaryStore<unknown>>,
 ): { store: SummaryStore<V>; diagnostics: Diagnostic[] } => {
-    let graph = analysis.graph;
-    let reached = graph.reachedFunctions();
-    let calleesOf = graph.calleesOf;
-
-    let summaries = new Map<string, Summary<V>>();
-    let bottomSummary = (): Summary<V> => ({
-        fromCallbacks: new Set<number>(),
-        value: channel.bottom(),
-    });
-    let summaryOf = (fn: FunctionInfo): Summary<V> =>
-        summaries.get(fn.id) ?? bottomSummary();
-
-    let makeTransferContext = (fn: FunctionInfo): TransferContext<V> => ({
-        checker: analysis.checker,
-        fn,
-        peerSummaryValue: (peerChannel, fnId) =>
-            peers.get(peerChannel)?.get(fnId).value,
-        resolveCall: (call) => graph.resolveCall(call, channel.name),
-        resolveCallFor: (peerChannel, call) =>
-            graph.resolveCall(call, peerChannel),
-        summaryOf,
-    });
+    let graph = analysis.graph,
+        reached = graph.reachedFunctions(),
+        calleesOf = graph.calleesOf,
+        summaries = new Map<string, Summary<V>>(),
+        bottomSummary = (): Summary<V> => ({
+            fromCallbacks: new Set<number>(),
+            value: channel.bottom(),
+        }),
+        summaryOf = (fn: FunctionInfo): Summary<V> =>
+            summaries.get(fn.id) ?? bottomSummary(),
+        makeTransferContext = (fn: FunctionInfo): TransferContext<V> => ({
+            checker: analysis.checker,
+            fn,
+            peerSummaryValue: (peerChannel, fnId) =>
+                peers.get(peerChannel)?.get(fnId).value,
+            resolveCall: (call) => graph.resolveCall(call, channel.name),
+            resolveCallFor: (peerChannel, call) =>
+                graph.resolveCall(call, peerChannel),
+            summaryOf,
+        });
 
     channel.prepare?.({
         checker: analysis.checker,
@@ -220,10 +219,9 @@ const runChannel = <V>(
     // Call-graph roots: reached functions no reached function calls. Computed once.
     let roots = reached.filter(
         (fn) => (reverse.get(fn.id) ?? []).length === 0,
-    );
-
-    let diagnostics: Diagnostic[] = [];
-    let seen = new Set<string>();
+    ),
+        diagnostics: Diagnostic[] = [],
+        seen = new Set<string>();
     for (let fn of reached) {
         let ctx: DiagnoseContext<V> = {
             channelConfig,

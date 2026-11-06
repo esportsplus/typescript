@@ -16,15 +16,15 @@ const createResourcesChannel = (
     // Silent by default; callers measuring the v1 tracking noise floor inject a logger.
     onDegrade: (message: string) => void = () => {},
 ): Channel<ResourcesValue> => {
-    let prefetched = new Set<ts.SourceFile>();
-    let disposable: Env['disposable'] = [new Map(), new Map()];
+    let prefetched = new Set<ts.SourceFile>(),
+        disposable: Env['disposable'] = [new Map(), new Map()];
 
     return {
         bottom,
         dependsOn: ['exceptions'],
         diagnose(ctx) {
-            let env = makeEnv(ctx, onDegrade, false, disposable);
-            let out: Diagnostic[] = [];
+            let env = makeEnv(ctx, onDegrade, false, disposable),
+                out: Diagnostic[] = [];
 
             diagnoseClassFields(env, out);
 
@@ -66,8 +66,8 @@ const createResourcesChannel = (
                 return;
             }
 
-            let seen = new Set<number>();
-            let types: [ts.Type][] = [];
+            let seen = new Set<number>(),
+                types: [ts.Type][] = [];
 
             for (let type of ctx.checker.getTypeAtLocation(calls)) {
                 if (type && !seen.has(type.id) && !disposable[1].has(type.id)) {

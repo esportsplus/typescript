@@ -15,8 +15,8 @@ function formatDiagnostic(
     diagnostic: Diagnostic,
     projectRoot: string,
 ): string {
-    let loc = diagnostic.location;
-    let head = `${rel(projectRoot, loc.fileName)}:${loc.line}:${loc.column} — ${diagnostic.message}`;
+    let loc = diagnostic.location,
+        head = `${rel(projectRoot, loc.fileName)}:${loc.line}:${loc.column} — ${diagnostic.message}`;
     if (diagnostic.related.length === 0) {
         return head;
     }
@@ -40,8 +40,8 @@ const formatDiagnostics = (
 
     let body = diagnostics
         .map((d) => formatDiagnostic(d, projectRoot))
-        .join('\n\n');
-    let noun = diagnostics.length === 1 ? 'finding' : 'findings';
+        .join('\n\n'),
+        noun = diagnostics.length === 1 ? 'finding' : 'findings';
     return `${body}\n\nanalyze: ${diagnostics.length} ${noun}.`;
 };
 

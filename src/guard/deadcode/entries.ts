@@ -66,14 +66,13 @@ function slash(file: string): string {
 function commandsOf(script: string): string[][] {
     let commands: string[][] = [[]],
         quote = '',
-        word: string | undefined;
-
-    let flush = (): void => {
-        if (word !== undefined) {
-            commands.at(-1)!.push(word);
-            word = undefined;
-        }
-    };
+        word: string | undefined,
+        flush = (): void => {
+            if (word !== undefined) {
+                commands.at(-1)!.push(word);
+                word = undefined;
+            }
+        };
 
     for (let i = 0, n = script.length; i < n; i++) {
         let char = script[i]!;

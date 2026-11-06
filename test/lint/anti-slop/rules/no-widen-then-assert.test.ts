@@ -4,6 +4,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { noWidenThenAssertRule } from "../../../../src/lint/anti-slop/rules/no-widen-then-assert";
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
 const error = { messageId: "widenThenAssert" };
 
 tester.run("anti-slop/no-widen-then-assert", noWidenThenAssertRule, {

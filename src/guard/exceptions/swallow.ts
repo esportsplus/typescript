@@ -35,8 +35,8 @@ function checkCatch(env: Env, cc: ts.CatchClause, out: Diagnostic[]): void {
         return;
     }
 
-    let shape = statementsShape(cc.block.statements);
-    let tryStatement = cc.parent;
+    let shape = statementsShape(cc.block.statements),
+        tryStatement = cc.parent;
 
     if (!shape || !ts.isTryStatement(tryStatement)) {
         return;
@@ -66,8 +66,8 @@ function checkHandler(env: Env, call: ts.CallExpression, out: Diagnostic[]): voi
         return;
     }
 
-    let receiver = call.expression.expression;
-    let shape = handlerShape(env, call, handler);
+    let receiver = call.expression.expression,
+        shape = handlerShape(env, call, handler);
 
     if (!shape) {
         return;
@@ -140,28 +140,28 @@ function functionShape(fn: FunctionLike): Shape | undefined {
 // Every guarded call site that can throw. A nested try with a catch owns its own body; that catch is
 // still part of the guarded region.
 function guardedCalls(env: Env, block: ts.Block): Site[] {
-    let sites: Site[] = [];
-    let visit = (n: ts.Node): void => {
-        if (isFunctionLike(n)) {
-            return;
-        }
-
-        if (ts.isTryStatement(n) && n.catchClause) {
-            visit(n.catchClause);
-
-            if (n.finallyBlock) {
-                visit(n.finallyBlock);
+    let sites: Site[] = [],
+        visit = (n: ts.Node): void => {
+            if (isFunctionLike(n)) {
+                return;
             }
 
-            return;
-        }
+            if (ts.isTryStatement(n) && n.catchClause) {
+                visit(n.catchClause);
 
-        if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
-            pushCall(env, n, sites);
-        }
+                if (n.finallyBlock) {
+                    visit(n.finallyBlock);
+                }
 
-        ts.forEachChild(n, visit);
-    };
+                return;
+            }
+
+            if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+                pushCall(env, n, sites);
+            }
+
+            ts.forEachChild(n, visit);
+        };
 
     ts.forEachChild(block, visit);
 
@@ -171,8 +171,8 @@ function guardedCalls(env: Env, block: ts.Block): Site[] {
 // What can reject the promise a handler is attached to: the callbacks of earlier links and the call that
 // seeded the chain. An earlier rejection handler already settles everything before it.
 function guardedLinks(env: Env, receiver: ts.Expression): Site[] {
-    let sites: Site[] = [];
-    let cur = unwrap(receiver, { assertions: true });
+    let sites: Site[] = [],
+        cur = unwrap(receiver, { assertions: true });
 
     while (ts.isCallExpression(cur) && ts.isPropertyAccessExpression(cur.expression) && CHAIN_METHODS.has(cur.expression.name.text)) {
         for (let infos of env.resolveCall(cur).functionArgs.values()) {
@@ -234,12 +234,12 @@ function isLogger(callee: ts.Expression): boolean {
         return false;
     }
 
-    let receiver = callee.expression;
-    let name = ts.isIdentifier(receiver)
-        ? receiver.text
-        : ts.isPropertyAccessExpression(receiver)
-          ? receiver.name.text
-          : undefined;
+    let receiver = callee.expression,
+        name = ts.isIdentifier(receiver)
+            ? receiver.text
+            : ts.isPropertyAccessExpression(receiver)
+              ? receiver.name.text
+              : undefined;
 
     return name !== undefined && LOGGER.test(name);
 }
@@ -287,17 +287,17 @@ function related(sites: ReadonlyArray<Site>): DiagnosticRelated[] {
 
 // Log-only catch with a named binding: rethrowing after the last log keeps the logging and the failure.
 function rethrowFix(cc: ts.CatchClause): DiagnosticFix | undefined {
-    let name = cc.variableDeclaration?.name;
-    let last = cc.block.statements.at(-1);
+    let name = cc.variableDeclaration?.name,
+        last = cc.block.statements.at(-1);
 
     if (!name || !ts.isIdentifier(name) || !last) {
         return undefined;
     }
 
-    let sf = cc.getSourceFile();
-    let start = last.getStart(sf);
-    let indent = sf.text.slice(sf.text.lastIndexOf('\n', start - 1) + 1, start);
-    let newText = indent.trim() === '' ? `\n${indent}throw ${name.text};` : ` throw ${name.text};`;
+    let sf = cc.getSourceFile(),
+        start = last.getStart(sf),
+        indent = sf.text.slice(sf.text.lastIndexOf('\n', start - 1) + 1, start),
+        newText = indent.trim() === '' ? `\n${indent}throw ${name.text};` : ` throw ${name.text};`;
 
     return {
         edits: [{ end: last.getEnd(), fileName: sf.fileName, newText, pos: last.getEnd() }],
@@ -306,9 +306,9 @@ function rethrowFix(cc: ts.CatchClause): DiagnosticFix | undefined {
 }
 
 function statementsShape(statements: ReadonlyArray<ts.Statement>): Shape | undefined {
-    let body = statements.filter((s) => !ts.isEmptyStatement(s));
-    let last = body.at(-1);
-    let value: string | undefined;
+    let body = statements.filter((s) => !ts.isEmptyStatement(s)),
+        last = body.at(-1),
+        value: string | undefined;
 
     if (last && ts.isReturnStatement(last)) {
         value = emptyValue(last.expression);

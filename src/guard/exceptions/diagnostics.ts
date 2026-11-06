@@ -66,19 +66,18 @@ const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
         }
 
         ts.forEachChild(m, scan);
-    };
+    },
+        visit = (n: ts.Node): void => {
+            if (isFunctionLike(n)) {
+                return;
+            }
 
-    let visit = (n: ts.Node): void => {
-        if (isFunctionLike(n)) {
-            return;
-        }
+            if (ts.isCatchClause(n) && n.variableDeclaration) {
+                ts.forEachChild(n.block, scan);
+            }
 
-        if (ts.isCatchClause(n) && n.variableDeclaration) {
-            ts.forEachChild(n.block, scan);
-        }
-
-        ts.forEachChild(n, visit);
-    };
+            ts.forEachChild(n, visit);
+        };
 
     ts.forEachChild(node, visit);
 };
@@ -91,11 +90,11 @@ const packageRootCache = new Map<string, string>();
 
 // Nearest ancestor directory containing a package.json.
 function packageRootOf(fileName: string): string {
-    let dir = normalizeSlashes(fileName);
-    let slash = dir.lastIndexOf('/');
+    let dir = normalizeSlashes(fileName),
+        slash = dir.lastIndexOf('/');
     dir = slash >= 0 ? dir.slice(0, slash) : dir;
-    let visited: string[] = [];
-    let root: string;
+    let visited: string[] = [],
+        root: string;
     for (let cur = dir; ; ) {
         let cached = packageRootCache.get(cur);
         if (cached !== undefined) {
@@ -161,45 +160,45 @@ const walkDiagnostics = (
     remainder: ExceptionsValue | undefined,
     out: Diagnostic[],
 ): void => {
-    let homeOf = env.reportMode === 'cross-module' ? normalizeSlashes : packageRootOf;
-    let visit = (n: ts.Node): void => {
-        if (isFunctionLike(n)) {
-            return;
-        }
+    let homeOf = env.reportMode === 'cross-module' ? normalizeSlashes : packageRootOf,
+        visit = (n: ts.Node): void => {
+            if (isFunctionLike(n)) {
+                return;
+            }
 
-        if (ts.isTryStatement(n)) {
-            handleTry(env, ctx, n, binding, remainder, out);
-            return;
-        }
+            if (ts.isTryStatement(n)) {
+                handleTry(env, ctx, n, binding, remainder, out);
+                return;
+            }
 
-        if (ts.isThrowStatement(n)) {
-            if (n.expression) {
-                // Boundary-gated modes report where a throwing callee is called, never where an error is produced.
-                if (!consumersOnly(env)) {
-                    let rem = isBindingRef(env, n.expression, binding)
-                        ? remainder
-                        : valueOfType(env, env.typeAt(n.expression));
-                    if (rem && !isEmpty(rem)) {
-                        out.push(throwDiagnostic(ctx, n, rem));
+            if (ts.isThrowStatement(n)) {
+                if (n.expression) {
+                    // Boundary-gated modes report where a throwing callee is called, never where an error is produced.
+                    if (!consumersOnly(env)) {
+                        let rem = isBindingRef(env, n.expression, binding)
+                            ? remainder
+                            : valueOfType(env, env.typeAt(n.expression));
+                        if (rem && !isEmpty(rem)) {
+                            out.push(throwDiagnostic(ctx, n, rem));
+                        }
                     }
+
+                    ts.forEachChild(n.expression, visit);
                 }
 
-                ts.forEachChild(n.expression, visit);
+                return;
             }
 
-            return;
-        }
-
-        if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
-            let rem = callEscape(env, n);
-            let report = env.reportMode === 'all' || (crossesBoundary(env, ctx, n, homeOf) && reachesTop(env, rem));
-            if (!isEmpty(rem) && report) {
-                out.push(callDiagnostic(env, ctx, n, rem));
+            if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+                let rem = callEscape(env, n),
+                    report = env.reportMode === 'all' || (crossesBoundary(env, ctx, n, homeOf) && reachesTop(env, rem));
+                if (!isEmpty(rem) && report) {
+                    out.push(callDiagnostic(env, ctx, n, rem));
+                }
             }
-        }
 
-        ts.forEachChild(n, visit);
-    };
+            ts.forEachChild(n, visit);
+        };
 
     ts.forEachChild(node, visit);
 };
@@ -214,8 +213,8 @@ function handleTry(
     out: Diagnostic[],
 ): void {
     if (n.catchClause) {
-        let tryEsc = escapeOf(env, n.tryBlock, binding);
-        let { bindSym, rem } = catchRemainder(env, n.catchClause, tryEsc, binding);
+        let tryEsc = escapeOf(env, n.tryBlock, binding),
+            { bindSym, rem } = catchRemainder(env, n.catchClause, tryEsc, binding);
         walkDiagnostics(env, ctx, n.catchClause.block, bindSym, rem, out);
     }
     else {
@@ -233,10 +232,10 @@ function callDiagnostic(
     call: CallLike,
     rem: ExceptionsValue,
 ): Diagnostic {
-    let res = env.resolveCall(call);
-    let from = calleeDisplay(res, call);
-    let suffix = from ? ` (from ${from})` : '';
-    let origins = originsOf(rem);
+    let res = env.resolveCall(call),
+        from = calleeDisplay(res, call),
+        suffix = from ? ` (from ${from})` : '',
+        origins = originsOf(rem);
     return {
         channel: 'exceptions',
         location: locationOf(call, call.getSourceFile()),

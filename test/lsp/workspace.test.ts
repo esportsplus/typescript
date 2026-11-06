@@ -11,8 +11,8 @@ const TSCONFIG = {
     include: ["src"],
 };
 
-let dir: string | undefined;
-let workspace: AnalyzeWorkspace | undefined;
+let dir: string | undefined,
+    workspace: AnalyzeWorkspace | undefined;
 
 afterEach(() => {
     workspace?.dispose();

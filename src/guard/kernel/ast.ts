@@ -34,8 +34,8 @@ const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean => {
 };
 
 const isAwaited = (call: ts.CallExpression): boolean => {
-    let child: ts.Node = call;
-    let parent = call.parent;
+    let child: ts.Node = call,
+        parent = call.parent;
 
     while (
         parent &&
@@ -55,9 +55,9 @@ const paramSymbols = (
     checker: ts.TypeChecker,
     fn: FunctionLike,
 ): Map<ts.Symbol, number> => {
-    let symbols = new Map<ts.Symbol, number>();
-    let params = (fn as { parameters?: ts.NodeArray<ts.ParameterDeclaration> })
-        .parameters;
+    let symbols = new Map<ts.Symbol, number>(),
+        params = (fn as { parameters?: ts.NodeArray<ts.ParameterDeclaration> })
+            .parameters;
 
     if (params) {
         params.forEach((param, index) => {

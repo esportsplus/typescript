@@ -17,6 +17,7 @@ const BUILT_INS = new Set([
 	"PropertyKey",
 	"NonNullable",
 ]);
+
 const TRANSPARENT_WRAPPERS = new Set(["Readonly", "Partial", "Required", "NonNullable"]);
 
 type TypeAliasEnvironment = ReadonlyMap<string, ESTree.TSType>;
@@ -162,9 +163,9 @@ function aliasSubstitution(
 	type: ESTree.TSTypeReference,
 	base: TypeAliasEnvironment,
 ): TypeAliasEnvironment | null {
-	let parameters = alias.typeParameters?.params ?? [];
-	let arguments_ = type.typeArguments?.params ?? [];
-	let next = new Map(base);
+	let parameters = alias.typeParameters?.params ?? [],
+     arguments_ = type.typeArguments?.params ?? [],
+     next = new Map(base);
 	for (let [index, parameter] of parameters.entries()) {
 		let argument = arguments_[index] ?? parameter.default;
 		if (argument === null || argument === undefined) return null;
@@ -357,16 +358,16 @@ export const classifyWideningTarget = (
 	let alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (alias === null) return null;
 	if ((alias.typeParameters?.params.length ?? 0) > 0) {
-		let substitutions = aliasSubstitution(alias, unwrapped, new Map());
-		let resolved =
-			substitutions === null
-				? null
-				: classifyAliasBroadTarget(
-						alias.typeAnnotation,
-						environment,
-						substitutions,
-						new Set([name]),
-					);
+		let substitutions = aliasSubstitution(alias, unwrapped, new Map()),
+      resolved =
+    			substitutions === null
+    				? null
+    				: classifyAliasBroadTarget(
+    						alias.typeAnnotation,
+    						environment,
+    						substitutions,
+    						new Set([name]),
+    					);
 		return resolved?.kind === "open dictionary" ? { kind: "generic container" } : null;
 	}
 

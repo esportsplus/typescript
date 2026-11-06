@@ -59,8 +59,8 @@ function isBroadRecordType(type: ESTree.TSType): boolean {
   }
 
   if (unwrapped.type !== "TSTypeLiteral" || unwrapped.members.length !== 1) return false;
-  let [member] = unwrapped.members;
-  let [parameter] = member?.type === "TSIndexSignature" ? member.parameters : [];
+  let [member] = unwrapped.members,
+      [parameter] = member?.type === "TSIndexSignature" ? member.parameters : [];
   return (
     member?.type === "TSIndexSignature" &&
     member.parameters.length === 1 &&
@@ -223,8 +223,8 @@ function knownValueEvidence(
 
   let annotatedIdentifier = variable.identifiers.find(
     (identifier) => identifier.typeAnnotation !== null && identifier.typeAnnotation !== undefined,
-  );
-  let annotation = annotatedIdentifier?.typeAnnotation?.typeAnnotation;
+  ),
+      annotation = annotatedIdentifier?.typeAnnotation?.typeAnnotation;
   if (annotation !== undefined && annotatedIdentifier !== undefined) {
     if (functionBoundary(annotatedIdentifier) !== boundary || broadTypeKind(annotation) !== null) {
       return null;
@@ -274,20 +274,20 @@ function widenedBinding(
     return null;
   }
 
-  let boundary = functionBoundary(declarator);
-  let declaredType = declarator.id.typeAnnotation?.typeAnnotation;
-  let initializerAssertion = assertionFromExpression(declarator.init);
-  let initializerBroadKind =
-    initializerAssertion === null ? null : broadTypeKind(initializerAssertion.typeAnnotation);
-  let declaredBroadKind = declaredType === undefined ? null : broadTypeKind(declaredType);
-  let broadKind = declaredBroadKind ?? initializerBroadKind;
+  let boundary = functionBoundary(declarator),
+      declaredType = declarator.id.typeAnnotation?.typeAnnotation,
+      initializerAssertion = assertionFromExpression(declarator.init),
+      initializerBroadKind =
+        initializerAssertion === null ? null : broadTypeKind(initializerAssertion.typeAnnotation),
+      declaredBroadKind = declaredType === undefined ? null : broadTypeKind(declaredType),
+      broadKind = declaredBroadKind ?? initializerBroadKind;
   if (broadKind === null) return null;
 
   let originalExpression =
     initializerAssertion !== null && initializerBroadKind !== null
       ? assertedExpression(initializerAssertion)
-      : declarator.init;
-  let evidence = knownValueEvidence(originalExpression, scopes, boundary, new Set([variable]));
+      : declarator.init,
+      evidence = knownValueEvidence(originalExpression, scopes, boundary, new Set([variable]));
   return evidence === null ? null : { broadKind, evidence, declaredAt: declarator.end, boundary };
 }
 
@@ -318,35 +318,34 @@ export const noWidenThenAssertRule = defineRule({
     },
   },
   createOnce(context) {
-    let scopes: Parameters<typeof resolvedVariableForIdentifier>[0] = [];
+    let scopes: Parameters<typeof resolvedVariableForIdentifier>[0] = [],
+        checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
+          let expression = assertedExpression(node);
+          if (expression.type !== "Identifier") return;
 
-    let checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
-      let expression = assertedExpression(node);
-      if (expression.type !== "Identifier") return;
+          let variable = resolvedVariableForIdentifier(scopes, expression);
+          if (variable === null) return;
+          let widened = widenedBinding(variable, scopes);
+          if (
+            widened === null ||
+            node.start <= widened.declaredAt ||
+            functionBoundary(node) !== widened.boundary ||
+            !assertionIsNarrower(
+              context.sourceCode.text,
+              widened.broadKind,
+              widened.evidence,
+              node.typeAnnotation,
+            )
+          ) {
+            return;
+          }
 
-      let variable = resolvedVariableForIdentifier(scopes, expression);
-      if (variable === null) return;
-      let widened = widenedBinding(variable, scopes);
-      if (
-        widened === null ||
-        node.start <= widened.declaredAt ||
-        functionBoundary(node) !== widened.boundary ||
-        !assertionIsNarrower(
-          context.sourceCode.text,
-          widened.broadKind,
-          widened.evidence,
-          node.typeAnnotation,
-        )
-      ) {
-        return;
-      }
-
-      context.report({
-        node,
-        messageId: "widenThenAssert",
-        data: { name: expression.name },
-      });
-    };
+          context.report({
+            node,
+            messageId: "widenThenAssert",
+            data: { name: expression.name },
+          });
+        };
 
     return {
       Program() {

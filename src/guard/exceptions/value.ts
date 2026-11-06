@@ -25,10 +25,12 @@ type ExceptionsValue  = {
 
 // Reserved key/display for `any`/`unknown` thrown values, which collapse to TOP.
 const TOP_KEY = '\u0000top';
+
 const TOP_DISPLAY = 'an unknown error';
 
 // Cap on distinct types before a set widens to TOP (termination + noise control).
 const WIDEN_CAP = 8;
+
 // Cap on retained origin sites per type (a few examples suffice).
 const ORIGIN_CAP = 4;
 
@@ -53,8 +55,8 @@ function mergeOrigins(
             continue;
         }
 
-        let seen = new Set(prev.map(originId));
-        let out = [...prev];
+        let seen = new Set(prev.map(originId)),
+            out = [...prev];
         for (let o of list) {
             if (!seen.has(originId(o)) && out.length < ORIGIN_CAP) {
                 seen.add(originId(o));
@@ -103,8 +105,8 @@ const withOrigin = (
 
 // Every distinct origin across all types, deduped — the diagnostic's throw list.
 const originsOf = (v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> => {
-    let out: ExceptionOrigin[] = [];
-    let seen = new Set<string>();
+    let out: ExceptionOrigin[] = [],
+        seen = new Set<string>();
     for (let list of v.origins.values()) {
         for (let o of list) {
             if (!seen.has(originId(o))) {
@@ -159,8 +161,8 @@ const subtract = (
     keys: ReadonlySet<string>,
 ): ExceptionsValue => {
     if (a.top) return a;
-    let m = new Map<string, string>();
-    let origins = new Map<string, ReadonlyArray<ExceptionOrigin>>();
+    let m = new Map<string, string>(),
+        origins = new Map<string, ReadonlyArray<ExceptionOrigin>>();
     for (let [k, d] of a.types) {
         if (keys.has(k)) continue;
         m.set(k, d);
@@ -186,8 +188,8 @@ const originOf = (
     sourceFile: ts.SourceFile,
     fileName: string = sourceFile.fileName,
 ): ExceptionOrigin => {
-    let location = locationOf(node, sourceFile);
-    let text = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
+    let location = locationOf(node, sourceFile),
+        text = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
     return {
         ...location,
         fileName,
@@ -211,13 +213,13 @@ const refOfType = (
         return { top: true };
     let sym = t.getAliasSymbol() ?? t.getSymbol();
     if (sym) {
-        let decl = ts.symbolDeclarations(sym)[0];
-        let file = decl ? basename(decl.getSourceFile().fileName) : '?';
-        let name = sym.name;
-        let qname =
-            name && name !== '__type' ? name : checker.typeToString(t);
-        let display =
-            name && name !== '__type' ? name : checker.typeToString(t);
+        let decl = ts.symbolDeclarations(sym)[0],
+            file = decl ? basename(decl.getSourceFile().fileName) : '?',
+            name = sym.name,
+            qname =
+                name && name !== '__type' ? name : checker.typeToString(t),
+            display =
+                name && name !== '__type' ? name : checker.typeToString(t);
         return { display, key: `${file}:${qname}`, top: false };
     }
 

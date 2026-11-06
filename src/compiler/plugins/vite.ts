@@ -423,15 +423,14 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 let ids = dependents.get(key(file)),
                     result = [...modules],
                     seen = new Set(modules),
-                    suffix = `\0${root || ''}\0${key(file)}`;
-
-                let invalidate = (module: M | undefined) => {
-                    if (module && !seen.has(module)) {
-                        seen.add(module);
-                        server.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
-                        result.push(module);
-                    }
-                };
+                    suffix = `\0${root || ''}\0${key(file)}`,
+                    invalidate = (module: M | undefined) => {
+                        if (module && !seen.has(module)) {
+                            seen.add(module);
+                            server.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
+                            result.push(module);
+                        }
+                    };
 
                 for (let [identity, emittedIds] of state.emitters) {
                     if (!identity.endsWith(suffix)) {

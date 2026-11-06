@@ -24,36 +24,36 @@ const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): Exce
         return cached;
     }
 
-    let acc = bottom();
-    let visit = (n: ts.Node): void => {
-        if (isFunctionLike(n)) {
-            return;
-        }
-
-        if (ts.isTryStatement(n)) {
-            acc = join(acc, tryEscape(env, n, binding));
-            return;
-        }
-
-        if (ts.isThrowStatement(n)) {
-            if (n.expression) {
-                if (!isBindingRef(env, n.expression, binding)) {
-                    let thrown = valueOfType(env, env.typeAt(n.expression));
-                    acc = join(acc, withOrigin(thrown, originOf(n, n.getSourceFile())));
-                }
-
-                ts.forEachChild(n.expression, visit);
+    let acc = bottom(),
+        visit = (n: ts.Node): void => {
+            if (isFunctionLike(n)) {
+                return;
             }
 
-            return;
-        }
+            if (ts.isTryStatement(n)) {
+                acc = join(acc, tryEscape(env, n, binding));
+                return;
+            }
 
-        if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
-            acc = join(acc, callEscape(env, n));
-        }
+            if (ts.isThrowStatement(n)) {
+                if (n.expression) {
+                    if (!isBindingRef(env, n.expression, binding)) {
+                        let thrown = valueOfType(env, env.typeAt(n.expression));
+                        acc = join(acc, withOrigin(thrown, originOf(n, n.getSourceFile())));
+                    }
 
-        ts.forEachChild(n, visit);
-    };
+                    ts.forEachChild(n.expression, visit);
+                }
+
+                return;
+            }
+
+            if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
+                acc = join(acc, callEscape(env, n));
+            }
+
+            ts.forEachChild(n, visit);
+        };
 
     ts.forEachChild(node, visit);
     if (env.escapeCache) {
@@ -91,8 +91,8 @@ const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
     }
 
     detectParamCall(env, call);
-    let res = env.resolveCall(call);
-    let v = bottom();
+    let res = env.resolveCall(call),
+        v = bottom();
     for (let target of res.targets) {
         let s = env.summaryOf(target);
         v = join(v, s.value);
@@ -157,8 +157,8 @@ function deriveForCall(env: Env, call: CallLike): ExceptionsValue | undefined {
 }
 
 function importInfoForCall(env: Env, call: CallLike): ImportInfo | undefined {
-    let imports = env.importsFor(call.getSourceFile());
-    let callee = call.expression;
+    let imports = env.importsFor(call.getSourceFile()),
+        callee = call.expression;
     if (ts.isIdentifier(callee)) {
         return imports.get(callee.text);
     }
@@ -172,8 +172,8 @@ function importInfoForCall(env: Env, call: CallLike): ImportInfo | undefined {
 }
 
 function overlayValue(env: Env, res: CalleeResolution, call: CallLike): ExceptionsValue {
-    let entry = (res.overlay?.entry ?? {}) as ExceptionsOverlayEntry;
-    let v = bottom();
+    let entry = (res.overlay?.entry ?? {}) as ExceptionsOverlayEntry,
+        v = bottom();
     if (Array.isArray(entry.exceptions)) {
         for (let name of entry.exceptions) {
             if (typeof name === 'string') {
@@ -205,8 +205,8 @@ function detectParamCall(env: Env, call: CallLike): void {
         return;
     }
 
-    let sym = env.checker.getSymbolAtLocation(call.expression);
-    let idx = sym ? env.paramSymbols.get(sym) : undefined;
+    let sym = env.checker.getSymbolAtLocation(call.expression),
+        idx = sym ? env.paramSymbols.get(sym) : undefined;
     if (idx !== undefined) {
         env.fromCallbacks.add(idx);
     }

@@ -15,18 +15,17 @@ type BuiltProgram = {
 // returned `dispose` must be called after all analysis is finished (the
 // program/checker are live handles into a server).
 const buildProgram = (tsconfigPath: string): BuiltProgram => {
-    let configFileName = path.resolve(tsconfigPath).replace(/\\/g, '/');
-    let api = new ts.API({ cwd: path.dirname(configFileName) });
-    let snapshot = api.createSnapshot({ openProjects: [configFileName] });
-    let project = snapshot.getConfiguredProject(configFileName);
+    let configFileName = path.resolve(tsconfigPath).replace(/\\/g, '/'),
+        api = new ts.API({ cwd: path.dirname(configFileName) }),
+        snapshot = api.createSnapshot({ openProjects: [configFileName] }),
+        project = snapshot.getConfiguredProject(configFileName),
+        dispose = (): void => {
+            if (!snapshot.isDisposed()) {
+                snapshot.dispose();
+            }
 
-    let dispose = (): void => {
-        if (!snapshot.isDisposed()) {
-            snapshot.dispose();
-        }
-
-        api.close();
-    };
+            api.close();
+        };
 
     if (!project) {
         dispose();

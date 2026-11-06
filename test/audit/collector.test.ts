@@ -52,9 +52,8 @@ describe('audit collector — connect', () => {
                 opened++;
 
                 return Promise.resolve(() => Promise.resolve([]));
-            };
-
-        let [first, second] = await Promise.all([connect(registry, open), connect(registry, open)]);
+            },
+            [first, second] = await Promise.all([connect(registry, open), connect(registry, open)]);
 
         expect(opened).toBe(1);
         expect(second).toBe(first);

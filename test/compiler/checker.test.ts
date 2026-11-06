@@ -28,29 +28,28 @@ function fake() {
             }
 
             return { args, name };
-        };
-
-    let double = {
-            getAliasedSymbol: method('getAliasedSymbol'),
-            getApparentType: method('getApparentType'),
-            getBaseConstraintOfType: method('getBaseConstraintOfType'),
-            getDeclaredTypeOfSymbol: method('getDeclaredTypeOfSymbol'),
-            getImmediateAliasedSymbol: method('getImmediateAliasedSymbol'),
-            getNonNullableType: method('getNonNullableType'),
-            getPropertiesOfType: method('getPropertiesOfType'),
-            getPropertyOfType: method('getPropertyOfType'),
-            getReturnTypeOfSignature: method('getReturnTypeOfSignature'),
-            getShorthandAssignmentValueSymbol: method('getShorthandAssignmentValueSymbol'),
-            getSignaturesOfType: method('getSignaturesOfType'),
-            getSymbolAtLocation: method('getSymbolAtLocation'),
-            getTypeArguments: method('getTypeArguments'),
-            getTypeAtLocation: method('getTypeAtLocation'),
-            getTypeOfSymbol: method('getTypeOfSymbol'),
-            isArrayType: method('isArrayType'),
-            isTupleType: method('isTupleType'),
-            isTypeAssignableTo: method('isTypeAssignableTo'),
-            resolveName: method('resolveName')
-        };
+        },
+        double = {
+                getAliasedSymbol: method('getAliasedSymbol'),
+                getApparentType: method('getApparentType'),
+                getBaseConstraintOfType: method('getBaseConstraintOfType'),
+                getDeclaredTypeOfSymbol: method('getDeclaredTypeOfSymbol'),
+                getImmediateAliasedSymbol: method('getImmediateAliasedSymbol'),
+                getNonNullableType: method('getNonNullableType'),
+                getPropertiesOfType: method('getPropertiesOfType'),
+                getPropertyOfType: method('getPropertyOfType'),
+                getReturnTypeOfSignature: method('getReturnTypeOfSignature'),
+                getShorthandAssignmentValueSymbol: method('getShorthandAssignmentValueSymbol'),
+                getSignaturesOfType: method('getSignaturesOfType'),
+                getSymbolAtLocation: method('getSymbolAtLocation'),
+                getTypeArguments: method('getTypeArguments'),
+                getTypeAtLocation: method('getTypeAtLocation'),
+                getTypeOfSymbol: method('getTypeOfSymbol'),
+                isArrayType: method('isArrayType'),
+                isTupleType: method('isTupleType'),
+                isTypeAssignableTo: method('isTypeAssignableTo'),
+                resolveName: method('resolveName')
+            };
 
     return { batches, calls, checker: double as Fake };
 }
@@ -76,9 +75,8 @@ describe('compiler/checker', () => {
     ])('answers a repeated %s from its cache', async (name) => {
         let { calls, checker: double } = fake(),
             memo = wrap(double),
-            node = {};
-
-        let first = await memo[name](node);
+            node = {},
+            first = await memo[name](node);
 
         expect(await memo[name](node)).toBe(first);
         expect(calls[name]).toBe(1);
@@ -89,9 +87,8 @@ describe('compiler/checker', () => {
     it('sends a question asked again while in flight once', async () => {
         let { calls, checker: double } = fake(),
             memo = wrap(double),
-            node = {};
-
-        let [a, b] = await Promise.all([memo.getTypeAtLocation(node), memo.getTypeAtLocation(node)]);
+            node = {},
+            [a, b] = await Promise.all([memo.getTypeAtLocation(node), memo.getTypeAtLocation(node)]);
 
         expect(a).toBe(b);
         expect(calls.getTypeAtLocation).toBe(1);
@@ -102,9 +99,8 @@ describe('compiler/checker', () => {
             memo = wrap(double),
             a = {},
             b = {},
-            c = {};
-
-        let ab = await memo.isTypeAssignableTo(a, b);
+            c = {},
+            ab = await memo.isTypeAssignableTo(a, b);
 
         expect(await memo.isTypeAssignableTo(a, b)).toBe(ab);
         expect(await memo.isTypeAssignableTo(a, c)).not.toBe(ab);
@@ -116,9 +112,8 @@ describe('compiler/checker', () => {
         let { calls, checker: double } = fake(),
             memo = wrap(double),
             node = {},
-            kind = 1;
-
-        let one = await memo.getSignaturesOfType(node),
+            kind = 1,
+            one = await memo.getSignaturesOfType(node),
             two = await memo.getSignaturesOfType(node, kind);
 
         expect(two).not.toBe(one);
@@ -130,9 +125,8 @@ describe('compiler/checker', () => {
     it('answers a call with more than two arguments from the checker every time', async () => {
         let { calls, checker: double } = fake(),
             memo = wrap(double),
-            location = {};
-
-        let first = await memo.resolveName('Node', 1, location),
+            location = {},
+            first = await memo.resolveName('Node', 1, location),
             second = await memo.resolveName('Node', 1, location);
 
         expect(second).not.toBe(first);
@@ -233,9 +227,8 @@ describe('compiler/checker', () => {
                 memo = wrap(double),
                 a = {},
                 b = {},
-                c = {};
-
-            let single = await memo[name](b),
+                c = {},
+                single = await memo[name](b),
                 batch = await memo[name]([a, b, c, a]) as unknown[];
 
             expect(batches).toEqual([[a, c]]);
@@ -251,9 +244,8 @@ describe('compiler/checker', () => {
             let { batches, checker: double } = fake(),
                 memo = wrap(double),
                 a = {},
-                b = {};
-
-            let first = await memo[name]([a, b]) as unknown[];
+                b = {},
+                first = await memo[name]([a, b]) as unknown[];
 
             expect(await memo[name]([b, a])).toEqual([first[1], first[0]]);
             expect(batches).toHaveLength(1);
@@ -346,9 +338,8 @@ describe('compiler/checker type-keyed queries', () => {
         'isTupleType'
     ])('answers %s for any object carrying the same id from one round-trip', async (name) => {
         let { calls, checker: double } = fake(),
-            memo = wrap(double);
-
-        let first = await memo[name]({ id: 7 });
+            memo = wrap(double),
+            first = await memo[name]({ id: 7 });
 
         expect(await memo[name]({ id: 7 })).toBe(first);
         expect(await memo[name]({ id: 8 })).not.toBe(first);
@@ -357,9 +348,8 @@ describe('compiler/checker type-keyed queries', () => {
 
     it('keys getPropertyOfType and getSignaturesOfType on the type id and the second argument', async () => {
         let { calls, checker: double } = fake(),
-            memo = wrap(double);
-
-        let length = await memo.getPropertyOfType({ id: 1 }, 'length');
+            memo = wrap(double),
+            length = await memo.getPropertyOfType({ id: 1 }, 'length');
 
         expect(await memo.getPropertyOfType({ id: 1 }, 'length')).toBe(length);
         expect(await memo.getPropertyOfType({ id: 1 }, 'push')).not.toBe(length);
@@ -452,9 +442,8 @@ describe('compiler/checker round-trips', () => {
             }));
 
             return ids;
-        };
-
-        let distinct = (await ask()).size,
+        },
+            distinct = (await ask()).size,
             first = calls;
 
         await ask();

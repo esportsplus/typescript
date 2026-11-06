@@ -47,12 +47,12 @@ export function f(): void {
         console.error('parse failed', error);
     }
 }
-`;
-        let diags = swallows(source);
+`,
+            diags = swallows(source);
         expect(diags.length).toBe(1);
         expect(diags[0]!.message).toContain("Catch only logs SyntaxError and drops it");
-        let edit = diags[0]!.fixes![0]!.edits[0]!;
-        let text = RISKY + source;
+        let edit = diags[0]!.fixes![0]!.edits[0]!,
+            text = RISKY + source;
         expect(text.slice(0, edit.pos) + edit.newText + text.slice(edit.end)).toContain(
             "console.error('parse failed', error);\n        throw error;\n    }",
         );

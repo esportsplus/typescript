@@ -74,37 +74,33 @@ export async function asyncFn() {}
 type Promise<T> = { value: T };
 export function shadowed(): Promise<void> { return { value: undefined }; }
 `
-};
-
-let tsconfig = {
-    compilerOptions: {
-        allowJs: true,
-        lib: ['esnext'],
-        module: 'esnext',
-        moduleResolution: 'bundler',
-        noEmit: true,
-        skipLibCheck: true,
-        strict: true,
-        target: 'esnext'
+},
+    tsconfig = {
+        compilerOptions: {
+            allowJs: true,
+            lib: ['esnext'],
+            module: 'esnext',
+            moduleResolution: 'bundler',
+            noEmit: true,
+            skipLibCheck: true,
+            strict: true,
+            target: 'esnext'
+        },
+        include: ['src']
     },
-    include: ['src']
-};
-
-
-let dir = '',
+    dir = '',
     rows = new Map<string, Row>();
 
 
 function functionsIn(sf: ts.SourceFile): FunctionLike[] {
-    let out: FunctionLike[] = [];
+    let out: FunctionLike[] = [],
+        visit = (node: ts.Node): void => {
+            if (isFunctionLike(node) && (node as { body?: ts.Node }).body) {
+                out.push(node);
+            }
 
-    let visit = (node: ts.Node): void => {
-        if (isFunctionLike(node) && (node as { body?: ts.Node }).body) {
-            out.push(node);
-        }
-
-        ts.forEachChild(node, visit);
-    };
+            ts.forEachChild(node, visit);
+        };
 
     ts.forEachChild(sf, visit);
 

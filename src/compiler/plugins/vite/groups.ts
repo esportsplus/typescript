@@ -21,28 +21,27 @@ const partition = (registry: Registry): Map<Host, Group> => {
     let entries = new Set(registry.hosts.map((host) => host.entry)),
         groups = new Map<Host, Group>(),
         hosts = [...registry.hosts].sort((a, b) => a.index - b.index),
-        run: Host[] = [];
+        run: Host[] = [],
+        close = () => {
+            if (run.length === 0) {
+                return;
+            }
 
-    let close = () => {
-        if (run.length === 0) {
-            return;
-        }
+            let last = run[run.length - 1],
+                group: Group = {
+                    deferred: new Map(),
+                    executor: last.wrapped ? last : run[0],
+                    handled: new Map(),
+                    members: run,
+                    name: run.map((host) => host.name).join('+')
+                };
 
-        let last = run[run.length - 1],
-            group: Group = {
-                deferred: new Map(),
-                executor: last.wrapped ? last : run[0],
-                handled: new Map(),
-                members: run,
-                name: run.map((host) => host.name).join('+')
-            };
+            for (let i = 0, n = run.length; i < n; i++) {
+                groups.set(run[i], group);
+            }
 
-        for (let i = 0, n = run.length; i < n; i++) {
-            groups.set(run[i], group);
-        }
-
-        run = [];
-    };
+            run = [];
+        };
 
     for (let i = 0, n = hosts.length; i < n; i++) {
         let host = hosts[i],

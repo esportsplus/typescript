@@ -397,9 +397,8 @@ const toSourceMapV3 = (mapping: PositionMapping, transformedText: string, origin
     for (let line = 0, n = tStarts.length; line < n; line++) {
         let end = line + 1 < n ? tStarts[line + 1] - 1 : transformedText.length,
             previous = resolve(tStarts[line]),
-            start = tStarts[line];
-
-        let row: Segment[] = [segmentAt(oStarts, previous, 0)];
+            start = tStarts[line],
+            row: Segment[] = [segmentAt(oStarts, previous, 0)];
 
         for (let offset = start + 1; offset < end; offset++) {
             let current = charClass(transformedText.charCodeAt(offset));

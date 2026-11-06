@@ -19,8 +19,8 @@ const declaredExceptions = (
     node: FunctionLike,
     checker: ts.TypeChecker,
 ): { value: ExceptionsValue; declared: boolean } => {
-    let value = bottom();
-    let declared = false;
+    let value = bottom(),
+        declared = false;
     for (let tag of ts.getJSDocTags(node)) {
         let name = tag.tagName.text;
         if (name !== 'throws' && name !== 'exception') continue;
@@ -39,8 +39,8 @@ const declaredExceptions = (
         let text =
             typeof tag.comment === 'string'
                 ? tag.comment
-                : ts.getTextOfJSDocComment(tag.comment);
-        let bare = (text ?? '').trim().split(/[\s,|]+/)[0];
+                : ts.getTextOfJSDocComment(tag.comment),
+            bare = (text ?? '').trim().split(/[\s,|]+/)[0];
         if (bare) value = join(value, single(bare, bare));
     }
 

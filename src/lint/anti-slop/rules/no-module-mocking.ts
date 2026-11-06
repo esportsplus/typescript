@@ -33,8 +33,8 @@ function isTestFrameworkObject(
       return false;
     }
 
-    let source = definition.parent.source.value;
-    let name = importedName(definition.node);
+    let source = definition.parent.source.value,
+        name = importedName(definition.node);
     return (source === "vitest" && name === "vi") || (source === "@jest/globals" && name === "jest");
   });
 }
@@ -42,17 +42,17 @@ function isTestFrameworkObject(
 function moduleMockCall(sourceCode: SourceCode, callee: ESTree.Expression): boolean {
   if (!("property" in callee) || !("object" in callee) || !("computed" in callee)) return false;
   if (!isTestFrameworkObject(sourceCode, callee.object)) return false;
-  let property = callee.property;
-  let method = callee.computed
-    ? property.type === "Literal" &&
-      (property.value === "doMock" ||
-        property.value === "mock" ||
-        property.value === "unstable_mockModule")
-      ? property.value
-      : null
-    : property.type === "Identifier"
-      ? property.name
-      : null;
+  let property = callee.property,
+      method = callee.computed
+        ? property.type === "Literal" &&
+          (property.value === "doMock" ||
+            property.value === "mock" ||
+            property.value === "unstable_mockModule")
+          ? property.value
+          : null
+        : property.type === "Identifier"
+          ? property.name
+          : null;
   return method !== null && moduleMockMethods.has(method);
 }
 

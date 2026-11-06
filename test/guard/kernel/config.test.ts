@@ -14,8 +14,8 @@ describe("kernel config — JSONC parsing", () => {
         let text = `{
     // a line comment
     "exceptions": { "severity": "error", "report": "a/*keep*/b" }, /* trailing */
-}`;
-        let config = parseConfig(text, ROOT);
+}`,
+            config = parseConfig(text, ROOT);
         expect(config.channels["exceptions"]!.severity).toBe("error");
         expect(config.channels["exceptions"]!.options).toEqual({ report: "a/*keep*/b" });
     });

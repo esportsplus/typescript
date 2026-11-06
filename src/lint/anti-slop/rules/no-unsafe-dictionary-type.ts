@@ -79,8 +79,8 @@ function isPlainAliasConsumerUse(node: ESTree.TSType, environment: TypeEnvironme
 }
 
 function isInsideTypeParameterConstraint(node: ESTree.TSType): boolean {
-	let child: ESTree.Node = node;
-	let parent: ESTree.Node | null = child.parent;
+	let child: ESTree.Node = node,
+     parent: ESTree.Node | null = child.parent;
 	while (parent !== null && parent.type !== "Program") {
 		if (parent.type === "TSTypeParameter" && parent.constraint === child) return true;
 		child = parent;
@@ -118,16 +118,15 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 		},
 	},
 	createOnce(context) {
-		let environment: TypeEnvironment | null = null;
-		let report = (node: ESTree.Node, value: string) => {
-			context.report({ node, messageId: "unsafeDictionary", data: { value } });
-		};
-
-		let reportIfUnsafe = (node: ESTree.TSType) => {
-			if (environment === null || !shouldReportType(node, environment)) return;
-			// shouldReportType returns true only for a type it classified as an unsafe dictionary
-			report(node, classifyUnsafeDictionary(node, environment)!.unsafeValue);
-		};
+		let environment: TypeEnvironment | null = null,
+      report = (node: ESTree.Node, value: string) => {
+    			context.report({ node, messageId: "unsafeDictionary", data: { value } });
+    		},
+      reportIfUnsafe = (node: ESTree.TSType) => {
+    			if (environment === null || !shouldReportType(node, environment)) return;
+    			// shouldReportType returns true only for a type it classified as an unsafe dictionary
+    			report(node, classifyUnsafeDictionary(node, environment)!.unsafeValue);
+    		};
 
 		return {
 			Program(node) {

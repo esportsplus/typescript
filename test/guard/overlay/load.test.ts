@@ -80,8 +80,8 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
                 fs.rmSync(dir, { force: true, recursive: true });
             };
 
-            let checker = built.checker;
-            let sym: ts.Symbol | undefined;
+            let checker = built.checker,
+                sym: ts.Symbol | undefined;
             for (let sf of ts.getEntrySourceFiles(built.program)) {
                 if (!sf.fileName.endsWith("/a.ts") && !sf.fileName.endsWith("\\a.ts")) {
                     continue;

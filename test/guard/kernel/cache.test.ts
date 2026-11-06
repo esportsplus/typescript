@@ -111,9 +111,8 @@ describe('guard/kernel/cache stamp', () => {
         'build/timing.js': 'export default () => () => {};',
         'build/tsconfig.js': 'export const readPlugins = () => [];',
         'package.json': '{"name":"@esportsplus/typescript","version":"1.0.0"}'
-    };
-
-    let installs: string[] = [];
+    },
+        installs: string[] = [];
 
     // A package's files written now, every one stamped with `time`, as a fresh install writes them
     function install(time: Date, files: Record<string, string> = ANALYZER): string {

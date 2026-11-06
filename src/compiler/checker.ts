@@ -231,26 +231,25 @@ function send(view: View, query: Query, args: unknown[]): Promise<unknown> {
 }
 
 function wrap(store: Store): Checker {
-    let view: View = { methods: new Map(), pending: [], scheduled: false, store };
+    let view: View = { methods: new Map(), pending: [], scheduled: false, store },
+        wrapper = new Proxy(store.target, {
+            get(target, key) {
+                let value = Reflect.get(target, key);
 
-    let wrapper = new Proxy(store.target, {
-        get(target, key) {
-            let value = Reflect.get(target, key);
+                if (typeof value !== 'function') {
+                    return value;
+                }
 
-            if (typeof value !== 'function') {
-                return value;
+                let method = view.methods.get(key);
+
+                if (!method) {
+                    method = memoize(view, key, value.bind(target) as Query);
+                    view.methods.set(key, method);
+                }
+
+                return method;
             }
-
-            let method = view.methods.get(key);
-
-            if (!method) {
-                method = memoize(view, key, value.bind(target) as Query);
-                view.methods.set(key, method);
-            }
-
-            return method;
-        }
-    });
+        });
 
     views.set(wrapper, view);
 

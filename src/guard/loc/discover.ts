@@ -263,17 +263,16 @@ const discover = (program: ts.Program, files: ReadonlyArray<ts.SourceFile>, read
     let assets: string[] = [],
         queue: string[] = [],
         seen = new Set<string>(),
-        state: State = { aliases: specifiers.configure({ ...program.getCompilerOptions() }, []), exists: new Map(), reads: new Set() };
+        state: State = { aliases: specifiers.configure({ ...program.getCompilerOptions() }, []), exists: new Map(), reads: new Set() },
+        reach = (file: string | undefined): void => {
+            if (file === undefined || seen.has(file)) {
+                return;
+            }
 
-    let reach = (file: string | undefined): void => {
-        if (file === undefined || seen.has(file)) {
-            return;
-        }
-
-        seen.add(file);
-        assets.push(file);
-        queue.push(file);
-    };
+            seen.add(file);
+            assets.push(file);
+            queue.push(file);
+        };
 
     for (let i = 0, n = files.length; i < n; i++) {
         let sf = files[i]!,

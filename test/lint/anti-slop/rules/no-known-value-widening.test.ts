@@ -167,7 +167,9 @@ tester.run("anti-slop/no-known-value-widening", noKnownValueWideningRule, {
 });
 
 const guard = "function isString(value: unknown): value is string { return true; }";
+
 const target = "Record<string, Command>";
+
 const known = "{ start: startCommand }";
 
 tester.run("anti-slop/no-known-value-widening (branches)", noKnownValueWideningRule, {

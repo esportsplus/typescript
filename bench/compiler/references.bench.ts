@@ -97,15 +97,14 @@ async function sent(name: string): Promise<{ identifiers: number; sent: number }
 
                 return typeof value === 'function' ? value.bind(target) : value;
             }
-        });
+        }),
+        visit = (node: Node): void => {
+            if (isIdentifier(node)) {
+                identifiers++;
+            }
 
-    let visit = (node: Node): void => {
-        if (isIdentifier(node)) {
-            identifiers++;
-        }
-
-        node.forEachChild(visit);
-    };
+            node.forEachChild(visit);
+        };
 
     visit(sourceFile);
     await references.origins(counting, updated.program, sourceFile);

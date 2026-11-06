@@ -89,23 +89,21 @@ function identity(value: unknown): unknown {
 // Answers keyed on (first argument, second argument); a batched query's array form keeps one entry
 // per element under the same key its single form would use
 function memo(typed: boolean): Memo {
-    let results = new Map<unknown, Map<unknown, unknown>>();
+    let results = new Map<unknown, Map<unknown, unknown>>(),
+        entries = (args: unknown[]): Map<unknown, unknown> => {
+            let key = typed ? identity(args[1]) : args[1],
+                found = results.get(key);
 
-    let entries = (args: unknown[]): Map<unknown, unknown> => {
-        let key = typed ? identity(args[1]) : args[1],
-            found = results.get(key);
+            if (!found) {
+                found = new Map();
+                results.set(key, found);
+            }
 
-        if (!found) {
-            found = new Map();
-            results.set(key, found);
-        }
-
-        return found;
-    };
-
-    let first = (args: unknown[]): unknown => {
-        return typed ? identity(args[0]) : args[0];
-    };
+            return found;
+        },
+        first = (args: unknown[]): unknown => {
+            return typed ? identity(args[0]) : args[0];
+        };
 
     return {
         get: (args) => entries(args).get(first(args)),
@@ -167,53 +165,51 @@ function memoize(query: Query, batched: boolean, answers: Memo): Query {
 function proxy(checker: Checker): Checker {
     let memos = new Map<PropertyKey, Memo>(),
         methods = new Map<PropertyKey, Query>(),
-        sent = { count: 0 };
-
-    let answers = (key: PropertyKey): Memo | undefined => {
-        if (!CACHED.has(key)) {
-            return undefined;
-        }
-
-        let found = memos.get(key);
-
-        if (!found) {
-            found = memo(TYPED.has(key));
-            memos.set(key, found);
-        }
-
-        return found;
-    };
-
-    let wrapper = new Proxy(checker, {
-        get(target, key) {
-            let value = Reflect.get(target, key);
-
-            if (typeof value !== 'function') {
-                return value;
+        sent = { count: 0 },
+        answers = (key: PropertyKey): Memo | undefined => {
+            if (!CACHED.has(key)) {
+                return undefined;
             }
 
-            let method = methods.get(key);
+            let found = memos.get(key);
 
-            if (!method) {
-                let bound = value.bind(target) as Query,
-                    cache = answers(key);
+            if (!found) {
+                found = memo(TYPED.has(key));
+                memos.set(key, found);
+            }
 
-                method = (...args) => {
-                    sent.count++;
+            return found;
+        },
+        wrapper = new Proxy(checker, {
+            get(target, key) {
+                let value = Reflect.get(target, key);
 
-                    return bound(...args);
-                };
-
-                if (cache) {
-                    method = memoize(method, BATCHED.has(key), cache);
+                if (typeof value !== 'function') {
+                    return value;
                 }
 
-                methods.set(key, method);
-            }
+                let method = methods.get(key);
 
-            return method;
-        }
-    });
+                if (!method) {
+                    let bound = value.bind(target) as Query,
+                        cache = answers(key);
+
+                    method = (...args) => {
+                        sent.count++;
+
+                        return bound(...args);
+                    };
+
+                    if (cache) {
+                        method = memoize(method, BATCHED.has(key), cache);
+                    }
+
+                    methods.set(key, method);
+                }
+
+                return method;
+            }
+        });
 
     proxies.set(wrapper, { memo: answers, sent, target: checker });
 

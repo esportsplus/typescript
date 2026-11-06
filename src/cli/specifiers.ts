@@ -321,24 +321,23 @@ const configure = (options: Record<string, unknown>, fileNames: string[]): Confi
 const rewrite = async (files: string[], config: Config): Promise<void> => {
     let next = 0,
         state: State = { config, exists: new Map(), sources: new Map() },
-        workers: Promise<void>[] = [];
+        workers: Promise<void>[] = [],
+        work = async (): Promise<void> => {
+            while (next < files.length) {
+                let file = files[next++];
 
-    let work = async (): Promise<void> => {
-        while (next < files.length) {
-            let file = files[next++];
+                if (!EMITTED.test(file)) {
+                    continue;
+                }
 
-            if (!EMITTED.test(file)) {
-                continue;
+                let text = await fs.promises.readFile(file, 'utf8'),
+                    rewritten = transform(state, file, text);
+
+                if (rewritten !== text) {
+                    await fs.promises.writeFile(file, rewritten);
+                }
             }
-
-            let text = await fs.promises.readFile(file, 'utf8'),
-                rewritten = transform(state, file, text);
-
-            if (rewritten !== text) {
-                await fs.promises.writeFile(file, rewritten);
-            }
-        }
-    };
+        };
 
     for (let i = 0, n = Math.min(CONCURRENCY, files.length); i < n; i++) {
         workers.push(work());

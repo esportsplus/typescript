@@ -46,8 +46,8 @@ export const functionParameterBindingName = (
 
 	if (parameter.type === "Identifier") return parameter.name;
 
-	let sourceText = sourceCode.getText(parameter);
-	let annotationStart = parameter.typeAnnotation?.start;
+	let sourceText = sourceCode.getText(parameter),
+     annotationStart = parameter.typeAnnotation?.start;
 	return annotationStart === undefined
 		? sourceText
 		: sourceText.slice(0, annotationStart - parameter.start).trimEnd();

@@ -23,13 +23,16 @@ const sourceMapOriginal = Array.from(
     { length: 2_000 },
     (_, index) => `let value${index} = ${index};`,
 ).join('\n');
+
 const sourceMapEdits = Array.from({ length: 2_000 }, (_, index) => {
     let start = sourceMapOriginal.indexOf(`let value${index}`);
     return { end: start, newText: '/* transformed */ ', start };
 });
+
 const sourceMapTransformed = sourceMapEdits
     .toReversed()
     .reduce((text, edit) => text.slice(0, edit.start) + edit.newText + text.slice(edit.end), sourceMapOriginal);
+
 const sourceMapGeneration = buildGeneration(sourceMapOriginal, sourceMapEdits);
 
 

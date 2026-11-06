@@ -60,11 +60,10 @@ class AnalyzeWorkspace {
     // Advance to a fresh snapshot reflecting on-disk edits. `changed` names the
     // saved files; an empty list invalidates everything (e.g. a watched-file batch).
     refresh(changed: ReadonlyArray<string>): void {
-        let previous = this.snapshot;
-
-        let changes = changed.length === 0
-                ? { fileNotifications: { invalidateAll: true } }
-                : { fileNotifications: { changed: changed.map((fileName) => NodePath.resolve(fileName)) } };
+        let previous = this.snapshot,
+            changes = changed.length === 0
+                    ? { fileNotifications: { invalidateAll: true } }
+                    : { fileNotifications: { changed: changed.map((fileName) => NodePath.resolve(fileName)) } };
 
         this.snapshot = previous && !previous.isDisposed()
             ? previous.update({ ...changes, openProjects: [this.configPath] })

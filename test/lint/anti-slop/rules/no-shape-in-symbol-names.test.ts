@@ -4,6 +4,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { noForbiddenTermInSymbolNamesRule } from "../../../../src/lint/anti-slop/rules/no-shape-in-symbol-names";
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
 const error = { messageId: "forbiddenSymbolName" };
 
 tester.run("anti-slop/no-shape-in-symbol-names", noForbiddenTermInSymbolNamesRule, {

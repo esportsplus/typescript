@@ -1,8 +1,13 @@
 const BACKSLASH_REGEX = /\\/g;
+
 const CR_REGEX = /\r/g;
+
 const LINE_SEPARATOR_REGEX = /\u2028/g;
+
 const NEWLINE_REGEX = /\n/g;
+
 const PARAGRAPH_SEPARATOR_REGEX = /\u2029/g;
+
 const SINGLE_QUOTE_REGEX = /'/g;
 
 

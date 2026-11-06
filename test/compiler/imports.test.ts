@@ -28,15 +28,14 @@ function findIdentifier(file: SourceFile, name: string): Identifier | undefined 
 }
 
 function findSpecifier(file: SourceFile): Node | undefined {
-    let found: Node | undefined;
+    let found: Node | undefined,
+        visit = (node: Node): void => {
+            if (isImportSpecifier(node)) {
+                found ??= node;
+            }
 
-    let visit = (node: Node): void => {
-        if (isImportSpecifier(node)) {
-            found ??= node;
-        }
-
-        node.forEachChild(visit);
-    };
+            node.forEachChild(visit);
+        };
 
     file.forEachChild(visit);
 
@@ -302,18 +301,17 @@ describe('imports.includes', () => {
     });
 
     it('matches symbolName against the local binding, so callers can pass a resolved alias', async () => {
-        let renamed = await parse("import { validator as v } from 'my-pkg';\nv(1);");
-
-        let checker = {
-                getSymbolAtLocation: () => ({
-                    declarations: [{
-                        kind: SyntaxKind.ImportSpecifier,
-                        path: root + '/src/test-imports.ts',
-                        resolve: () => findSpecifier(renamed)
-                    }],
-                    flags: SymbolFlags.Alias
-                })
-            } as unknown as Checker;
+        let renamed = await parse("import { validator as v } from 'my-pkg';\nv(1);"),
+            checker = {
+                    getSymbolAtLocation: () => ({
+                        declarations: [{
+                            kind: SyntaxKind.ImportSpecifier,
+                            path: root + '/src/test-imports.ts',
+                            resolve: () => findSpecifier(renamed)
+                        }],
+                        flags: SymbolFlags.Alias
+                    })
+                } as unknown as Checker;
 
         expect(await imports.includes(checker, findIdentifier(renamed, 'v')!, 'my-pkg', 'v')).toBe(true);
         expect(await imports.includes(checker, findIdentifier(renamed, 'v')!, 'my-pkg', 'validator')).toBe(false);

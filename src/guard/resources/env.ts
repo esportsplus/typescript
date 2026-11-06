@@ -48,41 +48,40 @@ const refsSym = (env: Env, expr: ts.Expression, sym: ts.Symbol): boolean => {
 // The identifiers `refsSym` is asked about, resolved per file in one batch to save a tsgo
 // round-trip per identifier; the memoized checker then answers the walks.
 function prefetchOperands(checker: ts.TypeChecker, sf: ts.SourceFile): void {
-    let out: ts.Node[] = [];
-    let add = (expr: ts.Expression | undefined): void => {
-        if (!expr) {
-            return;
-        }
-
-        let e = strip(expr);
-
-        if (ts.isIdentifier(e)) {
-            out.push(e);
-        }
-    };
-
-    let visit = (n: ts.Node): void => {
-        if (isCallLike(n)) {
-            for (let arg of n.arguments ?? []) {
-                add(arg);
+    let out: ts.Node[] = [],
+        add = (expr: ts.Expression | undefined): void => {
+            if (!expr) {
+                return;
             }
 
-            if (ts.isPropertyAccessExpression(n.expression) || ts.isElementAccessExpression(n.expression)) {
-                add(n.expression.expression);
-            }
-        }
-        else if (isAssignment(n)) {
-            add(n.right);
-        }
-        else if (ts.isVariableDeclaration(n)) {
-            add(n.initializer);
-        }
-        else if (ts.isReturnStatement(n) || ts.isExpressionStatement(n)) {
-            add(n.expression);
-        }
+            let e = strip(expr);
 
-        ts.forEachChild(n, visit);
-    };
+            if (ts.isIdentifier(e)) {
+                out.push(e);
+            }
+        },
+        visit = (n: ts.Node): void => {
+            if (isCallLike(n)) {
+                for (let arg of n.arguments ?? []) {
+                    add(arg);
+                }
+
+                if (ts.isPropertyAccessExpression(n.expression) || ts.isElementAccessExpression(n.expression)) {
+                    add(n.expression.expression);
+                }
+            }
+            else if (isAssignment(n)) {
+                add(n.right);
+            }
+            else if (ts.isVariableDeclaration(n)) {
+                add(n.initializer);
+            }
+            else if (ts.isReturnStatement(n) || ts.isExpressionStatement(n)) {
+                add(n.expression);
+            }
+
+            ts.forEachChild(n, visit);
+        };
 
     ts.forEachChild(sf, visit);
 
@@ -128,8 +127,8 @@ const hasDispose = (env: Env, node: ts.Node, includeAsync: boolean): boolean => 
         return false;
     }
 
-    let cache = env.disposable[includeAsync ? 1 : 0];
-    let cached = cache.get(type.id);
+    let cache = env.disposable[includeAsync ? 1 : 0],
+        cached = cache.get(type.id);
 
     if (cached !== undefined) {
         return cached;

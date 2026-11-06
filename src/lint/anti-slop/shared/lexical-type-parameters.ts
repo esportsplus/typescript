@@ -37,9 +37,9 @@ export const lexicalTypeParameterNames = (
 	node: ESTree.Node,
 	visitorKeys: VisitorKeys,
 ): ReadonlySet<string> => {
-	let names = new Set<string>();
-	let descendant: ESTree.Node = node;
-	let current: ESTree.Node | null = node;
+	let names = new Set<string>(),
+     descendant: ESTree.Node = node,
+     current: ESTree.Node | null = node;
 	while (current !== null && current.type !== "Program") {
 		if ("typeParameters" in current) {
 			for (let parameter of current.typeParameters?.params ?? []) {

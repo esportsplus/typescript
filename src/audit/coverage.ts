@@ -59,9 +59,8 @@ function covered(tests: ReadonlyArray<Measured>, universe: Map<string, Unit[]>):
 function cover(sets: ReadonlyArray<Uint32Array>, costs: ReadonlyArray<number>, size: number): boolean[] {
     let done = new Uint8Array(size),
         keep = sets.map(() => false),
-        queue: Candidate[] = sets.map((set, index) => ({ gain: set.length, index }));
-
-    let rank = (a: Candidate, b: Candidate): number => (a.gain / costs[a.index]!) - (b.gain / costs[b.index]!) || (b.index - a.index);
+        queue: Candidate[] = sets.map((set, index) => ({ gain: set.length, index })),
+        rank = (a: Candidate, b: Candidate): number => (a.gain / costs[a.index]!) - (b.gain / costs[b.index]!) || (b.index - a.index);
 
     queue.sort(rank);
 

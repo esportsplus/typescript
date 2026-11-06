@@ -677,18 +677,17 @@ function spawnTsc(tscJs: string, args: string[]): Promise<Spawned> {
     return new Promise((resolve) => {
         let child = spawn(process.execPath, [tscJs, ...args, '--listEmittedFiles'], { stdio: ['inherit', 'pipe', 'inherit'] }),
             files: string[] = [],
-            rest = '';
+            rest = '',
+            read = (line: string): void => {
+                line = line.replace(CARRIAGE_RETURN_REGEX, '');
 
-        let read = (line: string): void => {
-            line = line.replace(CARRIAGE_RETURN_REGEX, '');
-
-            if (line.startsWith(EMITTED_PREFIX)) {
-                files.push(line.slice(EMITTED_PREFIX.length));
-            }
-            else {
-                process.stdout.write(line + '\n');
-            }
-        };
+                if (line.startsWith(EMITTED_PREFIX)) {
+                    files.push(line.slice(EMITTED_PREFIX.length));
+                }
+                else {
+                    process.stdout.write(line + '\n');
+                }
+            };
 
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {

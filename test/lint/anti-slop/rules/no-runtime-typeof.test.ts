@@ -4,7 +4,9 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { noRuntimeTypeofRule } from "../../../../src/lint/anti-slop/rules/no-runtime-typeof";
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
 const error = { messageId: "runtimeTypeof" };
+
 const allowInTypeGuards = [{ allowInTypeGuards: true }];
 
 tester.run("anti-slop/no-runtime-typeof", noRuntimeTypeofRule, {

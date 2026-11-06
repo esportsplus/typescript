@@ -4,6 +4,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { noChainedTypeAssertionsRule } from "../../../../src/lint/anti-slop/rules/no-chained-type-assertions";
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
 const error = { messageId: "chained" };
 
 tester.run("anti-slop/no-chained-type-assertions", noChainedTypeAssertionsRule, {

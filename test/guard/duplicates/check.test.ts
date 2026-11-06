@@ -121,9 +121,8 @@ describe('duplicates — blocks', () => {
     });
 
     it('does not restate blocks inside a reported function copy', () => {
-        let nested = `{\n    let z = 0;\n    if (z) ${body('a', 'b', '0')}\n    return z;\n}`;
-
-        let diags = run({ 'a.ts': `export function one() ${nested}\nexport function two() ${nested}\n` });
+        let nested = `{\n    let z = 0;\n    if (z) ${body('a', 'b', '0')}\n    return z;\n}`,
+            diags = run({ 'a.ts': `export function one() ${nested}\nexport function two() ${nested}\n` });
 
         expect(diags).toHaveLength(1);
         expect(diags[0]!.message).toMatch(/^function body of 9 statements/);

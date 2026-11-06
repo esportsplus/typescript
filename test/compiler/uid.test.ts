@@ -40,9 +40,8 @@ describe('uid', () => {
             b1 = uid('b'),
             suffixA1 = a1.slice(2),
             suffixA2 = a2.slice(2),
-            suffixB1 = b1.slice(2);
-
-        let common = '';
+            suffixB1 = b1.slice(2),
+            common = '';
 
         for (let i = 0, n = Math.min(suffixA1.length, suffixA2.length); i < n; i++) {
             if (suffixA1[i] !== suffixA2[i]) {

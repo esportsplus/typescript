@@ -252,8 +252,8 @@ const severityOf = (diagnostic: Diagnostic, config: AnalyzeConfig): Severity => 
 const loadConfigFromTsconfig = (
     tsconfigPath: string,
 ): AnalyzeConfig | undefined => {
-    let resolved = NodePath.resolve(tsconfigPath);
-    let guard = readGuardConfig(resolved);
+    let resolved = NodePath.resolve(tsconfigPath),
+        guard = readGuardConfig(resolved);
     if (!guard) {
         return undefined;
     }

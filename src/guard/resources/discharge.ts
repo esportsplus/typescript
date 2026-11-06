@@ -23,14 +23,14 @@ function isDischargeCall(
         return false;
     }
 
-    let callee = expr.expression;
-    let releasedBy = acq?.releasedBy;
+    let callee = expr.expression,
+        releasedBy = acq?.releasedBy;
 
     if (ts.isIdentifier(callee)) {
         let isFree =
             FREE_RELEASERS.has(callee.text) ||
-            (releasedBy !== undefined && !releasedBy.startsWith('#') && callee.text === releasedBy);
-        let arg = expr.arguments?.[0];
+            (releasedBy !== undefined && !releasedBy.startsWith('#') && callee.text === releasedBy),
+            arg = expr.arguments?.[0];
 
         return isFree && arg !== undefined && refs(arg);
     }
@@ -80,8 +80,8 @@ function callOwnsArg(env: Env, call: CallLike, sym: ts.Symbol): boolean {
         return false;
     }
 
-    let res = env.resolveCall(call);
-    let entry = res.overlay?.entry as ResourceEntry | undefined;
+    let res = env.resolveCall(call),
+        entry = res.overlay?.entry as ResourceEntry | undefined;
 
     if (Array.isArray(entry?.ownsParams) && entry.ownsParams.some((p) => typeof p === 'number' && indices.includes(p))) {
         return true;
@@ -135,8 +135,8 @@ function statementDischargesOrTransfers(env: Env, s: ts.Statement, sym: ts.Symbo
 // A discharge in a `finally` runs on every path, throwing ones included; "guarding the
 // acquire" is approximated by lexical position (acquire before the finally).
 function finallyDischarges(env: Env, sym: ts.Symbol, acq: Acquire | undefined, declStmt: ts.Node, body: ts.Node): boolean {
-    let sf = env.fn.sourceFile;
-    let declStart = declStmt.getStart(sf);
+    let sf = env.fn.sourceFile,
+        declStart = declStmt.getStart(sf);
 
     return containsMatch(body, (n) =>
         ts.isTryStatement(n) &&
@@ -149,8 +149,8 @@ function finallyDischarges(env: Env, sym: ts.Symbol, acq: Acquire | undefined, d
 // A same-block discharge/transfer after the acquire, reached with no intervening early exit and
 // no intervening call that can throw (a bypass path on which the release never runs).
 function firstGuaranteed(env: Env, sym: ts.Symbol, acq: Acquire | undefined, declStmt: ts.Node, block: ts.Block): boolean {
-    let stmts = block.statements;
-    let idx = stmts.findIndex((s) => s === declStmt);
+    let stmts = block.statements,
+        idx = stmts.findIndex((s) => s === declStmt);
 
     if (idx < 0) {
         return false;
@@ -217,8 +217,8 @@ function ownsParam(env: Env, sym: ts.Symbol, body: ts.Node): boolean {
 }
 
 const computeOwnership = (env: Env): Set<number> => {
-    let body = bodyOf(env.fn.node);
-    let owned = new Set<number>();
+    let body = bodyOf(env.fn.node),
+        owned = new Set<number>();
 
     if (!body) {
         return owned;

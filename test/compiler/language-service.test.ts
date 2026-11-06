@@ -9,6 +9,7 @@ import languageService from '~/compiler/language-service';
 
 
 const root = process.cwd().replace(/\\/g, '/');
+
 const config = root + '/tsconfig.json';
 
 
@@ -327,12 +328,11 @@ describe('language-service', () => {
 
         it('resolves an import of a file that exists only in the overlay', async () => {
             let entry = directory + '/src/entry.ts',
-                virtual = directory + '/lib/virtual.ts';
-
-            let { checker, program } = await languageService.updateMany(project, new Map([
-                    [virtual, 'export const v = 1;'],
-                    [entry, "import { v } from '../lib/virtual';\nexport const value = v;"]
-                ])),
+                virtual = directory + '/lib/virtual.ts',
+                { checker, program } = await languageService.updateMany(project, new Map([
+                        [virtual, 'export const v = 1;'],
+                        [entry, "import { v } from '../lib/virtual';\nexport const value = v;"]
+                    ])),
                 declaration = (await program.getSourceFile(entry))!.statements[0];
 
             expect(isImportDeclaration(declaration) && await checker.getSymbolAtLocation(declaration.moduleSpecifier)).toBeTruthy();

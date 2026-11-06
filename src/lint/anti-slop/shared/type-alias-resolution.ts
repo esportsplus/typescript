@@ -125,8 +125,8 @@ export const createTypeAliasEnvironment = (
 ): TypeAliasEnvironment => {
 	let cached = environmentsByProgram.get(program);
 	if (cached !== undefined) return cached;
-	let bindingsByName = new Map<string, TypeBinding[]>();
-	let aliases: ESTree.TSTypeAliasDeclaration[] = [];
+	let bindingsByName = new Map<string, TypeBinding[]>(),
+     aliases: ESTree.TSTypeAliasDeclaration[] = [];
 	collectTypeBindings(program, visitorKeys, bindingsByName, aliases);
 	let environment = { aliases, bindingsByName, visitorKeys };
 	environmentsByProgram.set(program, environment);
@@ -134,8 +134,8 @@ export const createTypeAliasEnvironment = (
 };
 
 function ancestorDistance(ancestor: ESTree.Node, node: ESTree.Node): number | null {
-	let current: ESTree.Node | null = node;
-	let distance = 0;
+	let current: ESTree.Node | null = node,
+     distance = 0;
 	while (current !== null) {
 		if (current === ancestor) return distance;
 		current = current.parent;
@@ -150,9 +150,9 @@ function nearestTypeBindings(
 	use: ESTree.Node,
 	environment: TypeAliasEnvironment,
 ): readonly TypeBinding[] {
-	let candidates = environment.bindingsByName.get(name) ?? [];
-	let nearestDistance = Number.POSITIVE_INFINITY;
-	let nearest: TypeBinding[] = [];
+	let candidates = environment.bindingsByName.get(name) ?? [],
+     nearestDistance = Number.POSITIVE_INFINITY,
+     nearest: TypeBinding[] = [];
 	for (let candidate of candidates) {
 		let distance = ancestorDistance(candidate.scope, use);
 		if (distance === null || distance > nearestDistance) continue;
@@ -200,12 +200,12 @@ function aliasSubstitutions(
 	reference: ESTree.TSTypeReference,
 	base: Substitutions,
 ): Substitutions | null {
-	let parameters = alias.typeParameters?.params ?? [];
-	let arguments_ = reference.typeArguments?.params ?? [];
-	let next = new Map(base);
+	let parameters = alias.typeParameters?.params ?? [],
+     arguments_ = reference.typeArguments?.params ?? [],
+     next = new Map(base);
 	for (let [index, parameter] of parameters.entries()) {
-		let explicitArgument = arguments_[index];
-		let argument = explicitArgument ?? parameter.default;
+		let explicitArgument = arguments_[index],
+      argument = explicitArgument ?? parameter.default;
 		if (argument === null || argument === undefined) return null;
 		let argumentSubstitutions = explicitArgument === undefined ? next : base;
 		next.set(parameter.name.name, {

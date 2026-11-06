@@ -6,13 +6,12 @@ import path from 'node:path';
 import type { Diagnostic } from "~/guard/kernel/types";
 
 
-let fixtureDir = path.join(import.meta.dirname, 'fixtures');
-
-let sources = Object.fromEntries(
-    fs.readdirSync(fixtureDir)
-        .filter((file) => file.endsWith('.ts'))
-        .map((file) => [file, fs.readFileSync(path.join(fixtureDir, file), 'utf8')])
-);
+let fixtureDir = path.join(import.meta.dirname, 'fixtures'),
+    sources = Object.fromEntries(
+        fs.readdirSync(fixtureDir)
+            .filter((file) => file.endsWith('.ts'))
+            .map((file) => [file, fs.readFileSync(path.join(fixtureDir, file), 'utf8')])
+    );
 
 
 function inFile(diags: ReadonlyArray<Diagnostic>, file: string): ReadonlyArray<Diagnostic> {
@@ -77,14 +76,14 @@ describe("async channel — A2 promise ownership", () => {
     }
 
     it("flags an orphan in statement position", () => {
-        let diags = ownership();
-        let orphans = diags.filter((d) => d.message.includes("syncUsers"));
+        let diags = ownership(),
+            orphans = diags.filter((d) => d.message.includes("syncUsers"));
         expect(orphans.some((d) => d.message.includes("neither awaited nor voided"))).toBe(true);
     });
 
     it("does not flag awaited, voided, returned, or rejection-handled promises", () => {
-        let diags = ownership();
-        let lines = new Set(diags.map((d) => d.location.line));
+        let diags = ownership(),
+            lines = new Set(diags.map((d) => d.location.line));
         // droppedStatement + danglingThen are the only orphans; everything else clean.
         expect(diags.length).toBe(2);
         expect(messages(diags).every((m) => m.includes("syncUsers"))).toBe(true);
@@ -99,8 +98,8 @@ describe("async channel — A2 promise ownership", () => {
     });
 
     it("offers a `void` quick-fix on an orphan", () => {
-        let orphan = ownership().find((d) => d.message.includes("syncUsers"));
-        let fix = orphan?.fixes?.find((f) => f.title.includes("void"));
+        let orphan = ownership().find((d) => d.message.includes("syncUsers")),
+            fix = orphan?.fixes?.find((f) => f.title.includes("void"));
         expect(fix).toBeDefined();
         expect(fix!.edits[0]!.newText).toBe("void ");
     });

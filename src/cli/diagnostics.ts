@@ -123,8 +123,8 @@ const flatten = (diagnostic: Diagnostic, indent: number = 0): string => {
 };
 
 const format = (diagnostics: readonly Diagnostic[], root: string, transformed?: Map<string, { code: string; mapping: PositionMapping }>): string => {
-    let parts: string[] = [];
-    let sources = new Map<string, SourceInfo>();
+    let parts: string[] = [],
+        sources = new Map<string, SourceInfo>();
 
     for (let i = 0, n = diagnostics.length; i < n; i++) {
         parts.push(formatOne(diagnostics[i], root, sources, transformed));

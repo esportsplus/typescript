@@ -4,6 +4,7 @@ import { RuleTester } from "oxlint/plugins-dev";
 import { noReflectGetRule } from "../../../../src/lint/anti-slop/rules/no-reflect-get";
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" } } });
+
 const error = { messageId: "reflectGet" };
 
 tester.run("anti-slop/no-reflect-get", noReflectGetRule, {

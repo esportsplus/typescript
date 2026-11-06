@@ -34,29 +34,27 @@ export const noObjectParametersRule = defineRule({
 		},
 	},
 	createOnce(context) {
-		let environment: TypeAliasEnvironment | null = null;
-
-		let resolvesToObject = (type: ESTree.TSType): boolean =>
-			environment !== null &&
-			resolvedTypeMatches(type, environment, (resolved, matches) => {
-				if (resolved.type === "TSObjectKeyword") return true;
-				return (
-					resolved.type === "TSUnionType" && resolved.types.some(matches)
-				);
-			});
-
-		let checkParameters = (node: ParameterOwner) => {
-			for (let parameter of node.params) {
-				let annotation = functionParameterTypeAnnotation(parameter);
-				if (annotation === null || annotation === undefined) continue;
-				if (!resolvesToObject(annotation.typeAnnotation)) continue;
-				context.report({
-					node: annotation.typeAnnotation,
-					messageId: "objectParameter",
-					data: { parameter: functionParameterBindingName(parameter, context.sourceCode) },
-				});
-			}
-		};
+		let environment: TypeAliasEnvironment | null = null,
+      resolvesToObject = (type: ESTree.TSType): boolean =>
+    			environment !== null &&
+    			resolvedTypeMatches(type, environment, (resolved, matches) => {
+    				if (resolved.type === "TSObjectKeyword") return true;
+    				return (
+    					resolved.type === "TSUnionType" && resolved.types.some(matches)
+    				);
+    			}),
+      checkParameters = (node: ParameterOwner) => {
+    			for (let parameter of node.params) {
+    				let annotation = functionParameterTypeAnnotation(parameter);
+    				if (annotation === null || annotation === undefined) continue;
+    				if (!resolvesToObject(annotation.typeAnnotation)) continue;
+    				context.report({
+    					node: annotation.typeAnnotation,
+    					messageId: "objectParameter",
+    					data: { parameter: functionParameterBindingName(parameter, context.sourceCode) },
+    				});
+    			}
+    		};
 
 		return {
 			Program(node) {
