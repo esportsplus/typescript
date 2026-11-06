@@ -1,6 +1,7 @@
 {
     "author": "ICJR",
     "bin": {
+        "esportsplus-test-audit": "./bin/test-audit",
         "esportsplus-tsc": "./bin/tsc",
         "esportsplus-tsc-lsp": "./bin/tsc-lsp",
         "tsc": "./bin/tsc"
@@ -58,6 +59,14 @@
     "main": "build/index.js",
     "name": "@esportsplus/typescript",
     "packageManager": "pnpm@11.10.0",
+    "peerDependencies": {
+        "vitest": ">=5.1.0"
+    },
+    "peerDependenciesMeta": {
+        "vitest": {
+            "optional": true
+        }
+    },
     "private": false,
     "repository": {
         "type": "git",
@@ -71,6 +80,7 @@
         "precommit": "pnpm coverage && pnpm build && node bin/tsc --noEmit && pnpm lint",
         "prepare": "pnpm build && node scripts/hooks.js",
         "test": "vitest run",
+        "test:audit": "pnpm build && node bin/test-audit",
         "typecheck": "tsc"
     },
     "type": "module",

@@ -71,6 +71,14 @@ describe('loc — configured limits', () => {
         expect(limits(options, 30)[0]!.severity).toBe('error');
     });
 
+    it('underlines the whole file when it has no newline', () => {
+        let source = 'export let x = 0;',
+            [finding] = analyzeFixture({ 'a.ts': source }, { channels: { loc: { error: 2, target: 1, warn: 1 } } });
+
+        expect(finding!.location.end).toBe(source.length);
+        expect(finding!.severity).toBe('warn');
+    });
+
     it('fills the unset limits from the defaults', () => {
         expect(limits({ warn: 600 }, 600)[0]!.message).toBe('file has 600 LOC; 500 LOC or less per file is the target, 600 LOC is a soft limit and we recommend refactoring.');
     });

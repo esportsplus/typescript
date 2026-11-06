@@ -162,7 +162,8 @@ function describe(unit: Unit): string {
 // Identifiers are numbered by first appearance within the unit, so a renamed
 // copy matches while `a + a` still differs from `a + b`. Literals keep only their
 // kind. Unary operators are fields, not child tokens, so `!x` and `-x` need them read.
-function fingerprint(body: ts.Node): string {
+// `exact` keeps names and literal values: only a verbatim copy, layout aside, matches.
+function fingerprint(body: ts.Node, exact = false): string {
     let names = new Map<string, number>(),
         parts: string[] = [];
 
@@ -178,13 +179,13 @@ function fingerprint(body: ts.Node): string {
                 names.set(text, index);
             }
 
-            parts.push(`$${index}`);
+            parts.push(exact ? `$${text}` : `$${index}`);
 
             return undefined;
         }
 
         if (isLiteral(kind)) {
-            parts.push(`#${kind}`);
+            parts.push(exact && 'text' in node ? `#${kind}:${String(node.text)}` : `#${kind}`);
 
             return undefined;
         }
@@ -239,4 +240,4 @@ function order(a: Unit, b: Unit): number {
 }
 
 
-export default { check, DEFAULT_MIN };
+export default { check, DEFAULT_MIN, fingerprint };

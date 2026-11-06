@@ -580,6 +580,24 @@ describe('runAnalyze', () => {
         expect(exits).toEqual([]);
     });
 
+    it('prints nothing and does not exit when the analysis finds nothing', () => {
+        let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n');
+
+        expect(() => runAnalyze(tsconfig)).not.toThrow();
+        expect(exits).toEqual([]);
+        expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed analysis without exiting', () => {
+        let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n');
+
+        fs.writeFileSync(tsconfig, JSON.stringify({ ...TSCONFIG, compilerOptions: { target: 'bogus' }, 'tsc-guard': { loc: {} } }));
+
+        expect(() => runAnalyze(tsconfig)).not.toThrow();
+        expect(exits).toEqual([]);
+        expect(vi.mocked(console.error).mock.calls.some(([line]) => String(line).includes('analyze failed'))).toBe(true);
+    });
+
     it('exits 1 on a file of 1000 LOC or more', () => {
         let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n'.repeat(1000));
 
