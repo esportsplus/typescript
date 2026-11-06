@@ -292,7 +292,7 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 - **House style**: `sort-imports` (members within braces) and `sort-keys`.
 - **Size limits**: `complexity` (21, classic cyclomatic), `max-depth` (4), `max-params` (5), `max-nested-callbacks` (4) and `max-lines-per-function` (100, blank lines and comments not counted).
 - **Type-aware TypeScript** (tsgo-backed through `oxlint-tsgolint`): `await-thenable`, `no-floating-promises` (thenables included, via `checkThenables`), `no-misused-promises`, `no-explicit-any` and the `no-unsafe-*` family (`argument`, `assignment`, `call`, `declaration-merging`, `enum-assignment`, `enum-comparison`, `function-type`, `member-access`, `return`, `type-assertion`, `unary-minus`).
-- **Layout** (ESLint plugins through oxlint's JS plugin support): `prefer-let/prefer-let` (`let` for locals, `const` only at module level; core `prefer-const` is off), `@stylistic/brace-style` (`stroustrup`: `else`/`catch` on their own line) and `@stylistic/padding-line-between-statements` (a blank line after every block).
+- **Layout** (ESLint plugins through oxlint's JS plugin support): `prefer-let/prefer-let` (`let` for locals, `const` only at module level; core `prefer-const` is off), `@stylistic/brace-style` (`stroustrup`: `else`/`catch` on their own line; one-line blocks are allowed) and `@stylistic/padding-line-between-statements` (a blank line after every block).
 - **Coding standards**, the `standards` JS plugin this package ships (source in `src/lint/`, loaded from the compiled `build/lint/index.js`). An asterisk marks rules with an autofix:
   - `error-prefix`\*: an `Error` message starts with `<nearest package.json name>: `, or `${PACKAGE_NAME}: `.
   - `file-order`: top-level sections run imports, types, constants/variables, internal functions, exported functions/classes, then the export statement; the first section out of order is reported. Two blank lines between sections are autofixed.
@@ -309,7 +309,7 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 
   Test files are `*.test.*`/`*.spec.*` and anything under a `test`, `tests` or `__tests__` directory, relative to the lint root.
 
-It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config, turns rules off for the files that predate them and skips the vendored anti-slop sources. Install `oxlint` and `oxlint-tsgolint` and extend it; the JS plugins come with this package as dependencies:
+It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config and turns rules off for the files that predate them. Install `oxlint` and `oxlint-tsgolint` and extend it; the JS plugins come with this package as dependencies:
 
 ```jsonc
 // oxlintrc.json
