@@ -16,7 +16,10 @@
     "rules": {
         "@stylistic/brace-style": [
             "error",
-            "stroustrup"
+            "stroustrup",
+            {
+                "allowSingleLine": true
+            }
         ],
         "@stylistic/padding-line-between-statements": [
             "error",
