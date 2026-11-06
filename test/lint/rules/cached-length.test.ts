@@ -52,6 +52,20 @@ tester.run('cached-length', rule, {
             name: 'does not fix without a declaration in the header',
             output: null
         },
+        ...[
+            ['await', 'async function f() { for (let i = 0; i < arr.length; i++) { await arr[i]; } }'],
+            ['new', 'for (let i = 0; i < arr.length; i++) { x = new Item(arr[i]); }'],
+            ['a tagged template', 'for (let i = 0; i < arr.length; i++) { x = tag`${arr[i]}`; }'],
+            ['delete', 'for (let i = 0; i < arr.length; i++) { delete arr[i]; }'],
+            ['yield', 'function* f() { for (let i = 0; i < arr.length; i++) { yield arr[i]; } }'],
+            ['a const header', 'for (const i = 0; i < arr.length;) { x = i; }']
+        ].map(([what, code]) => ({ code, errors: 1, name: `does not fix a loop with ${what}`, output: null })),
+        {
+            code: 'for (var i = 0; i < arr.length; i++) { x = typeof arr[i]; }',
+            errors: 1,
+            name: 'fixes a var header and ignores non-delete unary operators',
+            output: 'for (var i = 0, n = arr.length; i < n; i++) { x = typeof arr[i]; }'
+        },
         {
             code: 'let n = 1;\nfor (let i = 0, m = 2; i < arr.length; i++) { x = i + n + m; }',
             errors: 1,

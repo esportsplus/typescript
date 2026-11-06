@@ -16,6 +16,7 @@ tester.run('no-param-destructuring', rule, {
     valid: [
         { code: 'function f(data) { return data.uuid; }', filename: 'src/a.ts' },
         { code: 'let { port1, port2 } = new MessageChannel();', filename: 'src/a.ts' },
+        { code: 'class A { constructor(private a: number, b = 1, ...rest: number[]) {} }', filename: 'src/a.ts' },
         { code: 'let f = ({ a }) => a;', filename: 'test/a.test.ts' },
         { code: 'let f = ({ a }) => a;', filename: 'src/a.spec.ts' }
     ]

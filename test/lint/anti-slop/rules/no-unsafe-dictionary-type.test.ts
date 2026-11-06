@@ -114,3 +114,53 @@ tester.run("anti-slop/no-unsafe-dictionary-type", noUnsafeDictionaryTypeRule, {
 		},
 	],
 });
+
+tester.run("anti-slop/no-unsafe-dictionary-type (branches)", noUnsafeDictionaryTypeRule, {
+  valid: ["interface Scores { [name: string]: number }", "let value: Types.Dictionary;"],
+  invalid: [],
+});
+
+const dictionaryCases = [
+  "type D<T, U> = Record<string, U>; let x: D<string>;",
+  "let x: { [k: string]: readonly unknown[] };",
+  "let x: Record<string, Partial>;",
+  "let x: Record<string, Types.Value>;",
+  "type V<T> = T; let x: Record<string, V>;",
+  "type D<T> = Record<string, T>; let x: D;",
+  "let x: Record<string, string & object>;",
+  "interface Full { a: string } let x: Record<string, Full>;",
+  "interface Twice {} interface Twice {} let x: Record<string, Twice>;",
+  "interface Child extends Base {} let x: Record<string, Child>;",
+  "let x: Record<string, { a?: string }>;",
+  "let x: Record<string, { a: never }>;",
+  "let x: Pick;",
+  "let x: Record<string>;",
+  "let x: Readonly;",
+  "export { a };",
+  "let x: { [K in Keys] };",
+  "type Record<K, V> = { a: V }; let x: Record<string, unknown>;",
+  "let x: Types.Dictionary<unknown>;",
+  "type Loop = Loop; let x: Record<string, Loop>;",
+  "type Self<T> = Self<T>; let x: Self<unknown>;",
+  "type Wrap<T> = Record<string, T>; type Outer<T> = Wrap<T>; let x: Outer<string>;",
+  "type Key<T> = T; let x: Record<string, Key<Key<unknown>>>;",
+];
+
+const dictionaryReported = [
+  "let x: Record<string, Partial<unknown>>;",
+  "type V<T = unknown> = T; let x: Record<string, V>;",
+  "type D<T> = Record<string, T>; let x: D<unknown>;",
+  "let x: Record<string, unknown & object>;",
+  "let x: Record<string, any & string>;",
+  "interface Empty {} let x: Record<string, Empty>;",
+  "export interface Never { a?: never } let x: Record<string, Never>;",
+  "let x: Record<string, { a?: never }>;",
+  "let x: Pick<Record<string, unknown>, 'a'>;",
+  "let x: Readonly<Record<string, unknown>>;",
+  "type Wrap<T> = Record<string, T>; type Outer<T> = Wrap<T>; let x: Outer<unknown>;",
+];
+
+tester.run("anti-slop/no-unsafe-dictionary-type (dictionary types)", noUnsafeDictionaryTypeRule, {
+  valid: dictionaryCases,
+  invalid: dictionaryReported.map((code) => ({ code: code, errors: 1 })),
+});

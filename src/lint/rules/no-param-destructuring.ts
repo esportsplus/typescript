@@ -34,8 +34,6 @@ function pattern(node: ESTree.Node): ESTree.Node | null {
             return pattern(node.left);
         case 'RestElement':
             return pattern(node.argument);
-        case 'TSParameterProperty':
-            return pattern(node.parameter);
         default:
             return null;
     }

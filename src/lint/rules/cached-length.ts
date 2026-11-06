@@ -2,8 +2,10 @@ import type { Context, ESTree, Rule, Scope, SourceCode, Visitor } from '@oxlint/
 
 
 type Loop = {
+    init: ESTree.VariableDeclaration | null;
     node: ESTree.ForStatement;
     object: string;
+    test: ESTree.BinaryExpression;
     unsafe: boolean;
 };
 
@@ -113,10 +115,14 @@ const create = (context: Context): Visitor => {
                 return;
             }
 
+            let init = node.init !== null && node.init.type === 'VariableDeclaration' && node.init.kind !== 'const' ? node.init : null;
+
             loops.push({
+                init,
                 node,
                 object: sourceCode.getText(test.right.object),
-                unsafe: !isSimple(test.right.object) || node.init === null || node.init.type !== 'VariableDeclaration' || node.init.kind === 'const'
+                test,
+                unsafe: init === null || !isSimple(test.right.object)
             });
         },
         'ForStatement:exit'(node) {
@@ -128,20 +134,19 @@ const create = (context: Context): Visitor => {
 
             loops.pop();
 
-            let init = node.init,
-                name = loop.unsafe ? null : free(sourceCode.getScope(node), sourceCode.getText(node)),
-                test = node.test;
+            let init = loop.init,
+                name = loop.unsafe ? null : free(sourceCode.getScope(node), sourceCode.getText(node));
 
             context.report({
                 data: { object: loop.object },
-                fix: name === null || init === null || init.type !== 'VariableDeclaration' || test === null || test.type !== 'BinaryExpression'
+                fix: name === null || init === null
                     ? undefined
                     : (fixer) => [
                         fixer.insertTextAfter(init.declarations[init.declarations.length - 1], `, ${name} = ${loop.object}.length`),
-                        fixer.replaceText(test.right, name)
+                        fixer.replaceText(loop.test.right, name)
                     ],
                 messageId: 'cache',
-                node: test ?? node
+                node: loop.test
             });
         },
         NewExpression(node) {

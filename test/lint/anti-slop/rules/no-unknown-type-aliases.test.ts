@@ -36,3 +36,15 @@ tester.run("anti-slop/no-unknown-type-aliases", noUnknownTypeAliasesRule, {
 		},
 	],
 });
+
+tester.run("anti-slop/no-unknown-type-aliases (branches)", noUnknownTypeAliasesRule, {
+  valid: [
+    "type Missing<T> = T; type Value = Missing;",
+    "type Value = Types.Unknown;",
+    "const Local = class {}; const [, second] = pair; type Value = string;",
+  ],
+  invalid: [
+    { name: "defaulted parameter", code: "type Box<T = unknown> = T; type Value = Box;", errors: 1 },
+    { name: "explicit argument", code: "type Box<T> = T; type Value = Box<unknown>;", errors: 1 },
+  ],
+});

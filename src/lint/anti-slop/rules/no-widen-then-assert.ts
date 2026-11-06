@@ -15,29 +15,17 @@ const functionBoundaryTypes = new Set([
   "TSEmptyBodyFunctionExpression",
 ]);
 
-function unwrapExpressionParentheses(expression: ESTree.Expression): ESTree.Expression {
-  let current = expression;
-  while (current.type === "ParenthesizedExpression") current = current.expression;
-  return current;
-}
-
-function unwrapTypeParentheses(type: ESTree.TSType): ESTree.TSType {
-  let current = type;
-  while (current.type === "TSParenthesizedType") current = current.typeAnnotation;
-  return current;
-}
-
 function typeReferenceName(type: ESTree.TSTypeReference): string | null {
   return type.typeName.type === "Identifier" ? type.typeName.name : null;
 }
 
 function isUnknownOrAnyType(type: ESTree.TSType): boolean {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
   return unwrapped.type === "TSUnknownKeyword" || unwrapped.type === "TSAnyKeyword";
 }
 
 function isBroadRecordKeyType(type: ESTree.TSType): boolean {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
   if (
     unwrapped.type === "TSStringKeyword" ||
     unwrapped.type === "TSNumberKeyword" ||
@@ -50,7 +38,7 @@ function isBroadRecordKeyType(type: ESTree.TSType): boolean {
 }
 
 function isBroadRecordType(type: ESTree.TSType): boolean {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
 
   if (unwrapped.type === "TSTypeReference") {
     if (typeReferenceName(unwrapped) === "Readonly") {
@@ -82,7 +70,7 @@ function isBroadRecordType(type: ESTree.TSType): boolean {
 }
 
 function broadTypeKind(type: ESTree.TSType): BroadTypeKind | null {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
   if (unwrapped.type === "TSUnknownKeyword" || unwrapped.type === "TSAnyKeyword") return "top";
   if (unwrapped.type === "TSObjectKeyword") return "object";
   return isBroadRecordType(unwrapped) ? "record" : null;
@@ -91,13 +79,13 @@ function broadTypeKind(type: ESTree.TSType): BroadTypeKind | null {
 function assertedExpression(
   node: ESTree.TSAsExpression | ESTree.TSTypeAssertion,
 ): ESTree.Expression {
-  return unwrapExpressionParentheses(node.expression);
+  return node.expression;
 }
 
 function assertionFromExpression(
   expression: ESTree.Expression,
 ): ESTree.TSAsExpression | ESTree.TSTypeAssertion | null {
-  const unwrapped = unwrapExpressionParentheses(expression);
+  const unwrapped = expression;
   return unwrapped.type === "TSAsExpression" || unwrapped.type === "TSTypeAssertion"
     ? unwrapped
     : null;
@@ -114,13 +102,13 @@ function typesHaveSameSyntax(
 ): boolean {
   return (
     left !== null &&
-    normalizedTypeText(sourceText, unwrapTypeParentheses(left)) ===
-      normalizedTypeText(sourceText, unwrapTypeParentheses(right))
+    normalizedTypeText(sourceText, left) ===
+      normalizedTypeText(sourceText, right)
   );
 }
 
 function isDefinitelyObjectType(type: ESTree.TSType): boolean {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
   switch (unwrapped.type) {
     case "TSArrayType":
     case "TSConstructorType":
@@ -141,7 +129,7 @@ function isDefinitelyObjectType(type: ESTree.TSType): boolean {
 }
 
 function isDefinitelyNarrowerRecordType(type: ESTree.TSType): boolean {
-  const unwrapped = unwrapTypeParentheses(type);
+  const unwrapped = type;
   if (unwrapped.type === "TSTypeLiteral") {
     return unwrapped.members.some((member) => member.type !== "TSIndexSignature");
   }
@@ -177,15 +165,15 @@ function resolvedVariableForIdentifier(
   }[],
   identifier: ESTree.IdentifierReference,
 ): Variable | null {
-  for (const scope of scopes) {
-    const reference = scope.references.find(
+  // Every identifier expression is recorded as a reference in some scope
+  const reference = scopes
+    .flatMap((scope) => scope.references)
+    .find(
       (candidate) =>
         candidate.identifier.start === identifier.start &&
         candidate.identifier.end === identifier.end,
     );
-    if (reference !== undefined) return reference.resolved;
-  }
-  return null;
+  return reference?.resolved ?? null;
 }
 
 function variableDeclarator(variable: Variable): ESTree.VariableDeclarator | null {
@@ -203,7 +191,7 @@ function knownValueEvidence(
   boundary: ESTree.Node | null,
   visitedVariables: ReadonlySet<Variable>,
 ): KnownValueEvidence | null {
-  const unwrapped = unwrapExpressionParentheses(expression);
+  const unwrapped = expression;
 
   if (unwrapped.type === "TSAsExpression" || unwrapped.type === "TSTypeAssertion") {
     if (broadTypeKind(unwrapped.typeAnnotation) !== null) return null;

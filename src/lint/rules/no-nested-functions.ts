@@ -1,5 +1,4 @@
 import type { Context, ESTree, Rule, Visitor } from '@oxlint/plugins';
-import type { FunctionNode } from '../shared';
 import { enclosingFunction } from '../shared';
 
 
@@ -30,7 +29,7 @@ function escapes(context: Context, node: ESTree.Node): boolean {
             if (
                 parent.type === 'ArrayExpression' ||
                 parent.type === 'ReturnStatement' ||
-                (parent.type === 'ArrowFunctionExpression' && parent.body === identifier) ||
+                parent.type === 'ArrowFunctionExpression' ||
                 ((parent.type === 'CallExpression' || parent.type === 'NewExpression') && parent.callee !== identifier) ||
                 (parent.type === 'Property' && parent.value === identifier)
             ) {
@@ -42,13 +41,8 @@ function escapes(context: Context, node: ESTree.Node): boolean {
     return false;
 }
 
-function wrapper(node: FunctionNode): boolean {
-    let body = node.body;
-
-    if (body === null || body.type !== 'BlockStatement') {
-        return true;
-    }
-
+// A body of at most two lines between its braces
+function wrapper(body: ESTree.Node): boolean {
     return body.loc.start.line === body.loc.end.line || body.loc.end.line - body.loc.start.line - 1 <= 2;
 }
 
@@ -56,7 +50,7 @@ function wrapper(node: FunctionNode): boolean {
 const create = (context: Context): Visitor => {
     return {
         FunctionDeclaration(node) {
-            if (node.id === null || enclosingFunction(node) === null || wrapper(node) || escapes(context, node)) {
+            if (node.id === null || node.body === null || enclosingFunction(node) === null || wrapper(node.body) || escapes(context, node)) {
                 return;
             }
 
@@ -72,7 +66,7 @@ const create = (context: Context): Visitor => {
                 init.body.type !== 'BlockStatement' ||
                 init.body.body.length < 2 ||
                 enclosingFunction(node) === null ||
-                wrapper(init) ||
+                wrapper(init.body) ||
                 escapes(context, node)
             ) {
                 return;

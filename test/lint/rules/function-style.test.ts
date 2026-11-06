@@ -59,6 +59,31 @@ tester.run('function-style', rule, {
             output: null
         },
         {
+            code: 'const helper = a => a;',
+            errors: 1,
+            name: 'parenthesizes a bare parameter with no parens anywhere',
+            output: 'function helper(a) {\n    return a;\n}'
+        },
+        {
+            code: 'export function nested() { return () => this; }',
+            errors: 1,
+            name: 'does not fix a function whose arrow uses this',
+            output: null
+        },
+        {
+            code: 'export function variadic() { return arguments.length; }',
+            errors: 1,
+            name: 'does not fix a function that uses arguments',
+            output: null
+        },
+        {
+            code: 'export function pick<T>(a: T) { return a; }',
+            errors: 1,
+            filename: 'src/a.tsx',
+            name: 'does not fix a generic function in TSX',
+            output: null
+        },
+        {
             code: 'export function* gen() { yield 1; }',
             errors: 1,
             name: 'does not fix a generator',
@@ -89,6 +114,7 @@ tester.run('function-style', rule, {
         'export const create = () => 1;',
         'const VALUE = 1;',
         'function outer() { const inner = () => 1; return inner; }',
-        'declare function ambient(): void;'
+        'declare function ambient(): void;',
+        'export const arrow = () => this;\nlet x = arguments;'
     ]
 });

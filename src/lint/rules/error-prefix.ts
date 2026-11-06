@@ -35,7 +35,7 @@ function head(node: ESTree.Node): ESTree.StringLiteral | ESTree.TemplateLiteral 
 }
 
 function isString(node: ESTree.Node): node is ESTree.StringLiteral {
-    return node.type === 'Literal' && !('regex' in node) && QUOTE.test(node.raw ?? '');
+    return node.type === 'Literal' && !('regex' in node) && QUOTE.test(String(node.raw));
 }
 
 // Nearest package.json with a `name`, walking up from `directory`
@@ -63,7 +63,7 @@ function prefixed(node: ESTree.StringLiteral | ESTree.TemplateLiteral, prefix: s
         return node.value.startsWith(prefix);
     }
 
-    let first = node.quasis[0].value.cooked ?? node.quasis[0].value.raw;
+    let first = node.quasis[0].value.raw;
 
     if (first.startsWith(prefix)) {
         return true;

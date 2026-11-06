@@ -40,11 +40,12 @@ function isNode(value: unknown): value is ESTree.Node {
 	);
 }
 
+// The nearest block-like ancestor, or the Program the walk ends at
 function enclosingTypeScope(node: ESTree.Node): TypeScope {
-	let current: ESTree.Node | null = node.parent;
-	while (current !== null) {
+	let current: ESTree.Node = node;
+	while (current.parent !== null) {
+		current = current.parent;
 		if (
-			current.type === "Program" ||
 			current.type === "BlockStatement" ||
 			current.type === "TSModuleBlock" ||
 			current.type === "StaticBlock" ||
@@ -52,9 +53,8 @@ function enclosingTypeScope(node: ESTree.Node): TypeScope {
 		) {
 			return current;
 		}
-		current = current.parent;
 	}
-	return node;
+	return current;
 }
 
 function declaredTypeBinding(node: ESTree.Node): {
@@ -98,7 +98,7 @@ function collectTypeBindings(
 
 	// SAFETY: Oxlint's visitor keys identify only ESTree child-node properties.
 	const fields = node as unknown as Readonly<Record<string, unknown>>;
-	for (const key of visitorKeys[node.type] ?? []) {
+	for (const key of visitorKeys[node.type]) {
 		const value = fields[key];
 		if (isNode(value)) {
 			collectTypeBindings(value, visitorKeys, bindingsByName, aliases);

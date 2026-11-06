@@ -1,5 +1,10 @@
+import { afterAll } from 'vitest';
 import rule from '../../../src/lint/rules/error-prefix';
 import tester from '../tester';
+
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 
 tester.run('error-prefix', rule, {
@@ -50,5 +55,33 @@ tester.run('error-prefix', rule, {
         { code: 'throw new Error();', filename: 'src/a.ts' },
         { code: "throw new TypeError('not checked');", filename: 'src/a.ts' },
         { code: 'throw new Error(404);', filename: 'src/a.ts' }
+    ]
+});
+
+
+// package.json files the lookup must skip on its way up to `outer`
+let root = fs.mkdtempSync(path.join(os.tmpdir(), 'error-prefix-'));
+
+fs.writeFileSync(path.join(root, 'package.json'), '{"name":"outer"}');
+
+for (let [directory, content] of [['empty', '{"name":""}'], ['malformed', '{'], ['nameless', '{"version":"1.0.0"}'], ['null', 'null'], ['numeric', '{"name":5}']]) {
+    fs.mkdirSync(path.join(root, directory));
+    fs.writeFileSync(path.join(root, directory, 'package.json'), content);
+}
+
+afterAll(() => {
+    fs.rmSync(root, { force: true, recursive: true });
+});
+
+tester.run('error-prefix lookup', rule, {
+    invalid: ['empty', 'malformed', 'nameless', 'null', 'numeric'].map((directory) => ({
+        code: "throw new Error('x');",
+        errors: [{ message: "Error message must start with 'outer: '" }],
+        filename: path.join(root, directory, 'a.ts'),
+        name: `skips a ${directory} package.json`,
+        output: "throw new Error('outer: x');"
+    })),
+    valid: [
+        { code: "throw new Error('x');", filename: path.join(path.parse(root).root, 'no-package-anywhere', 'a.ts'), name: 'is off without a package.json' }
     ]
 });

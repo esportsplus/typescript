@@ -108,6 +108,26 @@ tester.run('file-order', rule, {
             'export type { U };'
         ].join('\n'),
         "export const A = 1;\n\n\nexport { b } from './b';",
+        [
+            "import fs = require('fs');",
+            '',
+            '',
+            'enum E { A }',
+            '',
+            'namespace N {}',
+            '',
+            'declare const D: number;',
+            '',
+            'declare function ambient(): void;',
+            '',
+            'export default interface I {}'
+        ].join('\n'),
+        'export default class A {}',
+        'type T = string;\n\n\nconst create = (): T => \'\';\n\n\nexport default { create } satisfies Record<string, unknown>;',
+        'const create = () => 1;\n\n\nexport = create;',
+        'const value = 1;\n\n\nexport = { value };',
+        'export const { a } = source;',
+        'let b = {};\n\n\nexport default { a: 1, ...b };',
         "import a from 'a';\na();\nconst B = 1;",
         "export * as ts from './ts';\nexport type * from './types';"
     ]

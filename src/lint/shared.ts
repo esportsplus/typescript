@@ -11,8 +11,6 @@ type Gap = {
 };
 
 
-const LEADING_WHITESPACE = /^[ \t]*/;
-
 const TEST_FILE = /(?:^|[\\/])(?:__tests__|tests?)[\\/]|\.(?:spec|test)\.[cm]?[jt]sx?$/;
 
 
@@ -70,7 +68,7 @@ function specifierNames(node: ESTree.ExportNamedDeclaration, names: Set<string>)
     for (let i = 0, n = node.specifiers.length; i < n; i++) {
         let local = node.specifiers[i].local;
 
-        if (local.type === 'Identifier') {
+        if (node.source === null && local.type === 'Identifier') {
             names.add(local.name);
         }
     }
@@ -113,7 +111,7 @@ const exportedNames = (program: ESTree.Program): Set<string> => {
             if (statement.declaration) {
                 declarationNames(statement.declaration, names);
             }
-            else if (!statement.source) {
+            else {
                 specifierNames(statement, names);
             }
         }
@@ -155,9 +153,10 @@ const gap = (sourceCode: SourceCode, previous: ESTree.Node, next: ESTree.Node): 
 };
 
 const indentation = (sourceCode: SourceCode, node: ESTree.Node): string => {
-    let text = sourceCode.text;
+    let text = sourceCode.text,
+        line = text.slice(text.lastIndexOf('\n', node.start - 1) + 1, node.start);
 
-    return LEADING_WHITESPACE.exec(text.slice(text.lastIndexOf('\n', node.start - 1) + 1, node.start))?.[0] ?? '';
+    return line.slice(0, line.length - line.trimStart().length);
 };
 
 const isTestFile = (context: Context): boolean => {

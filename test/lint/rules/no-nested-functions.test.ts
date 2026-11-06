@@ -28,6 +28,7 @@ tester.run('no-nested-functions', rule, {
         'function outer() {\n    let wrap = () => {\n        a();\n        b();\n    };\n    wrap();\n}',
         'function outer() {\n    let one = () => {\n        if (x) {\n            a();\n            b();\n        }\n    };\n    one();\n}',
         'function outer() {\n    list.map((x) => {\n        a(x);\n        b(x);\n        c(x);\n    });\n}',
+        'function outer() {\n    let run = () => {\n        a();\n        b();\n        c();\n    };\n    return () => run;\n}',
         'function top() {\n    a();\n    b();\n    c();\n}'
     ]
 });

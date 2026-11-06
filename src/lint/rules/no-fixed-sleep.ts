@@ -1,5 +1,5 @@
 import type { Context, ESTree, Rule, Visitor } from '@oxlint/plugins';
-import { isTestFile } from '../shared';
+import { enclosingFunction, isTestFile } from '../shared';
 
 
 const DECIMAL = /^\d[\d_]*(?:\.[\d_]+)?$/;
@@ -25,7 +25,7 @@ function delay(node: ESTree.Node | undefined): number | null {
     }
 
     if (node.type === 'Literal') {
-        return node.raw !== null && DECIMAL.test(node.raw) ? Number(node.raw.replaceAll('_', '')) : null;
+        return DECIMAL.test(String(node.raw)) ? Number(String(node.raw).replaceAll('_', '')) : null;
     }
 
     if (node.type !== 'BinaryExpression') {
@@ -57,32 +57,22 @@ function name(node: ESTree.Node): string | null {
     return node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' ? node.property.name : null;
 }
 
-// `new Promise((r) => setTimeout(r, 100))` and `new Promise((r) => { setTimeout(r, 100); })`
-function promised(node: ESTree.NewExpression): number | null {
-    let executor = node.arguments[0];
+// The awaited `new Promise(...)` whose executor runs `node` directly: `(r) => setTimeout(r, 100)` or
+// `(r) => { setTimeout(r, 100); }`
+function promised(node: ESTree.CallExpression): ESTree.AwaitExpression | null {
+    let executor = enclosingFunction(node);
 
-    if (name(node.callee) !== 'Promise' || executor === undefined || (executor.type !== 'ArrowFunctionExpression' && executor.type !== 'FunctionExpression')) {
+    if (executor === null || (executor.body !== node && (node.parent.type !== 'ExpressionStatement' || node.parent.parent !== executor.body))) {
         return null;
     }
 
-    let body = executor.body;
+    let promise = executor.parent;
 
-    if (body === null) {
+    if (promise.type !== 'NewExpression' || promise.arguments[0] !== executor || name(promise.callee) !== 'Promise') {
         return null;
     }
 
-    let statements = body.type === 'BlockStatement' ? body.body : [body];
-
-    for (let i = 0, n = statements.length; i < n; i++) {
-        let statement = statements[i],
-            expression = statement.type === 'ExpressionStatement' ? statement.expression : statement;
-
-        if (expression.type === 'CallExpression' && name(expression.callee) === 'setTimeout') {
-            return delay(expression.arguments[1]);
-        }
-    }
-
-    return null;
+    return promise.parent.type === 'AwaitExpression' ? promise.parent : null;
 }
 
 
@@ -93,20 +83,29 @@ const create = (context: Context): Visitor => {
 
     return {
         AwaitExpression(node) {
-            let argument = node.argument,
-                ms: number | null = null;
+            let argument = node.argument;
 
-            if (argument.type === 'CallExpression') {
-                let callee = name(argument.callee);
+            if (argument.type !== 'CallExpression') {
+                return;
+            }
 
+            let callee = name(argument.callee),
                 ms = callee !== null && SLEEPS.has(callee) ? delay(argument.arguments[0]) : null;
-            }
-            else if (argument.type === 'NewExpression') {
-                ms = promised(argument);
-            }
 
             if (ms !== null) {
                 context.report({ data: { ms }, messageId: 'sleep', node });
+            }
+        },
+        CallExpression(node) {
+            if (name(node.callee) !== 'setTimeout') {
+                return;
+            }
+
+            let awaited = promised(node),
+                ms = awaited === null ? null : delay(node.arguments[1]);
+
+            if (awaited !== null && ms !== null) {
+                context.report({ data: { ms }, messageId: 'sleep', node: awaited });
             }
         }
     };

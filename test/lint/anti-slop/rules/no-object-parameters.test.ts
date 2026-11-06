@@ -62,3 +62,21 @@ tester.run("anti-slop/no-object-parameters", noObjectParametersRule, {
 		},
 	],
 });
+
+tester.run("anti-slop/no-object-parameters (branches)", noObjectParametersRule, {
+  valid: [
+    "function f(a) {}",
+    "function f(a: string | number) {}",
+    "function f(...items: string[]) {}",
+    "function f(...items) {}",
+    "function f(a = 1) {}",
+  ],
+  invalid: [
+    { name: "union with object", code: "function f(a: string | object) {}", errors: 1 },
+    { name: "parameter property", code: "class A { constructor(private value: object) {} }", errors: [{ message: /`value`/ }] },
+    { name: "rest", code: "function f(...rest: object) {}", errors: [{ message: /`rest`/ }] },
+    { name: "rest pattern", code: "function f(...[first]: object) {}", errors: [{ message: /`\[first\]`/ }] },
+    { name: "defaulted", code: "function f(value: object = {}) {}", errors: [{ message: /`value`/ }] },
+    { name: "destructured", code: "function f({ a }: object) {}", errors: [{ message: /`\{ a \}`/ }] },
+  ],
+});

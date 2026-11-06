@@ -18,3 +18,15 @@ tester.run("anti-slop/no-reflect-apply", noReflectApplyRule, {
     { code: "const value = Reflect['apply'](operation, owner, args);", errors: [error] },
   ],
 });
+
+tester.run("anti-slop/no-reflect-apply (branches)", noReflectApplyRule, {
+  valid: ["class A extends B { constructor() { super(); } }", "apply(fn, owner, args);"],
+  invalid: [
+    {
+      name: "configured global",
+      code: "Reflect.apply(fn, owner, args);",
+      errors: [error],
+      languageOptions: { globals: { Reflect: "readonly" } },
+    },
+  ],
+});

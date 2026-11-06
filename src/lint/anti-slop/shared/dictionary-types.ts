@@ -94,9 +94,8 @@ function isUnappliedReferenceTo(type: ESTree.TSType, name: string): boolean {
 	return (
 		unwrapped.type === "TSTypeReference" &&
 		typeReferenceName(unwrapped) === name &&
-		(unwrapped.typeArguments === null ||
-			unwrapped.typeArguments === undefined ||
-			unwrapped.typeArguments.params.length === 0)
+		// oxlint represents absent type arguments as null, and `<>` does not parse
+		unwrapped.typeArguments === null
 	);
 }
 
@@ -359,15 +358,8 @@ export function classifyWideningTarget(
 					);
 		return resolved?.kind === "open dictionary" ? { kind: "generic container" } : null;
 	}
-	const substitutions = aliasSubstitution(alias, unwrapped, new Map());
-	if (substitutions === null) return null;
-	const resolved = classifyAliasBroadTarget(
-		alias.typeAnnotation,
-		environment,
-		substitutions,
-		new Set([name]),
-	);
-	return resolved;
+	// Without type parameters there is nothing to substitute
+	return classifyAliasBroadTarget(alias.typeAnnotation, environment, new Map(), new Set([name]));
 }
 
 function hasBroadRecordKey(
@@ -475,19 +467,6 @@ function classifyAliasBroadTarget(
 		nextSubstitutions,
 		nextResolving,
 	);
-}
-
-export function isPopulatedObjectExpression(expression: ESTree.Expression): boolean {
-	let current = expression;
-	while (
-		current.type === "ParenthesizedExpression" ||
-		current.type === "TSAsExpression" ||
-		current.type === "TSTypeAssertion" ||
-		current.type === "TSNonNullExpression"
-	) {
-		current = current.expression;
-	}
-	return current.type === "ObjectExpression" && current.properties.length > 0;
 }
 
 export function isKnownEvidenceExpression(expression: ESTree.Expression): boolean {

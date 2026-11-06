@@ -47,6 +47,24 @@ tester.run('let-style', rule, {
             output: 'let a = 1,\n    b = 2;'
         },
         {
+            code: 'let a = {\n        b: 1\n    },\n      c = {\n        d: 1\n    };',
+            errors: [{ messageId: 'align' }],
+            name: 'reports but does not fix a misaligned multi-line declarator',
+            output: null
+        },
+        {
+            code: 'class A {\n    static {\n        let a = 1;\n        let b = 2;\n    }\n}',
+            errors: [{ messageId: 'merge' }],
+            name: 'checks static blocks',
+            output: 'class A {\n    static {\n        let a = 1,\n            b = 2;\n    }\n}'
+        },
+        {
+            code: 'namespace N {\n    const A = 1;\n    const B = 2;\n}',
+            errors: [{ messageId: 'constGap' }],
+            name: 'checks namespace bodies',
+            output: 'namespace N {\n    const A = 1;\n\n    const B = 2;\n}'
+        },
+        {
             code: 'const A = 1, B = 2;',
             errors: [{ messageId: 'oneConst' }],
             name: 'splits multi-declarator consts',

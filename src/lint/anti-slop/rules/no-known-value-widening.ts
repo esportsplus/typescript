@@ -91,7 +91,6 @@ function localFunctionForCall(
 	const variable = resolveVariable(sourceCode, unwrapped);
 	if (variable === null || variable.defs.length !== 1) return null;
 	const [definition] = variable.defs;
-	if (definition === undefined) return null;
 	if (definition.type === "FunctionName" && isFunctionExpression(definition.node)) {
 		return definition.node;
 	}
@@ -110,7 +109,6 @@ function variableTypeAnnotation(
 ): ESTree.TSTypeAnnotation | null {
 	if (variable.defs.length !== 1) return null;
 	const [definition] = variable.defs;
-	if (definition === undefined) return null;
 	if (
 		definition.type === "Variable" &&
 		definition.node.type === "VariableDeclarator" &&
@@ -207,26 +205,24 @@ function typePredicateSubjectIndex(
 
 function annotationTarget(
 	annotation: ESTree.TSTypeAnnotation | null | undefined,
-	environment: TypeEnvironment,
+	environment: TypeEnvironment | null,
 ): WideningTarget | null {
-	return annotation === null || annotation === undefined
+	return annotation === null || annotation === undefined || environment === null
 		? null
 		: classifyWideningTarget(annotation.typeAnnotation, environment);
 }
 
 function enclosingFunction(node: ESTree.Node): FunctionExpression | null {
 	let current: ESTree.Node | null = node.parent;
-	while (current !== null && current.type !== "Program") {
-		if (
-			current.type === "ArrowFunctionExpression" ||
-			current.type === "FunctionDeclaration" ||
-			current.type === "FunctionExpression"
-		) {
-			return current;
-		}
+	while (
+		current !== null &&
+		current.type !== "ArrowFunctionExpression" &&
+		current.type !== "FunctionDeclaration" &&
+		current.type !== "FunctionExpression"
+	) {
 		current = current.parent;
 	}
-	return null;
+	return current;
 }
 
 function sourceKeyName(sourceCode: SourceCode, key: ESTree.PropertyKey): string {
@@ -235,8 +231,7 @@ function sourceKeyName(sourceCode: SourceCode, key: ESTree.PropertyKey): string 
 	return sourceCode.getText(key);
 }
 
-function functionName(sourceCode: SourceCode, owner: FunctionExpression | null): string {
-	if (owner === null) return "anonymous function";
+function functionName(sourceCode: SourceCode, owner: FunctionExpression): string {
 	if (owner.id !== null) return owner.id.name;
 	const parent = owner.parent;
 	if (parent.type === "VariableDeclarator" && parent.id.type === "Identifier")
@@ -295,7 +290,7 @@ export const noKnownValueWideningRule = defineRule({
 		};
 
 		const targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
-			environment === null ? null : annotationTarget(annotation, environment);
+			annotationTarget(annotation, environment);
 
 		return {
 			Program(node) {
@@ -341,9 +336,8 @@ export const noKnownValueWideningRule = defineRule({
 				);
 			},
 			CallExpression(node) {
-				if (environment === null) return;
 				const owner = localFunctionForCall(context.sourceCode, node.callee);
-				if (owner === null) return;
+				if (environment === null || owner === null) return;
 				const parameterIndex = typePredicateSubjectIndex(context.sourceCode, owner);
 				if (parameterIndex === null) return;
 				const parameter = owner.params[parameterIndex];
@@ -378,11 +372,12 @@ export const noKnownValueWideningRule = defineRule({
 				});
 			},
 			ReturnStatement(node) {
-				if (node.argument === null) return;
+				// A return statement always sits inside a function
 				const owner = enclosingFunction(node);
+				if (node.argument === null || owner === null) return;
 				reportFlow(
 					node.argument,
-					targetFromAnnotation(owner?.returnType),
+					targetFromAnnotation(owner.returnType),
 					`return value of \`${functionName(context.sourceCode, owner)}\``,
 				);
 			},

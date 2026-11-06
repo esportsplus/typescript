@@ -19,3 +19,22 @@ tester.run("anti-slop/no-reflect-get", noReflectGetRule, {
     { name: "computed access", code: "const value = Reflect['get'](owner, key);", errors: [error] },
   ],
 });
+
+tester.run("anti-slop/no-reflect-get (branches)", noReflectGetRule, {
+  valid: [
+    "class A extends B { constructor() { super(); } }",
+    "get(owner, key);",
+    "const value = Reflect.other(owner, key);",
+    "const value = Reflect[method](owner, key);",
+    "const value = Reflect['other'](owner, key);",
+    "const value = this.Reflect.get(owner, key);",
+  ],
+  invalid: [
+    {
+      name: "configured global",
+      code: "const value = Reflect.get(owner, key);",
+      errors: [error],
+      languageOptions: { globals: { Reflect: "readonly" } },
+    },
+  ],
+});

@@ -29,6 +29,21 @@ rules (not part of the adopted set), and the `array-method` helper only those us
 - Tests import the rule from this directory and `test/lint/tester` (which wires vitest's
   `describe`/`it` into `RuleTester`).
 
-Otherwise the files are byte-for-byte upstream, including formatting; this repo's lint skips the
-directory (`oxlintrc.local.json`) so the upstream style is kept. To update, copy the files from a newer
-upstream commit, reapply the changes above and bump the commit here.
+- Tests added beyond upstream's to cover every branch (this repo requires 100% coverage of new files).
+- Unreachable code removed so that coverage can reach 100%; behavior is unchanged:
+  - Handling of `ParenthesizedExpression`/`TSParenthesizedType`, which oxlint's JS plugin AST never
+    contains (parentheses are not preserved), in `no-chained-type-assertions`,
+    `no-conditional-empty-object-spread`, `no-object-parameters`, `no-unknown-type-aliases`,
+    `no-widen-then-assert` and `function-parameters`.
+  - Fallbacks that cannot run: `definition === undefined` after a `defs.length === 1` check, the
+    `environment === null` paths (Program always runs first), a `return` with no enclosing function,
+    a reference absent from every scope, `visitorKeys[type] ?? []`, `typeArguments === undefined`
+    or empty, a non-generic alias's null substitutions, and `enclosingTypeScope`'s no-Program case.
+  - `isPopulatedObjectExpression`, which nothing imported.
+
+## Ownership
+
+This code is now maintained here. It is linted like any other source and will be modified locally to
+house style (layout, naming, `let`, file order and the standards rules), so it will diverge from
+upstream. Changes are not tracked file by file; to pick up an upstream fix, compare against the commit
+above and port it by hand.

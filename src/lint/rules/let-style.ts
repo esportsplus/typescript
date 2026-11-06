@@ -64,6 +64,10 @@ function declaration(node: ESTree.Node, kind: string): ESTree.VariableDeclaratio
     return target.type === 'VariableDeclaration' && target.kind === kind && !target.declare ? target : null;
 }
 
+function isLet(node: ESTree.Node): node is ESTree.VariableDeclaration {
+    return node.type === 'VariableDeclaration' && node.kind === 'let' && !node.declare;
+}
+
 function list(context: Context, statements: ESTree.Node[]): void {
     for (let i = 0, n = statements.length; i < n; i++) {
         let node = statements[i],
@@ -79,28 +83,33 @@ function list(context: Context, statements: ESTree.Node[]): void {
             continue;
         }
 
-        if (node.type !== 'VariableDeclaration' || declaration(node, 'let') === null) {
+        if (!isLet(node)) {
             continue;
         }
 
-        let end = i + 1;
+        let run = [node];
 
-        while (end < n && statements[end].type === 'VariableDeclaration' && declaration(statements[end], 'let') !== null) {
-            end++;
+        while (i + 1 < n) {
+            let next = statements[i + 1];
+
+            if (!isLet(next)) {
+                break;
+            }
+
+            run.push(next);
+            i++;
         }
 
-        if (end - i > 1) {
-            merge(context, statements.slice(i, end));
+        if (run.length > 1) {
+            merge(context, run);
         }
-
-        i = end - 1;
     }
 }
 
 // The first declarator of a later `let` becomes a continuation, so its inner lines (indented from
 // that `let`) shift right by the width of `let `; a multi-line template literal would change, so
 // such a declarator is not moved
-function merge(context: Context, run: ESTree.Node[]): void {
+function merge(context: Context, run: ESTree.VariableDeclaration[]): void {
     let first = run[0],
         sourceCode = context.sourceCode,
         target = indentation(sourceCode, first).length + 4,
@@ -109,10 +118,6 @@ function merge(context: Context, run: ESTree.Node[]): void {
 
     for (let i = 0, n = run.length; i < n; i++) {
         let node = run[i];
-
-        if (node.type !== 'VariableDeclaration') {
-            return;
-        }
 
         if (i > 0 && sourceCode.commentsExistBetween(run[i - 1], node)) {
             unfixable = true;

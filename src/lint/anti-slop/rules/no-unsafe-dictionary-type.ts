@@ -121,9 +121,8 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 		};
 		const reportIfUnsafe = (node: ESTree.TSType) => {
 			if (environment === null || !shouldReportType(node, environment)) return;
-			const unsafe = classifyUnsafeDictionary(node, environment);
-			if (unsafe === null) return;
-			report(node, unsafe.unsafeValue);
+			// shouldReportType returns true only for a type it classified as an unsafe dictionary
+			report(node, classifyUnsafeDictionary(node, environment)!.unsafeValue);
 		};
 
 		return {

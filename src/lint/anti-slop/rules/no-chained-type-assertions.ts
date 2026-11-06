@@ -7,14 +7,6 @@ function isTypeAssertionExpression(node: ESTree.Node): node is TypeAssertionExpr
   return node.type === "TSAsExpression" || node.type === "TSTypeAssertion";
 }
 
-function unwrapParenthesizedExpression(expression: ESTree.Expression): ESTree.Expression {
-  let current = expression;
-  while (current.type === "ParenthesizedExpression") {
-    current = current.expression;
-  }
-  return current;
-}
-
 function isConstAssertion(node: TypeAssertionExpression): boolean {
   const { typeAnnotation } = node;
   return (
@@ -24,16 +16,10 @@ function isConstAssertion(node: TypeAssertionExpression): boolean {
   );
 }
 
+// oxlint's AST drops parentheses, so a parenthesized chain is already a direct parent/child chain
 function isOutermostAssertionInChain(node: TypeAssertionExpression): boolean {
-  let current: ESTree.Expression = node;
-  let parent = node.parent;
-
-  while (parent.type === "ParenthesizedExpression" && parent.expression === current) {
-    current = parent;
-    parent = parent.parent;
-  }
-
-  return !isTypeAssertionExpression(parent) || parent.expression !== current;
+  const parent = node.parent;
+  return !isTypeAssertionExpression(parent) || parent.expression !== node;
 }
 
 function isForbiddenAssertionChain(node: TypeAssertionExpression): boolean {
@@ -44,7 +30,7 @@ function isForbiddenAssertionChain(node: TypeAssertionExpression): boolean {
   while (isTypeAssertionExpression(current)) {
     assertionCount += 1;
     hasNonConstAssertion ||= !isConstAssertion(current);
-    current = unwrapParenthesizedExpression(current.expression);
+    current = current.expression;
   }
 
   return assertionCount > 1 && hasNonConstAssertion;

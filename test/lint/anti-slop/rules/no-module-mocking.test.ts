@@ -27,3 +27,24 @@ tester.run("anti-slop/no-module-mocking", noModuleMockingRule, {
     },
   ],
 });
+
+tester.run("anti-slop/no-module-mocking (branches)", noModuleMockingRule, {
+  valid: [
+    "class A extends B { constructor() { super(); } }",
+    "mock('./module');",
+    "this.vi.mock('./module');",
+    "import vi from 'vitest'; vi.mock('./module');",
+    "import { other as vi } from 'vitest'; vi.mock('./module');",
+    "vi[method]('./module');",
+    "vi['spyOn']('./module');",
+    "vi.spyOn(owner, 'method');",
+    "import { vi } from 'vitest'; class A { #mock() {} m() { vi.#mock(); } }",
+  ],
+  invalid: [
+    { name: "configured global", code: "vi.mock('./module');", errors: [error], languageOptions: { globals: { vi: "readonly" } } },
+    { name: "computed doMock", code: "vi['doMock']('./module');", errors: [error] },
+    { name: "computed mock", code: "jest['mock']('./module');", errors: [error] },
+    { name: "computed unstable_mockModule", code: "vi['unstable_mockModule']('./module');", errors: [error] },
+    { name: "string-named import", code: "import { 'vi' as v } from 'vitest'; v.mock('./module');", errors: [error] },
+  ],
+});

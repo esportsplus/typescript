@@ -31,3 +31,8 @@ tester.run(
     ],
   },
 );
+
+tester.run("anti-slop/no-conditional-empty-object-spread (branches)", noConditionalEmptyObjectSpreadRule, {
+  valid: ["const list = [...(enabled ? values : {})];", "call(...(enabled ? values : {}));"],
+  invalid: [],
+});

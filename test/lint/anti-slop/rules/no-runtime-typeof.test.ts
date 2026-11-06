@@ -46,3 +46,12 @@ tester.run("anti-slop/no-runtime-typeof", noRuntimeTypeofRule, {
 		},
 	],
 });
+
+tester.run("anti-slop/no-runtime-typeof (branches)", noRuntimeTypeofRule, {
+  valid: [],
+  invalid: [
+    { name: "top level with type guards allowed", code: "const ok = typeof value === 'string';", options: [{ allowInTypeGuards: true }], errors: [error] },
+    { name: "bare typeof", code: "const kind = typeof value;", errors: [error] },
+    { name: "non-equality comparison", code: "const ok = typeof value < 'undefined';", errors: [error] },
+  ],
+});

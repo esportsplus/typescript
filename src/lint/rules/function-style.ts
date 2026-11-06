@@ -35,13 +35,7 @@ function arrow(context: Context, node: ESTree.Function, bound: Set<ESTree.Node>,
         return undefined;
     }
 
-    let head = signature(context.sourceCode, node, body.start);
-
-    if (head === null) {
-        return undefined;
-    }
-
-    let text = `const ${id.name} = ${node.async ? 'async ' : ''}${head} => ${context.sourceCode.getText(body)};`;
+    let text = `const ${id.name} = ${node.async ? 'async ' : ''}${signature(context.sourceCode, node, body.start)} => ${context.sourceCode.getText(body)};`;
 
     return (fixer) => fixer.replaceText(node, text);
 }
@@ -77,27 +71,16 @@ function declaration(context: Context, node: ESTree.VariableDeclaration): FixFn 
 
     let prefix = `${init.async ? 'async ' : ''}function${init.generator ? '*' : ''} ${declarator.id.name}`;
 
-    if (init.type === 'FunctionExpression') {
-        let body = init.body,
-            head = body === null ? null : signature(sourceCode, init, body.start);
+    if (init.type !== 'ArrowFunctionExpression') {
+        let text = `${prefix}${signature(sourceCode, init, init.end)}`;
 
-        return head === null || body === null ? undefined : (fixer) => fixer.replaceText(node, `${prefix}${head} ${sourceCode.getText(body)}`);
+        return (fixer) => fixer.replaceText(node, text);
     }
 
-    let expression = init.body;
-
-    if (expression === null) {
-        return undefined;
-    }
-
-    let arrowToken = sourceCode.getTokenBefore(expression, { filter: (token) => token.value === '=>' }),
-        head = arrowToken === null ? null : signature(sourceCode, init, arrowToken.start);
-
-    if (arrowToken === null || head === null) {
-        return undefined;
-    }
-
-    let body = sourceCode.text.slice(arrowToken.end, init.end).trim();
+    let expression = init.body,
+        arrowToken = sourceCode.text.lastIndexOf('=>', expression.start),
+        head = signature(sourceCode, init, arrowToken),
+        body = sourceCode.text.slice(arrowToken + 2, init.end).trim();
 
     if (expression.type !== 'BlockStatement') {
         if (expression.loc.start.line !== expression.loc.end.line) {
@@ -174,21 +157,18 @@ function report(context: Context, program: ESTree.Program, bound: Set<ESTree.Nod
     }
 }
 
-// Type parameters, parameters and return type: `<T>(a: T): R`; a bare arrow parameter gains parens
-function signature(sourceCode: SourceCode, node: FunctionNode, end: number): string | null {
-    let first = sourceCode.getFirstToken(node, { skip: node.async ? 1 : 0 });
+// From the type parameters (or the `(` opening the parameters) up to `end`: `<T>(a: T): R`; a bare
+// arrow parameter (`a => a`) gains parens. Nothing before the parameters can hold a `(`
+function signature(sourceCode: SourceCode, node: FunctionNode, end: number): string {
+    let text = sourceCode.text,
+        open = node.typeParameters?.start ?? text.indexOf('(', node.id?.end ?? node.start),
+        param = node.params[0];
 
-    if (first === null) {
-        return null;
+    if (node.type === 'ArrowFunctionExpression' && param !== undefined && (open === -1 || open > param.start)) {
+        return `(${text.slice(param.start, end).trimEnd()})`;
     }
 
-    if (node.type === 'ArrowFunctionExpression' && first.value !== '(' && first.value !== '<') {
-        return `(${sourceCode.text.slice(first.start, end).trimEnd()})`;
-    }
-
-    let open = node.typeParameters ?? sourceCode.getFirstToken(node, { filter: (token) => token.value === '(' });
-
-    return open === null ? null : sourceCode.text.slice(open.start, end).trimEnd();
+    return text.slice(open, end).trimEnd();
 }
 
 function variables(context: Context, node: ESTree.VariableDeclaration, exported: Set<string>): void {

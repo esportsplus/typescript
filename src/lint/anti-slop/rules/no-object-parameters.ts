@@ -40,9 +40,6 @@ export const noObjectParametersRule = defineRule({
 			environment !== null &&
 			resolvedTypeMatches(type, environment, (resolved, matches) => {
 				if (resolved.type === "TSObjectKeyword") return true;
-				if (resolved.type === "TSParenthesizedType") {
-					return matches(resolved.typeAnnotation);
-				}
 				return (
 					resolved.type === "TSUnionType" && resolved.types.some(matches)
 				);
