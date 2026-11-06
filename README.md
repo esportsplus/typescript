@@ -183,12 +183,12 @@ Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `erro
 
 The `tsc` wrapper checks each project once: it opens one API program, runs analyze and gathers the compiler's diagnostics from it, then emits with `tsc.js --noCheck` (a project with transformer plugins first transforms its files and checks the transformed program). `tsc.js` checks on its own only when the invocation is something the API program cannot honor: no tsconfig, informational flags, `--watch`, or compiler flags on the command line. Findings print to stderr.
 
-Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, every path `loc.files` and `styles` discovery probed (so editing, adding or deleting an imported stylesheet or shader re-runs it), the `package.json`, `bin` scripts and installed dependency manifests `deadcode` and `package` read, the guard config, the `crap` channel's coverage report, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
+Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, every path `loc.files` and `styles` discovery probed (so editing, adding or deleting an imported stylesheet or shader re-runs it), the `package.json`, `bin` scripts and installed dependency manifests `deadcode` and `package` read, the guard config, the `crap` channel's coverage report, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit, lint).
 
-The wrapper exits non-zero (`1`) when any finding is at error level (its own level, capped by its channel's `severity`); `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`.
+The wrapper exits non-zero (`1`) when any finding is at error level (its own level, capped by its channel's `severity`); `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`. A build that passes then runs oxlint, which fails it on any violation (see [Lint in the `tsc` build](#lint-in-the-tsc-build)).
 
 ```bash
-tsc   # compiles, then reports analyze findings
+tsc   # compiles, reports analyze findings, then lints
 ```
 
 ### Editor (LSP)
@@ -366,18 +366,31 @@ Every target extends `tsconfig.base.json`, whose `tsc-guard` enables every chann
 
   Test files are `*.test.*`/`*.spec.*` and anything under a `test`, `tests` or `__tests__` directory, relative to the lint root.
 
-It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config and turns rules off for the files that predate them. Install `oxlint` and `oxlint-tsgolint` and extend it; the JS plugins come with this package as dependencies:
+It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config and turns rules off for the files that predate them.
+
+#### Lint in the `tsc` build
+
+The `tsc` wrapper lints every build it checks: a non-watch run that has a tsconfig, the same runs the guard analyzes. Once the compile (and emit, unless `--noEmit`) succeeds, it runs oxlint over the project directory (the tsconfig's directory) with `--type-aware --deny-warnings` and `--tsconfig` set to the project's tsconfig, streaming its output. A violation ends the build with exit code 1. A failed compile or emit ends the build with its own code, and no lint runs. `oxlint`, `oxlint-tsgolint` and the JS plugins are dependencies of this package, and the wrapper runs its own copies, so a consumer installs nothing for lint.
+
+- **Config.** The wrapper uses the first of `oxlintrc.local.json`, `.oxlintrc.json` and `oxlintrc.json` found in the project directory, and the shared `oxlintrc.json` when there is none. `oxlintrc.local.json` comes first, so a repo that publishes its own `oxlintrc.json` (like this one) lints with its unpublished overrides. A local config that does not `extends` the shared config, directly or through another config it extends, gets a warning, since the shared rules would not apply. The config is still used.
+- **Ignored paths.** `**/node_modules/**`, the `outDir` (default `build`; not ignored when it is the project directory or outside it) and `test/**/fixtures/**`. Fixtures are inputs that tests feed to tools, often deliberately non-compliant, so they are not linted. oxlint also skips what `.gitignore` lists.
+- **Skipping.** `ESPORTSPLUS_LINT=0` skips the lint. Use it as an escape hatch, for example to get a build out while violations are being fixed, not as a standing setting.
+- `ESPORTSPLUS_TIMINGS=1` also times the lint.
+
+To change a setting, create `oxlintrc.json` in the project directory, extend the shared config and override what you need. Overrides apply after the config they extend:
 
 ```jsonc
 // oxlintrc.json
-{ "extends": ["./node_modules/@esportsplus/typescript/oxlintrc.json"] }
+{
+    "extends": ["./node_modules/@esportsplus/typescript/oxlintrc.json"],
+    "rules": { "max-params": "off" },
+    "overrides": [{ "files": ["scripts/**"], "rules": { "no-console": "off" } }]
+}
 ```
 
-```json
-{ "scripts": { "lint": "oxlint -c oxlintrc.json --type-aware --deny-warnings" } }
-```
+To lint outside a build (in an editor, or with `--fix`), run oxlint with the same config: `oxlint -c oxlintrc.json --type-aware --deny-warnings`.
 
-The shared publish workflow runs `pnpm run precommit`, which includes `lint`. No formatter is shipped: oxfmt's Prettier-compatible output conflicts with the double blank lines between file sections.
+No formatter is shipped: oxfmt's Prettier-compatible output conflicts with the double blank lines between file sections.
 
 ## TypeScript 7 migration
 
@@ -394,15 +407,15 @@ This package targets `typescript@^7`, shipped as a regular `dependencies` entry.
 pnpm build       # compile: tsc -p tsconfig.package.json, the specifier rewrite, and the overlay copy
 pnpm test        # vitest run
 pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up; writes coverage/coverage-final.json for the crap channel
-pnpm lint        # oxlint, type-aware
-pnpm precommit   # coverage, build, the guard (node bin/tsc --noEmit), lint: in order, stopping at the first failure
+pnpm lint        # oxlint, type-aware, on its own (the guard run lints too)
+pnpm precommit   # coverage, build, then the guard and lint (node bin/tsc --noEmit): in order, stopping at the first failure
 pnpm bench:run   # vitest bench --run
 pnpm test:audit  # build, then rank this repo's tests (see Test audit)
 ```
 
 `pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per `src/` file below 100%, raised in place (`thresholds.autoUpdate`) whenever a full run beats it, so coverage cannot drop without failing the run; every file without an entry, a new one included, must be fully covered. Commit the rewritten config with the change that raised it, and delete a file's entry once it reaches 100%.
 
-`pnpm precommit` is the full check, and what the publish workflow runs. Coverage runs first so the `crap` channel scores fresh data; the guard runs after the build because the `tsc` wrapper (`bin/tsc`) loads `build/`. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding.
+`pnpm precommit` is the full check, and what the publish workflow runs. Coverage runs first so the `crap` channel scores fresh data; the guard runs after the build because the `tsc` wrapper (`bin/tsc`) loads `build/`. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding. The same run then lints with `oxlintrc.local.json` (see [Lint in the `tsc` build](#lint-in-the-tsc-build)), so `precommit` does not run `pnpm lint` separately. This repo's `tsconfig.json` raises `package.maxDependencies` to its own dependency count, since it ships the lint toolchain as dependencies; the published configs keep the default of 1.
 
 ### Pre-commit hook
 
