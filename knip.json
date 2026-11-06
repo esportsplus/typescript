@@ -10,7 +10,6 @@
         "src/lsp/index.ts"
     ],
     "ignore": [
-        "src/lint/anti-slop/**",
         "test/**/fixtures/**"
     ],
     "project": [
