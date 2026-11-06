@@ -150,7 +150,7 @@ function parse(raw: unknown): Options {
 
     return {
         jsdoc: exclude?.includes('jsdoc') ?? false,
-        max: max ?? 1,
+        max: max ?? 3,
     };
 }
 

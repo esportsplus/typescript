@@ -8,8 +8,9 @@ function lines(source: string, options: Record<string, unknown> = {}): number[] 
     return run(source, options).map((d) => d.location.line);
 }
 
+// The grouping cases are written against a one-line max; the default has its own test
 function run(source: string, options: Record<string, unknown> = {}, file = 'a.ts') {
-    return analyzeFixture({ [file]: source }, { channels: { comments: options } });
+    return analyzeFixture({ [file]: source }, { channels: { comments: { max: 1, ...options } } });
 }
 
 
@@ -45,6 +46,13 @@ describe('comments — grouping', () => {
 
 describe('comments — options', () => {
     let source = '// one\n// two\nlet a = 1;\n/**\n * one\n * two\n */\nlet b = a;\n';
+
+    it('defaults max to 3', () => {
+        let diags = analyzeFixture({ 'a.ts': '// one\n// two\n// three\nlet a = 1;\n\n// one\n// two\n// three\n// four\nlet b = a;\n' }, { channels: { comments: {} } });
+
+        expect(diags.map((d) => d.location.line)).toEqual([6]);
+        expect(diags[0]!.message).toBe('comment spans 4 lines; the max is 3. Cut the comment or move the rationale to the commit message.');
+    });
 
     it('raises the limit with max', () => {
         expect(lines(source, { max: 2 })).toEqual([4]);
