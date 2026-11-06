@@ -9,12 +9,19 @@ import path from 'path';
 
 type Entry = {
     diagnostics: Diagnostic[];
+    inputs: string[];
     key: string;
+    read: string;
+};
+
+type Run = {
+    diagnostics: ReadonlyArray<Diagnostic>;
+    inputs: ReadonlyArray<string>;
 };
 
 
 // The modules outside guard/ the analyzer runs, beside it in the package
-const MODULES = ['cache', 'constants', 'jsonc', 'timing', 'tsconfig'];
+const MODULES = ['cache', 'cli/specifiers', 'constants', 'jsonc', 'timing', 'tsconfig'];
 
 
 // This analyzer's stamp, computed once per process
@@ -35,6 +42,19 @@ function collect(root: string, directory: string, files: string[]): void {
     }
 }
 
+
+// The contents of the files a run read outside the program, which only that run can name
+function digest(files: ReadonlyArray<string>): string {
+    let hash = createHash('sha256');
+
+    for (let i = 0, n = files.length; i < n; i++) {
+        hash.update(files[i] + '\0');
+        hash.update(cache.read(files[i]!) ?? '\0missing');
+        hash.update('\0');
+    }
+
+    return hash.digest('hex');
+}
 
 // Everything the findings are a function of: this analyzer's own build (see stamp()), the config,
 // every file the program reads, and the dependency lockfile (installed .js the exceptions channel
@@ -62,13 +82,13 @@ function signature(config: AnalyzeConfig, files: ReadonlyArray<string>): string 
 }
 
 
-// Analyze is deterministic over the program it reads, so an unchanged project reuses its last
-// findings; any change to any input re-runs the whole analysis. `ESPORTSPLUS_ANALYZE_CACHE=0` disables it.
-const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () => Diagnostic[]): Diagnostic[] => {
+// Analyze is deterministic over the program and the files it reads beside it, so an unchanged project
+// reuses its last findings; any change to any input re-runs the whole analysis. `ESPORTSPLUS_ANALYZE_CACHE=0` disables it.
+const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () => Run): Diagnostic[] => {
     let root = process.env.ESPORTSPLUS_ANALYZE_CACHE === '0' ? null : cache.directory(config.projectRoot, 'guard');
 
     if (root === null) {
-        return run();
+        return [...run().diagnostics];
     }
 
     let file = path.join(root, createHash('sha1').update(path.resolve(config.tsconfigPath)).digest('hex') + '.json'),
@@ -79,7 +99,7 @@ const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () =
         try {
             let entry = JSON.parse(stored.toString('utf8')) as Entry;
 
-            if (entry.key === key) {
+            if (entry.key === key && entry.read === digest(entry.inputs)) {
                 return entry.diagnostics;
             }
         }
@@ -88,11 +108,13 @@ const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () =
         }
     }
 
-    let diagnostics = run(),
+    let result = run(),
+        diagnostics = [...result.diagnostics],
+        inputs = [...result.inputs],
         temporary = `${file}.${process.pid}.tmp`;
 
     fs.mkdirSync(root, { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify({ diagnostics, key } satisfies Entry));
+    fs.writeFileSync(temporary, JSON.stringify({ diagnostics, inputs, key, read: digest(inputs) } satisfies Entry));
     fs.renameSync(temporary, file);
 
     return diagnostics;

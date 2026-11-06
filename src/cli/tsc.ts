@@ -603,7 +603,7 @@ function runAnalyze(tsconfig: string, program?: Program, checker?: Checker): voi
 
     try {
         diagnostics = program && checker
-            ? analyzed.findings(config, program.getSourceFileNames(), () => [...analyzeProgram(program, checker, config).diagnostics])
+            ? analyzed.findings(config, program.getSourceFileNames(), () => analyzeProgram(program, checker, config))
             : analyze(config).diagnostics;
         stop();
     }
