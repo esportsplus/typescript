@@ -12,10 +12,12 @@ import type { Diagnostic } from '~/guard/kernel/types';
 // Test-facing shape: a `channels` map still written in the pre-hoist style
 // (`{ enabled, dispatch, ...options }`), translated below to the flat per-channel
 // `tsc-guard` config (`enabled:false` -> `severity:"off"`, else `severity:"error"`).
-// `entryPoints` is ignored — analysis is always whole-project.
+// `entryPoints` is ignored — analysis is always whole-project. `nodeTypes` loads `@types/node`
+// so `node:*` built-in models resolve.
 type AnalyzeOptions = {
     channels: Record<string, unknown>;
     entryPoints?: ReadonlyArray<string>;
+    nodeTypes?: boolean;
 };
 
 function toFlatConfig(channels: Record<string, unknown>): Record<string, unknown> {
@@ -60,11 +62,14 @@ function writeSources(dir: string, sources: Record<string, string>): void {
 }
 
 
-let analyzeFixture = (sources: Record<string, string>, { channels }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
+let analyzeFixture = (sources: Record<string, string>, { channels, nodeTypes }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
     let dir = createFixtureDir('.fixture-guard-');
 
     try {
-        fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify(tsconfig));
+        fs.writeFileSync(
+            path.join(dir, 'tsconfig.json'),
+            JSON.stringify(nodeTypes ? { ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, types: ['node'] } } : tsconfig)
+        );
         writeSources(dir, sources);
 
         let built = buildProgram(path.join(dir, 'tsconfig.json'));

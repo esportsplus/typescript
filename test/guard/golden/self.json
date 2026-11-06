@@ -509,6 +509,31 @@
                 {
                     "edits": [
                         {
+                            "end": 335,
+                            "fileName": "test/guard/async/fixtures/cancellation.ts",
+                            "newText": ", { signal: AbortSignal.timeout(30_000) }",
+                            "pos": 335
+                        }
+                    ],
+                    "title": "Add a timeout with `AbortSignal.timeout`"
+                }
+            ],
+            "location": {
+                "column": 11,
+                "end": 336,
+                "fileName": "test/guard/async/fixtures/cancellation.ts",
+                "line": 13,
+                "pos": 325
+            },
+            "message": "`fetch()` is awaited with no timeout or AbortSignal — an unresponsive peer can hang it forever",
+            "related": []
+        },
+        {
+            "channel": "async",
+            "fixes": [
+                {
+                    "edits": [
+                        {
                             "end": 510,
                             "fileName": "test/guard/async/fixtures/cancellation.ts",
                             "newText": ", { signal }",
