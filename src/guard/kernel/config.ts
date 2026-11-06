@@ -12,19 +12,28 @@ import type {
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap'] as const;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
 const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     async: [],
     comments: ['exclude', 'max'],
+    complexity: ['cognitive'],
+    crap: ['coverage', 'max'],
     exceptions: ['report'],
     loc: ['files'],
     resources: [],
 };
 
 const LIMITS = ['error', 'warn'] as const;
+
+// Option validators by `channel.option`; each returns what the value must be, or undefined when it is valid.
+const OPTION_VALUES: Readonly<Record<string, (value: unknown) => string | undefined>> = {
+    'complexity.cognitive': (value) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : 'must be a non-negative integer'),
+    'crap.coverage': (value) => (typeof value === 'string' && value !== '' ? undefined : 'must be a non-empty path'),
+    'crap.max': (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : 'must be a non-negative number'),
+};
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
@@ -78,6 +87,13 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
         if (!OPTION_KEYS[name]!.includes(key)) {
             fail(`${name}.${key} is not a supported option`);
         }
+
+        let invalid = OPTION_VALUES[`${name}.${key}`]?.(raw[key]);
+
+        if (invalid) {
+            fail(`${name}.${key} ${invalid}`);
+        }
+
         options[key] = raw[key];
     }
     if (name === 'comments') {

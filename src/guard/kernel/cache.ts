@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import type { AnalyzeConfig, Diagnostic } from './types';
 
 import cache from '../../cache';
+import crap from '../crap/check';
 import fs from 'fs';
 import path from 'path';
 
@@ -57,12 +58,13 @@ function digest(files: ReadonlyArray<string>): string {
 }
 
 // Everything the findings are a function of: this analyzer's own build (see stamp()), the config,
-// every file the program reads, and the dependency lockfile (installed .js the exceptions channel
-// scans changes only with it)
+// every file the program reads, the coverage report the crap channel reads, and the dependency
+// lockfile (installed .js the exceptions channel scans changes only with it)
 function signature(config: AnalyzeConfig, files: ReadonlyArray<string>): string {
-    let hash = createHash('sha256'),
+    let coverage = crap.coverageFile(config),
+        hash = createHash('sha256'),
         self = fileURLToPath(import.meta.url),
-        sorted = [...files].sort();
+        sorted = (coverage === undefined ? [...files] : [...files, coverage]).sort();
 
     analyzer ??= stamp(path.join(path.dirname(self), '..'), path.extname(self));
 

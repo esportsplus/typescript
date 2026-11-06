@@ -1,0 +1,237 @@
+import fs from 'node:fs';
+import measure from '../complexity/measure';
+import path from 'node:path';
+
+import type * as ts from '../adapter';
+import type { AnalyzeConfig, Diagnostic } from '../kernel/types';
+import type { Measure } from '../complexity/measure';
+
+
+// The slice of an Istanbul `coverage-final.json` file entry this rule reads
+type FileCoverage = {
+    f: Record<string, number>;
+    fnMap: Record<string, { loc: Range }>;
+    s: Record<string, number>;
+    statementMap: Record<string, Range>;
+};
+
+type Options = {
+    coverage?: string;
+    max?: number;
+};
+
+type Position = {
+    column: number;
+    line: number;
+};
+
+type Range = {
+    end: Position;
+    start: Position;
+};
+
+type Tally = {
+    called: boolean;
+    covered: number;
+    total: number;
+};
+
+
+const COVERAGE = 'coverage/coverage-final.json';
+
+const MAX = 24;
+
+
+function before(a: Position, b: Position): boolean {
+    return a.line < b.line || (a.line === b.line && a.column < b.column);
+}
+
+function check(measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnostic[] {
+    let file = coveragePath(config),
+        loaded = load(file),
+        max = options(config).max ?? MAX;
+
+    if (typeof loaded === 'string') {
+        return [{
+            channel: 'crap',
+            location: { column: 1, end: 0, fileName: config.tsconfigPath, line: 1, pos: 0 },
+            message: `CRAP was not checked: the coverage file ${file} ${loaded}. Run the tests with coverage (vitest run --coverage) to write it.`,
+            related: [],
+        }];
+    }
+
+    let diagnostics: Diagnostic[] = [];
+
+    for (let [sourceFile, functions] of group(measures)) {
+        let entry = loaded.get(key(sourceFile.fileName));
+
+        // A file the report does not list is outside the coverage scope (its `include`), not untested
+        if (!entry) {
+            continue;
+        }
+
+        let tallies = tally(functions, entry);
+
+        for (let i = 0, n = functions.length; i < n; i++) {
+            let { cyclomatic, name, node } = functions[i]!,
+                { called, covered, total } = tallies[i]!,
+                coverage = total === 0 ? (called ? 1 : 0) : covered / total,
+                crap = score(cyclomatic, coverage);
+
+            if (crap <= max) {
+                continue;
+            }
+
+            diagnostics.push({
+                channel: 'crap',
+                location: measure.anchorOf(node, sourceFile),
+                message: `function ${name} has a CRAP score of ${Math.round(crap * 10) / 10} (cyclomatic complexity ${cyclomatic}, ${Math.round(coverage * 100)}% statement coverage); the max is ${max}. Test it or simplify it.`,
+                related: [],
+            });
+        }
+    }
+
+    return diagnostics;
+}
+
+function contains(start: Position, end: Position, position: Position): boolean {
+    return !before(position, start) && before(position, end);
+}
+
+// The coverage file this config reads, resolved against the tsconfig; undefined when `crap` is off
+function coverageFile(config: AnalyzeConfig): string | undefined {
+    return (config.channels['crap']?.severity ?? 'off') === 'off' ? undefined : coveragePath(config);
+}
+
+function coveragePath(config: AnalyzeConfig): string {
+    return path.resolve(path.dirname(config.tsconfigPath), options(config).coverage ?? COVERAGE);
+}
+
+function group(measures: ReadonlyArray<Measure>): Map<ts.SourceFile, Measure[]> {
+    let groups = new Map<ts.SourceFile, Measure[]>();
+
+    for (let i = 0, n = measures.length; i < n; i++) {
+        let entry = measures[i]!,
+            list = groups.get(entry.sourceFile);
+
+        if (!list) {
+            list = [];
+            groups.set(entry.sourceFile, list);
+        }
+
+        list.push(entry);
+    }
+
+    return groups;
+}
+
+// Index of the innermost function whose range holds `position`; nested ranges start later
+function innermost(spans: ReadonlyArray<Range>, position: Position): number {
+    let found = -1;
+
+    for (let i = 0, n = spans.length; i < n; i++) {
+        let span = spans[i]!;
+
+        if (contains(span.start, span.end, position) && (found === -1 || before(spans[found]!.start, span.start))) {
+            found = i;
+        }
+    }
+
+    return found;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// Istanbul keys files by OS path; tsgo reports forward slashes
+function key(fileName: string): string {
+    let resolved = path.resolve(fileName).replace(/\\/g, '/');
+
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+// The report by normalized file path, or why it cannot be used
+function load(file: string): Map<string, FileCoverage> | string {
+    let parsed: unknown;
+
+    try {
+        parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    }
+    catch (error) {
+        let code = (error as { code?: string }).code;
+
+        return code === 'ENOENT'
+            ? 'is missing'
+            : `could not be read (${code ?? (error as Error).message})`;
+    }
+
+    if (!isObject(parsed)) {
+        return 'could not be read (not an Istanbul coverage map)';
+    }
+
+    let coverage = new Map<string, FileCoverage>();
+
+    for (let [name, entry] of Object.entries(parsed)) {
+        if (!isObject(entry) || !isObject(entry['s']) || !isObject(entry['statementMap']) || !isObject(entry['f']) || !isObject(entry['fnMap'])) {
+            return `could not be read (${name} is not an Istanbul file coverage entry)`;
+        }
+
+        coverage.set(key(typeof entry['path'] === 'string' ? entry['path'] : name), entry as FileCoverage);
+    }
+
+    return coverage;
+}
+
+function options(config: AnalyzeConfig): Options {
+    return (config.channels['crap']?.options ?? {}) as Options;
+}
+
+// C.R.A.P. (Savoia & Evans): comp² × (1 − cov)³ + comp, cov in [0, 1]
+function score(complexity: number, coverage: number): number {
+    return complexity * complexity * (1 - coverage) ** 3 + complexity;
+}
+
+function spanOf(node: ts.Node, sf: ts.SourceFile): Range {
+    let end = sf.getLineAndCharacterOfPosition(node.getEnd()),
+        start = sf.getLineAndCharacterOfPosition(node.getStart(sf));
+
+    return {
+        end: { column: end.character, line: end.line + 1 },
+        start: { column: start.character, line: start.line + 1 },
+    };
+}
+
+// Each statement counts toward the innermost function holding its start, so a nested function's
+// statements are its own; `fnMap` hits cover a function with no statements of its own
+function tally(functions: ReadonlyArray<Measure>, entry: FileCoverage): Tally[] {
+    let spans = functions.map((fn) => spanOf(fn.node, fn.sourceFile)),
+        tallies = functions.map((): Tally => ({ called: false, covered: 0, total: 0 }));
+
+    for (let id of Object.keys(entry.statementMap)) {
+        let index = innermost(spans, entry.statementMap[id]!.start);
+
+        if (index === -1) {
+            continue;
+        }
+
+        tallies[index]!.total++;
+
+        if ((entry.s[id] ?? 0) > 0) {
+            tallies[index]!.covered++;
+        }
+    }
+
+    for (let id of Object.keys(entry.fnMap)) {
+        let index = innermost(spans, entry.fnMap[id]!.loc.start);
+
+        if (index !== -1 && (entry.f[id] ?? 0) > 0) {
+            tallies[index]!.called = true;
+        }
+    }
+
+    return tallies;
+}
+
+
+export default { check, coverageFile, score };
