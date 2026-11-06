@@ -169,6 +169,8 @@ type Diagnostic  = {
     readonly related: ReadonlyArray<DiagnosticRelated>;
     // Quick-fixes the editor can apply; omitted when none is offered.
     readonly fixes?: ReadonlyArray<DiagnosticFix>;
+    // The finding's own level; the channel's severity caps it. Absent means the channel's.
+    readonly severity?: Severity;
 };
 // Config (shared kernel concepts; channel sections are opaque here)
 

@@ -7,6 +7,7 @@ import { createThrowIndex, disposeThrowIndex } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
+import loc from '../loc/check';
 import timing from '../../timing';
 
 import type {
@@ -57,12 +58,6 @@ function runAnalysis(
         `(${checkers.sent(checker) - start} checker round-trips)`;
     const started = checkers.sent(checker);
     const total = timing('analyze');
-    const overlays = loadOverlays();
-    const graphed = timing('analyze: call graph');
-    const graph = buildCallGraph(program, checker, overlays);
-    graphed(roundTrips(started));
-    const analysis: Analysis = { checker, graph };
-
     const built = new Map<string, [ChannelConfig, Channel<unknown>]>();
     const instance = (name: string): [ChannelConfig, Channel<unknown>] | undefined => {
         const cached = built.get(name);
@@ -112,6 +107,22 @@ function runAnalysis(
     }
 
     const diagnostics: Diagnostic[] = [];
+    if (enabled.has('loc')) {
+        const counted = timing('analyze: loc');
+        diagnostics.push(...loc.check(program));
+        counted();
+    }
+
+    if (runnable.size === 0) {
+        total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
+        return { diagnostics };
+    }
+
+    const overlays = loadOverlays();
+    const graphed = timing('analyze: call graph');
+    const graph = buildCallGraph(program, checker, overlays);
+    graphed(roundTrips(started));
+    const analysis: Analysis = { checker, graph };
     const peers = new Map<string, SummaryStore<unknown>>();
     for (const name of runnable) {
         const [channelConfig, channel] = instance(name)!;

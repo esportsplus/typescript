@@ -6,20 +6,24 @@ import { stripJsonc } from '../../jsonc';
 import type {
     AnalyzeConfig,
     ChannelConfig,
+    Diagnostic,
     Severity,
 } from './types';
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc'] as const;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
 const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     async: [],
     exceptions: ['report'],
+    loc: [],
     resources: [],
 };
+
+const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
 type RawConfig = Record<string, unknown>;
 
@@ -111,6 +115,14 @@ function configFromObject(raw: unknown, projectRoot: string): AnalyzeConfig {
     return normalizeConfig((raw ?? {}) as RawConfig, projectRoot);
 }
 
+// A finding's effective level: its own, capped by its channel's configured severity.
+function severityOf(diagnostic: Diagnostic, config: AnalyzeConfig): Severity {
+    let channel = config.channels[diagnostic.channel]?.severity ?? 'error',
+        own = diagnostic.severity ?? channel;
+
+    return RANK[own] < RANK[channel] ? own : channel;
+}
+
 function loadConfigFromTsconfig(
     tsconfigPath: string,
 ): AnalyzeConfig | undefined {
@@ -126,4 +138,4 @@ function loadConfigFromTsconfig(
 }
 
 
-export { configFromObject, loadConfigFromTsconfig, parseConfig };
+export { configFromObject, loadConfigFromTsconfig, parseConfig, severityOf };

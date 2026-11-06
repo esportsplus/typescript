@@ -20,7 +20,7 @@ import timing from '../timing';
 import { analyze, analyzeProgram } from '../guard/kernel/analyze';
 import analyzed from '../guard/kernel/cache';
 import { formatDiagnostics } from '../guard/kernel/format';
-import { loadConfigFromTsconfig } from '../guard/kernel/config';
+import { loadConfigFromTsconfig, severityOf } from '../guard/kernel/config';
 import { stripJsonc } from '../jsonc';
 import { readPlugins } from '../tsconfig';
 
@@ -619,10 +619,9 @@ function runAnalyze(tsconfig: string, program?: Program, checker?: Checker): voi
 
     console.error(formatDiagnostics(diagnostics, config.projectRoot));
 
-    // Fail the build only when a finding belongs to a channel configured
-    // `severity: "error"`; `warn` channels report without gating. Kept outside the
-    // analyze try so the exit is never swallowed as an "analyze failed".
-    if (diagnostics.some((diagnostic) => config.channels[diagnostic.channel]?.severity === 'error')) {
+    // Fail the build only on an error-level finding (its own severity capped by its
+    // channel's). Kept outside the analyze try so the exit is never swallowed as an "analyze failed".
+    if (diagnostics.some((diagnostic) => severityOf(diagnostic, config) === 'error')) {
         process.exit(1);
     }
 }

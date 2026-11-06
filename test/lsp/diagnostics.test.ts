@@ -37,7 +37,7 @@ describe("lsp diagnostics — hover", () => {
 describe("lsp diagnostics — per-channel severity", () => {
     it("maps each finding to its own channel's configured severity", () => {
         const diags = [diag(0, 5, { channel: "exceptions" }), diag(6, 10, { channel: "async" })];
-        const severityOf = (channel: string) => (channel === "async" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error);
+        const severityOf = (diagnostic: Diagnostic) => (diagnostic.channel === "async" ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error);
         const grouped = groupByFile(diags, severityOf, () => undefined, (fileName) => `file://${fileName}`);
         const list = grouped.get("/x.ts")!;
 

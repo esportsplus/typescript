@@ -101,12 +101,13 @@ Source maps are not rewritten (only specifier lengths change, within their line)
 - **`exceptions`** — calls that may throw with no `catch` on the path to a handler boundary, `@throws` under-declaration, and `catch` rethrows that drop the caught error's `cause`. Carries the throw origin as related information.
 - **`resources`** — acquired resources (timers, event listeners, file handles, sockets, `Disposable`s, …) that can leak: not released, transferred, or `using`-bound on every path — including throwing paths, which it derives from the `exceptions` channel's summaries.
 - **`async`** — unbounded `Promise.all(…)`-style fan-out, orphaned promises whose rejections go unhandled, and awaited cancellable calls that drop an `AbortSignal` the function holds.
+- **`loc`** — file length. The target is 500 LOC or less per file: a file of 800–999 lines gets a warning (800 LOC is a soft limit, refactoring recommended); a file of 1000 lines or more gets an error. LOC is physical lines, as the editor numbers them.
 
 Only channels you configure run; a channel is otherwise off. It rides the `tsc` passthrough (build/CI), and ships an LSP server so editors can render the same findings.
 
 ### Enable
 
-Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes (ignoring excludes). Its only root keys are the channel names — `exceptions`, `resources`, and `async` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
+Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes (ignoring excludes). Its only root keys are the channel names — `exceptions`, `resources`, `async`, and `loc` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
 
 The `.dev` presets deliberately analyze `test/**` and `bench/**` along with `src/**`: analyze is cheap enough that a leak or orphaned promise in a fixture is worth reporting, so tests are not excluded.
 
@@ -126,12 +127,13 @@ Unlike `compilerOptions.plugins` — which `extends` **replaces** wholesale — 
             "report": "cross-module"         // "consumers" | "cross-module" | "all"
         },
         "resources": { "severity": "error" },
-        "async":     { "severity": "warn" }
+        "async":     { "severity": "warn" },
+        "loc":       {}                      // warns at 800 LOC, errors at 1000
     }
 }
 ```
 
-Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `error` reports and fails the build; `warn`/`info` report without gating (a `warn` squiggle vs a subtler `info` one in the editor); `off` skips the channel. The only remaining channel option is `exceptions.report` (`"consumers"` | `"cross-module"` | `"all"`, default `"consumers"`). Everything else is inferred from the code and unconditional: the exceptions channel traces third-party throws from the installed `.js` and flags the catch-`{ cause }` smell; the resources channel infers ownership by tracing releases/transfers and reports any resource that escapes somewhere untrackable; the async channel flags orphaned promises, dropped `AbortSignal`s, and `Promise.all`/`race`/… over a **dynamically-sized** input (a statically-sized array literal or fixed tuple is always fine).
+Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `error` reports and fails the build; `warn`/`info` report without gating (a `warn` squiggle vs a subtler `info` one in the editor); `off` skips the channel. A finding can carry its own lower level, and the channel's `severity` caps it: `loc`'s 800–999 warning stays a warning under `"error"`, and `"loc": { "severity": "warn" }` turns the 1000-line error into a warning too. The only remaining channel option is `exceptions.report` (`"consumers"` | `"cross-module"` | `"all"`, default `"consumers"`). Everything else is inferred from the code and unconditional: the exceptions channel traces third-party throws from the installed `.js` and flags the catch-`{ cause }` smell; the resources channel infers ownership by tracing releases/transfers and reports any resource that escapes somewhere untrackable; the async channel flags orphaned promises, dropped `AbortSignal`s, and `Promise.all`/`race`/… over a **dynamically-sized** input (a statically-sized array literal or fixed tuple is always fine).
 
 ### CLI / build
 
@@ -139,7 +141,7 @@ The `tsc` wrapper checks each project once: it opens one API program, runs analy
 
 Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, the guard config, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
 
-The wrapper exits non-zero (`1`) when any finding is in a channel whose `severity` is `"error"`; `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`.
+The wrapper exits non-zero (`1`) when any finding is at error level (its own level, capped by its channel's `severity`); `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`.
 
 ```bash
 tsc   # compiles, then reports analyze findings
@@ -147,7 +149,7 @@ tsc   # compiles, then reports analyze findings
 
 ### Editor (LSP)
 
-The package ships a standalone language server (`esportsplus-tsc-lsp` bin, or the `@esportsplus/typescript/lsp` export) that publishes analyze findings over LSP. It runs as a *second* server **beside** the TypeScript language server — it is not a tsserver plugin — and the editor merges both diagnostic streams; each finding's squiggle color comes from its own channel's `severity`. Analysis runs against saved files on open and save. Beyond diagnostics it serves **hovers** (the finding plus its origin→boundary chain) and **quick-fixes** — `void`/`await` an orphaned promise, forward an `AbortSignal`, or fix a leaked handle by converting it to `using` or wrapping the region in `try/finally`.
+The package ships a standalone language server (`esportsplus-tsc-lsp` bin, or the `@esportsplus/typescript/lsp` export) that publishes analyze findings over LSP. It runs as a *second* server **beside** the TypeScript language server — it is not a tsserver plugin — and the editor merges both diagnostic streams; each finding's squiggle color comes from its level, capped by its channel's `severity`. Analysis runs against saved files on open and save. Beyond diagnostics it serves **hovers** (the finding plus its origin→boundary chain) and **quick-fixes** — `void`/`await` an orphaned promise, forward an `AbortSignal`, or fix a leaked handle by converting it to `using` or wrapping the region in `try/finally`.
 
 Wiring it up:
 

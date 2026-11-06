@@ -7,6 +7,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt } from './diagnostics';
 import { AnalyzeWorkspace } from './workspace';
+import { severityOf } from '../guard/kernel/config';
 
 import type { Connection } from 'vscode-languageserver/node';
 import type { DocumentResolver } from './diagnostics';
@@ -21,7 +22,7 @@ function pathKey(fileName: string): string {
     return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
 }
 
-// Map a channel's configured severity to its editor squiggle: `warn` → Warning,
+// Map a finding's effective severity to its editor squiggle: `warn` → Warning,
 // `info` → Information, anything else (error) → Error.
 function lspSeverity(severity: string | undefined): DiagnosticSeverity {
     if (severity === 'warn') {
@@ -138,9 +139,9 @@ function createServer(connection: Connection): void {
 
         let openByPath = new Map(documents.all().map((document) => [pathKey(fileURLToPath(document.uri)), document])),
             resolve: DocumentResolver = (fileName) => openByPath.get(pathKey(fileName)),
-            severityOf = (channel: string) => lspSeverity(config.channels[channel]?.severity),
+            severity = (diagnostic: AnalyzeDiagnostic) => lspSeverity(severityOf(diagnostic, config)),
             uriOf = (fileName: string) => openByPath.get(pathKey(fileName))?.uri ?? pathToFileURL(fileName).toString(),
-            grouped = groupByFile(result.diagnostics, severityOf, resolve, uriOf),
+            grouped = groupByFile(result.diagnostics, severity, resolve, uriOf),
             next = new Set<string>();
 
         // A standing config-error diagnostic on tsconfig.json is not a finding, so
