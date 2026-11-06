@@ -595,6 +595,14 @@ describe('runAnalyze', () => {
         expect(vi.mocked(console.error).mock.calls.some(([line]) => String(line).includes('800 LOC is a soft limit'))).toBe(true);
     });
 
+    it('warns without exiting when the crap channel has no coverage file', () => {
+        let tsconfig = writeProject({ crap: {} }, 'export function b(): void {}\n');
+
+        expect(() => runAnalyze(tsconfig)).not.toThrow();
+        expect(exits).toEqual([]);
+        expect(vi.mocked(console.error).mock.calls.some(([line]) => String(line).includes('CRAP was not checked'))).toBe(true);
+    });
+
     it('stays inert (no exit) when the tsconfig declares no tsc-guard config', () => {
         let tsconfig = writeProject(undefined, 'export function b(): void {}\n');
 

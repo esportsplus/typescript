@@ -42,6 +42,8 @@ const COVERAGE = 'coverage/coverage-final.json';
 
 const MAX = 24;
 
+const MISSING = 'is missing';
+
 
 function before(a: Position, b: Position): boolean {
     return a.line < b.line || (a.line === b.line && a.column < b.column);
@@ -58,6 +60,8 @@ function check(measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
             location: { column: 1, end: 0, fileName: config.tsconfigPath, line: 1, pos: 0 },
             message: `CRAP was not checked: the coverage file ${file} ${loaded}. Run the tests with coverage (vitest run --coverage) to write it.`,
             related: [],
+            // A build without a coverage run still passes; an unreadable report stays at the channel's level
+            severity: loaded === MISSING ? 'warn' : undefined,
         }];
     }
 
@@ -169,7 +173,7 @@ function load(file: string): Map<string, FileCoverage> | string {
             code = 'code' in failure && typeof failure.code === 'string' ? failure.code : undefined;
 
         return code === 'ENOENT'
-            ? 'is missing'
+            ? MISSING
             : `could not be read (${code ?? failure.message})`;
     }
 

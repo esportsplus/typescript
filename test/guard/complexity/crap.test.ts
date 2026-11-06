@@ -95,6 +95,7 @@ describe('crap — scoring against coverage', () => {
         expect(diagnostics[0]!.channel).toBe('crap');
         expect(diagnostics[0]!.message).toMatch(/^function wrapper has a CRAP score of 30 \(cyclomatic complexity 5, 0% statement coverage\); the max is 24/);
         expect(diagnostics[0]!.location.line).toBe(1);
+        expect(diagnostics[0]!.severity).toBeUndefined();
     });
 
     it('passes a covered function', () => {
@@ -133,13 +134,15 @@ describe('crap — unusable coverage', () => {
         expect(diagnostics[0]!.channel).toBe('crap');
         expect(diagnostics[0]!.message).toContain(`CRAP was not checked: the coverage file ${path.join(dir, 'coverage', 'coverage-final.json')} is missing`);
         expect(diagnostics[0]!.location.fileName).toBe(path.join(dir, 'tsconfig.json'));
+        expect(diagnostics[0]!.severity).toBe('warn');
     });
 
-    it('emits one not-checked finding for an unreadable file', () => {
+    it('emits one not-checked finding for an unreadable file, at the channel severity', () => {
         let diagnostics = run({ crap: {} }, '{ not json');
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/CRAP was not checked: .* could not be read/);
+        expect(diagnostics[0]!.severity).toBeUndefined();
     });
 
     it('names a thrown non-Error value', () => {
