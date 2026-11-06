@@ -19,6 +19,7 @@ Extends the TypeScript compiler with a plugin architecture for custom AST transf
 - CLI wrapper for `tsc` with automatic plugin detection
 - Language service caching for incremental compilation
 - `analyze` throw-safety analysis on the `tsc` passthrough and over LSP
+- `esportsplus-test-audit`: ranks vitest tests by redundant coverage (measured per test) and static smells
 
 ## Usage
 
@@ -197,6 +198,44 @@ startServer(); // stdio LSP server
 - A swallowing rejection handler is only checked on a chain that starts at a call (`load().catch(() => {})`); a promise held in a variable or property (`p.catch(() => {})`) is not traced back to its producer.
 - A bare `"tsc-guard": {}` is inert.
 
+## Test audit
+
+`esportsplus-test-audit` ranks a vitest suite's tests by how little each one adds, so you can delete or rewrite the weakest ones. It only reports and never deletes a test. Run it from the project root (the directory holding the vitest config); `vitest` (≥ 5.1) must be installed there.
+
+```bash
+npx esportsplus-test-audit                 # every test file
+npx esportsplus-test-audit test/guard      # vitest file filters
+npx esportsplus-test-audit --json          # machine-readable report
+npx esportsplus-test-audit --fail-on 50    # CI: exit 1 when any test scores 50 or more
+npx esportsplus-test-audit --static        # smells only; runs nothing
+```
+
+Options: `--fail-on <score>`, `--json`, `--no-cache`, `--root <dir>`, `--static`, `--top <n>`, `--help`. Exit codes: `0` report printed, `1` a test reached `--fail-on`, `2` bad arguments or an error (failing tests do not change the exit code; the summary counts them).
+
+**Redundancy (measured).** The audit runs the suite once through vitest with a setup file that reads V8 block coverage around every single test case (`node:inspector` `Profiler.takePreciseCoverage` in `beforeEach`/`afterEach`); vitest has no per-test coverage of its own. Subprocesses a test spawns are covered too: each test gets its own `NODE_V8_COVERAGE` directory. A coverage unit is a V8 block: a function, a branch, or the code after an early exit, in any project file outside `node_modules` that is not a test file. Per test it computes the units covered and the units no other test covers (`unique`):
+
+- **`redundant`**: no unique coverage; every unit it runs, some other test runs too.
+- **`set-cover-drop`**: left out of a runtime-weighted greedy set cover (cost = the test's duration) of every covered unit, i.e. the tests you can delete without losing a single covered block. The summary sums their runtime as the time saved.
+
+Coverage only says what a test *runs*, never what it *checks*: a redundant test that pins a value no other test pins is still worth keeping. Treat the list as candidates to review against the deletion audit, not a delete list. Work done in `beforeAll`/`afterAll` or at import belongs to no single test and is not counted; the audit runs with `maxConcurrency: 1` and `retry: 0` so concurrent tests do not blur their attribution. Failed and skipped tests are left out of the redundancy analysis.
+
+**Smells (static).** Each `it`/`test` call site (`.each`, `.skip`, `.todo`, `test.extend` aliases, and skips inherited from `describe.skip` included) is read with the TypeScript 7 parser, following calls into the file's own helper functions:
+
+| Reason | Flags a test that… |
+|--------|---------------------|
+| `no-assertions` | calls no `expect`/`assert` (directly or through a local helper) |
+| `existence-only` | asserts only existence or shape: `toBeDefined`, `toBeTruthy`/`toBeFalsy`, `toHaveLength`, `toBeInstanceOf`, `not.toBeNull`, `not.toThrow`, bare `toThrow()`, … |
+| `source-text` | asserts on the subject's own source: a `readFileSync` of a `src` path or a `?raw` import |
+| `exact-output` | snapshots, or `toBe`/`toEqual` against multi-line exact text |
+| `owned-mock` | runs under `vi.mock`/`vi.doMock` of a module the project owns (a relative, `~/`, `@/` or `#` specifier) |
+| `sleep` | waits a fixed time (`setTimeout(…, n)`, `sleep(n)`, `delay(n)`) outside a polling loop and without fake timers |
+| `skipped` / `todo` | is skipped, or a placeholder |
+| `duplicate` | has a body identical to another test's, layout aside (the `duplicates` channel's fingerprint, names and literals kept) |
+
+**Score and ranking.** A test's score (0–100) sums its reasons' weights: `no-assertions` 50, `source-text` 40, `duplicate` and `existence-only` 30, `redundant` and `skipped` 25, `exact-output` and `set-cover-drop` 20, `owned-mock` and `sleep` 15, `todo` 10. Findings sort by score, then by unique coverage (least first), then by runtime (slowest first). Text output prints one line per flagged test (`score  file:line  name  runtime  [reasons]`), then the summary: tests, flagged, redundant candidates, the set-cover drop and the time it saves, and how long the audit took.
+
+**Cache.** Per-test coverage is cached per test file under `node_modules/.cache/@esportsplus/typescript/test-audit`, keyed by the test file, the lockfile, and the content of every script its tests ran; a file reruns when any of them changes. Data a test reads at runtime (a JSON fixture) is not part of the key, so pass `--no-cache` after changing one. Files with a failing test are never cached.
+
 ## API
 
 ### `@esportsplus/typescript`
@@ -324,6 +363,7 @@ pnpm coverage    # vitest run --coverage; writes coverage/coverage-final.json fo
 pnpm bench:run   # vitest bench --run
 pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up
 pnpm deadcode    # knip: unused files, exports and dependencies
+pnpm test:audit  # build, then rank this repo's tests (see Test audit)
 ```
 
 `pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per `src/` file below 100%, raised in place (`thresholds.autoUpdate`) whenever a full run beats it, so coverage cannot drop without failing the run; every file without an entry, a new one included, must be fully covered. Commit the rewritten config with the change that raised it, and delete a file's entry once it reaches 100%.

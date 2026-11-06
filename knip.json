@@ -1,6 +1,8 @@
 {
     "$schema": "https://unpkg.com/knip@6/schema.json",
     "entry": [
+        "src/audit/cli.ts",
+        "src/audit/setup.ts",
         "src/cli/specifiers.ts",
         "src/cli/tsc.ts",
         "src/compiler/index.ts",
