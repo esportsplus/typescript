@@ -29,6 +29,7 @@ const reportMode = (ctx: DiagnoseContext<ExceptionsValue>): string => {
             return r;
         }
     }
+
     return 'consumers';
 };
 
@@ -54,6 +55,7 @@ const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
         if (isFunctionLike(m) || ts.isCatchClause(m)) {
             return;
         }
+
         if (ts.isThrowStatement(m) && m.expression && ts.isNewExpression(m.expression) && !hasCauseArg(m.expression)) {
             out.push({
                 channel: 'exceptions',
@@ -62,17 +64,22 @@ const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
                 related: [],
             });
         }
+
         ts.forEachChild(m, scan);
     };
+
     let visit = (n: ts.Node): void => {
         if (isFunctionLike(n)) {
             return;
         }
+
         if (ts.isCatchClause(n) && n.variableDeclaration) {
             ts.forEachChild(n.block, scan);
         }
+
         ts.forEachChild(n, visit);
     };
+
     ts.forEachChild(node, visit);
 };
 
@@ -95,21 +102,26 @@ function packageRootOf(fileName: string): string {
             root = cached;
             break;
         }
+
         visited.push(cur);
         if (NodeFS.existsSync(`${cur}/package.json`)) {
             root = cur;
             break;
         }
+
         let up = cur.lastIndexOf('/');
         if (up <= 0) {
             root = cur;
             break;
         }
+
         cur = cur.slice(0, up);
     }
+
     for (let visitedDir of visited) {
         packageRootCache.set(visitedDir, root);
     }
+
     return root;
 }
 
@@ -124,6 +136,7 @@ function crossesBoundary(
     if (res.targets.length === 0) {
         return true;
     }
+
     let home = homeOf(ctx.fn.fileName);
     return res.targets.some((t) => homeOf(t.fileName) !== home);
 }
@@ -134,6 +147,7 @@ function reachesTop(env: Env, rem: ExceptionsValue): boolean {
     if (!u || !u.active) {
         return true;
     }
+
     return originsOf(rem).some((o) => u.origins.has(originKey(o)));
 }
 
@@ -152,10 +166,12 @@ const walkDiagnostics = (
         if (isFunctionLike(n)) {
             return;
         }
+
         if (ts.isTryStatement(n)) {
             handleTry(env, ctx, n, binding, remainder, out);
             return;
         }
+
         if (ts.isThrowStatement(n)) {
             if (n.expression) {
                 // Boundary-gated modes report where a throwing callee is called, never where an error is produced.
@@ -167,10 +183,13 @@ const walkDiagnostics = (
                         out.push(throwDiagnostic(ctx, n, rem));
                     }
                 }
+
                 ts.forEachChild(n.expression, visit);
             }
+
             return;
         }
+
         if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
             let rem = callEscape(env, n);
             let report = env.reportMode === 'all' || (crossesBoundary(env, ctx, n, homeOf) && reachesTop(env, rem));
@@ -178,8 +197,10 @@ const walkDiagnostics = (
                 out.push(callDiagnostic(env, ctx, n, rem));
             }
         }
+
         ts.forEachChild(n, visit);
     };
+
     ts.forEachChild(node, visit);
 };
 
@@ -200,6 +221,7 @@ function handleTry(
     else {
         walkDiagnostics(env, ctx, n.tryBlock, binding, remainder, out);
     }
+
     if (n.finallyBlock) {
         walkDiagnostics(env, ctx, n.finallyBlock, binding, remainder, out);
     }
@@ -254,13 +276,16 @@ const calleeDisplay = (res: CalleeResolution, call: CallLike): string | undefine
     if (res.overlay) {
         return res.overlay.symbol;
     }
+
     if (res.targets[0]) {
         return res.targets[0].name;
     }
+
     let callee = call.expression;
     if (ts.isPropertyAccessExpression(callee)) {
         return callee.getText();
     }
+
     return ts.isIdentifier(callee) ? callee.text : undefined;
 };
 

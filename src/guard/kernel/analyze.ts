@@ -146,6 +146,7 @@ function runAnalysis(
         if (cached) {
             return cached;
         }
+
         let channelConfig = config.channels[name];
         let channel = channelConfig
             ? channelFor(name, throwIndex)
@@ -153,6 +154,7 @@ function runAnalysis(
         if (!channelConfig || !channel) {
             return undefined;
         }
+
         let entry: [ChannelConfig, Channel<unknown>] = [channelConfig, channel];
         built.set(name, entry);
         return entry;
@@ -174,16 +176,20 @@ function runAnalysis(
         if (runnable.has(name) || stack.has(name)) {
             return;
         }
+
         let inst = instance(name);
         if (!inst) {
             return;
         }
+
         let next = new Set(stack).add(name);
         for (let dep of inst[1].dependsOn ?? []) {
             include(dep, next);
         }
+
         runnable.add(name);
     };
+
     for (let name of enabled) {
         include(name, new Set());
     }

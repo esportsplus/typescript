@@ -50,8 +50,10 @@ function enclosingAsync(node: ts.Node): boolean {
         if (isFunctionLike(p)) {
             return hasModifier(p, ts.SyntaxKind.AsyncKeyword);
         }
+
         p = p.parent;
     }
+
     return false;
 }
 
@@ -66,6 +68,7 @@ function producesPromise(
     if (res.targets.length > 0) {
         return res.targets.some((t) => env.summaryOf(t).value.returnsPromise);
     }
+
     return isPromiseType(
         env.checker,
         env.checker.getTypeAtLocation(call),
@@ -83,12 +86,14 @@ function aggregatorOf(call: ts.CallExpression): string | undefined {
     ) {
         return undefined;
     }
+
     if (
         callee.expression.text !== 'Promise' ||
         !AGGREGATORS.has(callee.name.text)
     ) {
         return undefined;
     }
+
     return callee.name.text;
 }
 
@@ -108,6 +113,7 @@ function isChainContinuation(
     ) {
         return false;
     }
+
     return (
         CHAIN_METHODS.has(parent.name.text) &&
         ts.isCallExpression(parent.parent) &&
@@ -130,11 +136,14 @@ function chainHandlesRejection(
         if (member === 'catch' && cur.arguments.length >= 1) {
             return true;
         }
+
         if (member === 'then' && cur.arguments.length >= 2) {
             return true;
         }
+
         cur = cur.expression.expression;
     }
+
     return false;
 }
 
@@ -142,9 +151,11 @@ function isValueTransparent(node: ts.Node, child: ts.Node): boolean {
     if (ts.isParenthesizedExpression(node)) {
         return true;
     }
+
     if (ts.isConditionalExpression(node)) {
         return node.whenTrue === child || node.whenFalse === child;
     }
+
     if (ts.isBinaryExpression(node) && node.right === child) {
         let k = node.operatorToken.kind;
         return (
@@ -154,6 +165,7 @@ function isValueTransparent(node: ts.Node, child: ts.Node): boolean {
             k === ts.SyntaxKind.CommaToken
         );
     }
+
     return false;
 }
 
@@ -164,6 +176,7 @@ function isOrphan(node: ts.Node): boolean {
         child = parent;
         parent = parent.parent;
     }
+
     return parent !== undefined && ts.isExpressionStatement(parent);
 }
 // Fan-out
@@ -175,6 +188,7 @@ function isBoundedInput(env: Env, arg: ts.Expression): boolean {
     if (ts.isArrayLiteralExpression(e)) {
         return !e.elements.some((el) => ts.isSpreadElement(el));
     }
+
     let type = env.checker.getTypeAtLocation(e);
     if (type && type.isTupleType()) {
         let flags =
@@ -182,6 +196,7 @@ function isBoundedInput(env: Env, arg: ts.Expression): boolean {
             [];
         return !flags.some((f) => (f & UNBOUNDED_TUPLE_FLAGS) !== 0);
     }
+
     return false;
 }
 // Cancellation (A3)
@@ -201,6 +216,7 @@ function callRequiresSignal(env: Env, call: ts.CallExpression): boolean {
     if (overlayCancellable(env, call)) {
         return true;
     }
+
     return env
         .resolveCall(call)
         .targets.some((t) => env.heldSignalNames(t).size > 0);
@@ -217,15 +233,19 @@ function forwardsSignal(
         if (found) {
             return;
         }
+
         if (ts.isIdentifier(n) && held.has(n.text)) {
             found = true;
             return;
         }
+
         ts.forEachChild(n, visit);
     };
+
     for (let arg of call.arguments) {
         visit(arg);
     }
+
     return found;
 }
 // Diagnostics
@@ -250,6 +270,7 @@ function orphanFixes(
             title: 'Await the promise',
         });
     }
+
     return fixes;
 }
 
@@ -325,10 +346,12 @@ function checkFanOut(
     if (!aggregator) {
         return;
     }
+
     let arg = call.arguments[0];
     if (!arg || isBoundedInput(env, arg)) {
         return;
     }
+
     out.push(fanOutDiagnostic(call, aggregator));
 }
 
@@ -340,6 +363,7 @@ function checkOwnership(
     if (isChainContinuation(call) || !producesPromise(env, call)) {
         return;
     }
+
     if (isOrphan(call) && !chainHandlesRejection(call)) {
         out.push(orphanDiagnostic(call));
     }
@@ -359,6 +383,7 @@ function checkCancellation(
     ) {
         return;
     }
+
     if (!forwardsSignal(call, env.held)) {
         out.push(cancellationDiagnostic(call, signalFix(env, call)));
     }
@@ -372,16 +397,20 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
         if (isFunctionLike(n)) {
             return;
         }
+
         if (ts.isCallExpression(n)) {
             checkFanOut(env, n, out);
             checkCancellation(env, n, out);
         }
+
         if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
             checkOwnership(env, n, out);
             checkTimeout(env, n, out);
         }
+
         ts.forEachChild(n, visit);
     };
+
     ts.forEachChild(body, visit);
 }
 
@@ -396,8 +425,10 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
             held = heldSignalNames(checker, fn.node);
             heldByFunction.set(fn, held);
         }
+
         return held;
     };
+
     let caches: Caches = { promiseTypes: new Map(), shadows: new Map() };
     // A function's answer is fixed for the snapshot; transfer asks it every
     // fixpoint round.
@@ -411,8 +442,10 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
             returns = returnsPromise(checker, fn.node, caches);
             returnsByFunction.set(fn, returns);
         }
+
         return returns;
     };
+
     return {
         bottom,
         diagnose(ctx: DiagnoseContext<AsyncValue>): ReadonlyArray<Diagnostic> {
@@ -420,6 +453,7 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
             if (!body) {
                 return [];
             }
+
             let env: Env = {
                 checker: ctx.checker,
                 fn: ctx.fn.node,
@@ -445,6 +479,7 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
                 if (isFunctionLike(n)) {
                     return;
                 }
+
                 if (
                     (ts.isCallExpression(n) || ts.isNewExpression(n)) &&
                     !isChainContinuation(n) &&
@@ -452,14 +487,17 @@ const createAsyncChannel = (): Channel<AsyncValue> => {
                 ) {
                     leaves.push(n);
                 }
+
                 ts.forEachChild(n, visit);
             };
+
             for (let fn of ctx.fns) {
                 let body = bodyOf(fn.node);
                 if (body) {
                     ts.forEachChild(body, visit);
                 }
             }
+
             let returned = prefetchReturnTypes(
                 ctx.checker,
                 ctx.fns.filter((fn) => !returnsByFunction.has(fn)).map((fn) => fn.node),

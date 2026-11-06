@@ -60,14 +60,17 @@ const getEntrySourceFiles = (program: Program): SourceFile[] => {
         ) {
             continue;
         }
+
         names.push([name]);
     }
+
     let out: SourceFile[] = [];
     for (let sf of checkers.batch(program, 'getSourceFile', names)) {
         if (sf && !sf.isDeclarationFile) {
             out.push(sf);
         }
     }
+
     return out;
 };
 
@@ -80,6 +83,7 @@ const symbolDeclarations = (symbol: Symbol): Node[] => {
             out.push(node);
         }
     }
+
     return out;
 };
 

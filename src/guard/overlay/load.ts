@@ -55,6 +55,7 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
             },
         );
     }
+
     if (
         typeof parsed !== 'object' ||
         parsed === null ||
@@ -62,6 +63,7 @@ function parseJsonc(name: string, text: string): Record<string, unknown> {
     ) {
         throw new Error(`@esportsplus/typescript: analyze overlay: ${name} must be a JSON object`);
     }
+
     return parsed as Record<string, unknown>;
 }
 // Merge (pure — no checker; directly testable)
@@ -80,11 +82,13 @@ function mergeSections(
         if (!isSectionMap(keys)) {
             continue;
         }
+
         let table = into.get(section);
         if (!table) {
             table = new Map();
             into.set(section, table);
         }
+
         for (let [key, entry] of Object.entries(keys)) {
             table.set(key, entry); // later file wins
         }
@@ -113,6 +117,7 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
             table = new Map();
             channels.set(channel, table);
         }
+
         return table;
     };
 
@@ -126,6 +131,7 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
                         `@esportsplus/typescript: analyze overlay: ${file.name} overlay must be an object`,
                     );
                 }
+
                 for (let [channel, sections] of Object.entries(overlay)) {
                     if (isSectionMap(sections)) {
                         mergeSections(channelFor(channel), sections);
@@ -159,6 +165,7 @@ const overlayKey = (
     if (!parentName) {
         return memberName;
     }
+
     return isNamespace
         ? `${parentName}.${memberName}`
         : `${parentName}#${memberName}`;
@@ -181,6 +188,7 @@ function declaredParentName(symbol: ts.Symbol): string | undefined {
             return parent.name?.text;
         }
     }
+
     return undefined;
 }
 
@@ -201,6 +209,7 @@ function sourceHint(symbol: ts.Symbol): SourceHint {
             let parts = libMatch[1]!.split('.');
             return { kind: 'lib', section: parts.slice(0, 2).join('.') };
         }
+
         let normalized = file.replace(/\\/g, '/');
         if (
             normalized.includes('@types/node/') ||
@@ -212,6 +221,7 @@ function sourceHint(symbol: ts.Symbol): SourceHint {
             };
         }
     }
+
     return { kind: 'other', section: undefined };
 }
 
@@ -234,14 +244,17 @@ function findInSections(
             return { entry: table.get(key), pkg: preferred, symbol: key };
         }
     }
+
     for (let [section, table] of channel) {
         if (section === preferred || !accept(section)) {
             continue;
         }
+
         if (table.has(key)) {
             return { entry: table.get(key), pkg: section, symbol: key };
         }
     }
+
     return undefined;
 }
 
@@ -255,6 +268,7 @@ function findInGlobal(
     if (table && table.has(key)) {
         return { entry: table.get(key), pkg: GLOBAL_SECTION, symbol: key };
     }
+
     return undefined;
 }
 // Loading
@@ -272,6 +286,7 @@ function readShippedOverlay(file: string): OverlayFile {
         };
         shippedOverlayCache.set(file, cached);
     }
+
     return cached;
 }
 
@@ -311,6 +326,7 @@ const loadOverlays = (): OverlaySet => {
                 channels.set(channel, undefined);
                 return undefined;
             }
+
             let key = keyFor(symbol);
             let hint = sourceHint(symbol);
             let accept =

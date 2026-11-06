@@ -46,15 +46,18 @@ function everGrowing(): Channel<Growable> {
             if (cur.top) {
                 return { fromCallbacks: new Set(), value: cur };
             }
+
             return { fromCallbacks: new Set(), value: { count: cur.count + 1, top: false } };
         },
         widen: (prev, next, round) => {
             if (next.top) {
                 return next;
             }
+
             if (round >= 3 && !prev.top && next.count > prev.count) {
                 return { count: next.count, top: true };
             }
+
             return next;
         },
     };

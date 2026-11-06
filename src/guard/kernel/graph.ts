@@ -51,10 +51,12 @@ const buildCallGraph = (
         if (!isAnalyzable(node)) {
             return undefined;
         }
+
         let existing = reached.get(node);
         if (existing) {
             return existing;
         }
+
         let info = makeFunctionInfo(node, node.getSourceFile());
         reached.set(node, info);
         worklist.push(info);
@@ -72,6 +74,7 @@ const buildCallGraph = (
         if (sym && sym.flags & ts.SymbolFlags.Alias) {
             sym = checker.getAliasedSymbol(sym);
         }
+
         return sym;
     }
 
@@ -87,6 +90,7 @@ const buildCallGraph = (
                 out.push(decl);
                 continue;
             }
+
             if (
                 ts.isVariableDeclaration(decl) &&
                 decl.initializer &&
@@ -95,6 +99,7 @@ const buildCallGraph = (
                 out.push(decl.initializer);
                 continue;
             }
+
             if (isNew && ts.isClassLike(decl)) {
                 let members =
                     (decl as { members?: readonly ts.Node[] }).members ?? [];
@@ -105,6 +110,7 @@ const buildCallGraph = (
                 }
             }
         }
+
         return out;
     }
 
@@ -162,15 +168,18 @@ const buildCallGraph = (
         if (targets.length > 0) {
             return { functionArgs: resolveFunctionArgs, symbol: sym, targets, unresolved: false };
         }
+
         if (fns.length === 0) {
             // Symbol resolves to a non-function (parameter/variable holding a
             // function) — an untracked function value.
             return { functionArgs: resolveFunctionArgs, symbol: sym, targets: [], unresolved: true };
         }
+
         if (fns.some((fn) => hasModifier(fn, ts.SyntaxKind.AbstractKeyword))) {
             // Abstract/overridable with no single implementation.
             return { functionArgs: resolveFunctionArgs, symbol: sym, targets: [], unresolved: true };
         }
+
         // Real declaration, no analyzable body: an external/lib leaf.
         return { functionArgs: resolveFunctionArgs, symbol: sym, targets: [], unresolved: false };
     }
@@ -181,6 +190,7 @@ const buildCallGraph = (
             core = computeCore(call);
             coreCache.set(call, core);
         }
+
         return core;
     }
 
@@ -194,6 +204,7 @@ const buildCallGraph = (
             let info = intern(e);
             return info ? [info] : [];
         }
+
         if (
             ts.isIdentifier(e) ||
             ts.isPropertyAccessExpression(e) ||
@@ -203,9 +214,11 @@ const buildCallGraph = (
             if (sym && sym.flags & ts.SymbolFlags.Alias) {
                 sym = checker.getAliasedSymbol(sym);
             }
+
             if (!sym) {
                 return [];
             }
+
             let seen = new Set<string>();
             let out: FunctionInfo[] = [];
             for (let fn of functionLikesFromSymbol(sym, false)) {
@@ -215,8 +228,10 @@ const buildCallGraph = (
                     out.push(info);
                 }
             }
+
             return out;
         }
+
         return [];
     }
 
@@ -231,26 +246,32 @@ const buildCallGraph = (
         if (cached) {
             return cached;
         }
+
         let calls: (ts.CallExpression | ts.NewExpression)[] = [];
         let visit = (node: ts.Node): void => {
             if (node !== fn.node && isFunctionLike(node)) {
                 return;
             }
+
             if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
                 calls.push(node);
             }
+
             ts.forEachChild(node, visit);
         };
+
         let body = (fn.node as { body?: ts.Node }).body;
         if (body) {
             visit(body);
         }
+
         // Parameter default initializers execute in this function's frame.
         for (let param of fn.node.parameters) {
             if (param.initializer) {
                 visit(param.initializer);
             }
         }
+
         callsCache.set(fn.id, calls);
         return calls;
     }
@@ -268,8 +289,10 @@ const buildCallGraph = (
             ) {
                 out.push(node);
             }
+
             ts.forEachChild(node, visit);
         };
+
         ts.forEachChild(sf, visit);
         return out;
     }
@@ -283,6 +306,7 @@ const buildCallGraph = (
             out.push(name);
             return;
         }
+
         if (ts.isObjectBindingPattern(name)) {
             for (let el of name.elements) {
                 if (el.name) {
@@ -304,6 +328,7 @@ const buildCallGraph = (
             if (!hasModifier(fn.node, ts.SyntaxKind.AsyncKeyword)) {
                 types.push(fn.node);
             }
+
             // The async channel counts a declaration's symbol declarations to
             // rule out overloads before reading its return type off syntax.
             if (
@@ -313,17 +338,21 @@ const buildCallGraph = (
             ) {
                 symbols.push(fn.node.name);
             }
+
             for (let param of fn.node.parameters) {
                 if (ts.isIdentifier(param.name)) {
                     symbols.push(param.name);
                 }
+
                 bindingIdentifiers(param.name, types);
             }
+
             for (let call of callsIn(fn)) {
                 callees.push(call.expression);
                 types.push(call);
             }
         }
+
         if (callees.length + symbols.length > 0) {
             let resolved = checker.getSymbolAtLocation([...callees, ...symbols]);
             let aliases: [ts.Symbol][] = [];
@@ -333,10 +362,12 @@ const buildCallGraph = (
                     aliases.push([sym]);
                 }
             }
+
             if (aliases.length > 0) {
                 checkers.batch(checker, 'getAliasedSymbol', aliases);
             }
         }
+
         if (types.length > 0) {
             checker.getTypeAtLocation(types);
         }
@@ -354,6 +385,7 @@ const buildCallGraph = (
                 fns.push(info);
             }
         }
+
         prefetch(fns);
     }
 
@@ -427,6 +459,7 @@ const buildCallGraph = (
         if (cached) {
             return cached;
         }
+
         let seen = new Set<string>();
         let out: FunctionInfo[] = [];
         for (let call of callsIn(fn)) {
@@ -437,6 +470,7 @@ const buildCallGraph = (
                 }
             }
         }
+
         calleesCache.set(fn.id, out);
         return out;
     }

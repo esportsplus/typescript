@@ -18,8 +18,10 @@ function isInsideTypeGuard(node: ESTree.Node): boolean {
 		if (isRuntimeFunction(current)) {
 			return current.returnType?.typeAnnotation.type === "TSTypePredicate";
 		}
+
 		current = current.parent;
 	}
+
 	return false;
 }
 

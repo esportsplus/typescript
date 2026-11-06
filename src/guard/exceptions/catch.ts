@@ -26,27 +26,33 @@ function dischargedKeys(
     if (tryEsc.top) {
         return new Set();
     }
+
     let allKeys = new Set(tryEsc.types.keys());
     let rethrows: ts.ThrowStatement[] = [];
     let find = (n: ts.Node): void => {
         if (isFunctionLike(n)) {
             return;
         }
+
         if (ts.isThrowStatement(n) && n.expression && isBindingRef(env, n.expression, bindSym)) {
             rethrows.push(n);
         }
+
         ts.forEachChild(n, find);
     };
+
     ts.forEachChild(cc.block, find);
     if (rethrows.length === 0) {
         return allKeys;
     }
+
     let rethrown = new Set<string>();
     for (let rt of rethrows) {
         let g = guardsFor(env, rt, cc.block, bindSym);
         if (g.unresolved || (g.positives.length === 0 && g.negatives.length === 0)) {
             return new Set();
         }
+
         for (let key of allKeys) {
             let c = env.typeTable.get(key) ?? resolveKeyType(env, key);
             // Untestable subtype: conservatively assume rethrown.
@@ -54,12 +60,14 @@ function dischargedKeys(
                 rethrown.add(key);
                 continue;
             }
+
             // `instanceof` is nominal, so sibling empty error classes (structurally equal) never discharge each other.
             if (g.positives.every((p) => isSubclassOf(c, p)) && g.negatives.every((neg) => !isSubclassOf(c, neg))) {
                 rethrown.add(key);
             }
         }
     }
+
     return new Set([...allKeys].filter((key) => !rethrown.has(key)));
 }
 
@@ -90,21 +98,25 @@ function guardsFor(
                 negatives.push(info.type);
             }
         }
+
         // `if (e instanceof Foo) return;` before a fall-through `throw e` peels Foo off, like an `else`.
         if (ts.isBlock(parent)) {
             for (let stmt of parent.statements) {
                 if (stmt === child) {
                     break;
                 }
+
                 let g = guardExit(env, stmt, bindSym);
                 if (g) {
                     (g.positive ? positives : negatives).push(g.type);
                 }
             }
         }
+
         child = parent;
         parent = parent.parent;
     }
+
     return { negatives, positives, unresolved };
 }
 
@@ -117,20 +129,25 @@ function parseInstanceof(
     if (ts.isParenthesizedExpression(expr)) {
         return parseInstanceof(env, expr.expression, bindSym);
     }
+
     if (ts.isPrefixUnaryExpression(expr) && expr.operator === ts.SyntaxKind.ExclamationToken) {
         let inner = parseInstanceof(env, expr.operand, bindSym);
         return inner ? { positive: !inner.positive, type: inner.type } : undefined;
     }
+
     if (!ts.isBinaryExpression(expr) || expr.operatorToken.kind !== ts.SyntaxKind.InstanceOfKeyword) {
         return undefined;
     }
+
     if (!isBindingRef(env, expr.left, bindSym)) {
         return undefined;
     }
+
     let rhsType = env.typeAt(expr.right);
     if (!rhsType) {
         return undefined;
     }
+
     let ctorSig = env.checker.getSignaturesOfType(rhsType, ts.SignatureKind.Construct)[0];
     let type = ctorSig ? (env.checker.getReturnTypeOfSignature(ctorSig) ?? rhsType) : rhsType;
     return { positive: true, type };
@@ -145,6 +162,7 @@ function guardExit(
     if (!ts.isIfStatement(stmt) || stmt.elseStatement || !exits(stmt.thenStatement)) {
         return undefined;
     }
+
     let info = parseInstanceof(env, stmt.expression, bindSym);
     return info ? { positive: !info.positive, type: info.type } : undefined;
 }
@@ -154,6 +172,7 @@ function exits(stmt: ts.Statement): boolean {
         let last = stmt.statements.at(-1);
         return last ? exits(last) : false;
     }
+
     return (
         ts.isReturnStatement(stmt) ||
         ts.isThrowStatement(stmt) ||
@@ -168,19 +187,23 @@ function resolveKeyType(env: Env, key: string): ts.Type | undefined {
     if (key === TOP_KEY) {
         return undefined;
     }
+
     let qname = key.slice(key.indexOf(':') + 1);
     let simple = qname.slice(qname.lastIndexOf('.') + 1);
     if (!/^[A-Za-z_$][\w$]*$/.test(simple)) {
         return undefined;
     }
+
     let sym = env.checker.resolveName(simple, ts.SymbolFlags.Type | ts.SymbolFlags.Value, env.fn.node, false);
     if (!sym) {
         return undefined;
     }
+
     let t = env.checker.getDeclaredTypeOfSymbol(sym);
     if (t) {
         env.typeTable.set(key, t);
     }
+
     return t;
 }
 
@@ -189,13 +212,16 @@ function isSubclassOf(c: ts.Type, base: ts.Type, seen = new Set<ts.Type>()): boo
     if (c === base) {
         return true;
     }
+
     let cs = c.getSymbol();
     if (cs && cs === base.getSymbol()) {
         return true;
     }
+
     if (seen.has(c)) {
         return false;
     }
+
     seen.add(c);
     return ((c as ts.InterfaceType).getBaseTypes() ?? []).some((b) => isSubclassOf(b, base, seen));
 }

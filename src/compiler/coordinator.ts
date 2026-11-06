@@ -90,9 +90,11 @@ function applyImports(code: string, layout: Layout, intents: ImportIntent[]): { 
             if (intent.add) {
                 (existing.add ??= []).push(...intent.add);
             }
+
             if (intent.namespace) {
                 existing.namespace = intent.namespace;
             }
+
             if (intent.remove) {
                 (existing.remove ??= []).push(...intent.remove);
             }

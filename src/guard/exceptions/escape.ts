@@ -23,30 +23,38 @@ const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): Exce
     if (cached) {
         return cached;
     }
+
     let acc = bottom();
     let visit = (n: ts.Node): void => {
         if (isFunctionLike(n)) {
             return;
         }
+
         if (ts.isTryStatement(n)) {
             acc = join(acc, tryEscape(env, n, binding));
             return;
         }
+
         if (ts.isThrowStatement(n)) {
             if (n.expression) {
                 if (!isBindingRef(env, n.expression, binding)) {
                     let thrown = valueOfType(env, env.typeAt(n.expression));
                     acc = join(acc, withOrigin(thrown, originOf(n, n.getSourceFile())));
                 }
+
                 ts.forEachChild(n.expression, visit);
             }
+
             return;
         }
+
         if (ts.isCallExpression(n) || ts.isNewExpression(n)) {
             acc = join(acc, callEscape(env, n));
         }
+
         ts.forEachChild(n, visit);
     };
+
     ts.forEachChild(node, visit);
     if (env.escapeCache) {
         let bindings = env.escapeCache.get(node);
@@ -54,8 +62,10 @@ const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): Exce
             bindings = new Map();
             env.escapeCache.set(node, bindings);
         }
+
         bindings.set(binding, acc);
     }
+
     return acc;
 };
 
@@ -65,10 +75,12 @@ function tryEscape(env: Env, node: ts.TryStatement, binding: ts.Symbol | undefin
         let { bindSym, rem } = catchRemainder(env, node.catchClause, result, binding);
         result = join(rem, escapeOf(env, node.catchClause.block, bindSym));
     }
+
     // A finally is never a sink: its escapes are added unconditionally.
     if (node.finallyBlock) {
         result = join(result, escapeOf(env, node.finallyBlock, binding));
     }
+
     return result;
 }
 
@@ -77,6 +89,7 @@ const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
     if (cached) {
         return cached;
     }
+
     detectParamCall(env, call);
     let res = env.resolveCall(call);
     let v = bottom();
@@ -87,6 +100,7 @@ const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
             v = joinFunctionArgs(env, res, i, v);
         }
     }
+
     if (res.overlay) {
         v = join(v, overlayValue(env, res, call));
     }
@@ -97,6 +111,7 @@ const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
             v = join(v, derived);
         }
     }
+
     // An unresolved callee stays effect-free: modeling it as an unknown throw would flag every
     // higher-order/dynamic call; callback parameters are covered by the callback-conditional summary.
     env.callCache?.set(call, v);
@@ -107,6 +122,7 @@ function joinFunctionArgs(env: Env, res: CalleeResolution, index: number, v: Exc
     for (let f of res.functionArgs.get(index) ?? []) {
         v = join(v, env.summaryOf(f).value);
     }
+
     return v;
 }
 
@@ -115,6 +131,7 @@ function deriveForCall(env: Env, call: CallLike): ExceptionsValue | undefined {
     if (!info) {
         return undefined;
     }
+
     let summary = deriveThrows(env.throwIndex, {
         awaited: ts.isCallExpression(call) && isAwaited(call),
         exportName: info.exportName,
@@ -125,14 +142,17 @@ function deriveForCall(env: Env, call: CallLike): ExceptionsValue | undefined {
     if (!summary) {
         return undefined;
     }
+
     let v = bottom();
     for (let [cls, origins] of summary.classes) {
         let cv = namedValue(env, cls, call);
         for (let origin of origins) {
             cv = withOrigin(cv, origin);
         }
+
         v = join(v, cv);
     }
+
     return v;
 }
 
@@ -142,10 +162,12 @@ function importInfoForCall(env: Env, call: CallLike): ImportInfo | undefined {
     if (ts.isIdentifier(callee)) {
         return imports.get(callee.text);
     }
+
     if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)) {
         let imported = imports.get(callee.expression.text);
         return imported?.isNamespace ? { ...imported, exportName: callee.name.text } : undefined;
     }
+
     return undefined;
 }
 
@@ -159,6 +181,7 @@ function overlayValue(env: Env, res: CalleeResolution, call: CallLike): Exceptio
             }
         }
     }
+
     if (Array.isArray(entry.exceptionsFromCallbacks)) {
         for (let i of entry.exceptionsFromCallbacks) {
             if (typeof i === 'number') {
@@ -166,6 +189,7 @@ function overlayValue(env: Env, res: CalleeResolution, call: CallLike): Exceptio
             }
         }
     }
+
     return v;
 }
 
@@ -180,6 +204,7 @@ function detectParamCall(env: Env, call: CallLike): void {
     if (!ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) {
         return;
     }
+
     let sym = env.checker.getSymbolAtLocation(call.expression);
     let idx = sym ? env.paramSymbols.get(sym) : undefined;
     if (idx !== undefined) {

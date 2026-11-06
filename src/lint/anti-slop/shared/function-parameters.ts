@@ -15,12 +15,15 @@ export const functionParameterTypeAnnotation = (
 	if (parameter.type === "TSParameterProperty") {
 		return functionParameterTypeAnnotation(parameter.parameter);
 	}
+
 	if (parameter.type === "RestElement") {
 		return parameter.typeAnnotation ?? functionParameterTypeAnnotation(parameter.argument);
 	}
+
 	if (parameter.type === "AssignmentPattern") {
 		return parameter.typeAnnotation ?? functionParameterTypeAnnotation(parameter.left);
 	}
+
 	return parameter.typeAnnotation;
 };
 
@@ -32,12 +35,15 @@ export const functionParameterBindingName = (
 	if (parameter.type === "TSParameterProperty") {
 		return functionParameterBindingName(parameter.parameter, sourceCode);
 	}
+
 	if (parameter.type === "AssignmentPattern") {
 		return functionParameterBindingName(parameter.left, sourceCode);
 	}
+
 	if (parameter.type === "RestElement") {
 		return functionParameterBindingName(parameter.argument, sourceCode);
 	}
+
 	if (parameter.type === "Identifier") return parameter.name;
 
 	let sourceText = sourceCode.getText(parameter);

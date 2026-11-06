@@ -30,6 +30,7 @@ function unwrapExpression(expression: ESTree.Expression): ESTree.Expression {
 	) {
 		current = current.expression;
 	}
+
 	return current;
 }
 
@@ -67,6 +68,7 @@ function hasKnownEvidence(
 	) {
 		return false;
 	}
+
 	visitedVariables.add(variable);
 	return hasKnownEvidence(sourceCode, declarator.init, visitedVariables);
 }
@@ -94,9 +96,11 @@ function localFunctionForCall(
 	if (definition.type === "FunctionName" && isFunctionExpression(definition.node)) {
 		return definition.node;
 	}
+
 	if (definition.type !== "Variable" || definition.node.type !== "VariableDeclarator") {
 		return null;
 	}
+
 	let initializer = definition.node.init;
 	if (initializer === null) return null;
 	let unwrappedInitializer = unwrapExpression(initializer);
@@ -116,9 +120,11 @@ function variableTypeAnnotation(
 	) {
 		return definition.node.id.typeAnnotation ?? null;
 	}
+
 	if (definition.type !== "Parameter" || !isFunctionExpression(definition.node)) {
 		return null;
 	}
+
 	let parameter = definition.node.params.find(
 		(candidate) =>
 			functionParameterBindingName(candidate, sourceCode) === variable.name,
@@ -147,9 +153,11 @@ function hasKnownCallArgumentEvidence(
 			visitedVariables,
 		);
 	}
+
 	if (expression.type === "TSAsExpression" || expression.type === "TSTypeAssertion") {
 		return hasInformativeType(expression.typeAnnotation, environment);
 	}
+
 	if (expression.type === "TSSatisfiesExpression") {
 		return hasKnownCallArgumentEvidence(
 			sourceCode,
@@ -158,11 +166,13 @@ function hasKnownCallArgumentEvidence(
 			visitedVariables,
 		);
 	}
+
 	if (expression.type === "CallExpression") {
 		let owner = localFunctionForCall(sourceCode, expression.callee);
 		let returnType = owner?.returnType?.typeAnnotation;
 		return returnType !== undefined && hasInformativeType(returnType, environment);
 	}
+
 	if (expression.type !== "Identifier") return isKnownEvidenceExpression(expression);
 	let variable = resolveVariable(sourceCode, expression);
 	if (variable === null || visitedVariables.has(variable)) return false;
@@ -170,6 +180,7 @@ function hasKnownCallArgumentEvidence(
 	if (annotation !== null) {
 		return hasInformativeType(annotation.typeAnnotation, environment);
 	}
+
 	let declarator = variableDeclarator(variable);
 	if (
 		declarator === null ||
@@ -178,6 +189,7 @@ function hasKnownCallArgumentEvidence(
 	) {
 		return false;
 	}
+
 	visitedVariables.add(variable);
 	return hasKnownCallArgumentEvidence(
 		sourceCode,
@@ -195,6 +207,7 @@ function typePredicateSubjectIndex(
 	if (predicate?.type !== "TSTypePredicate" || predicate.parameterName.type !== "Identifier") {
 		return null;
 	}
+
 	let predicateParameterName = predicate.parameterName.name;
 	let index = owner.params.findIndex(
 		(parameter) =>
@@ -222,6 +235,7 @@ function enclosingFunction(node: ESTree.Node): FunctionExpression | null {
 	) {
 		current = current.parent;
 	}
+
 	return current;
 }
 
@@ -281,6 +295,7 @@ export const noKnownValueWideningRule = defineRule({
 			) {
 				return;
 			}
+
 			if (!hasKnownEvidence(context.sourceCode, expression)) return;
 			context.report({
 				node: expression,
@@ -345,6 +360,7 @@ export const noKnownValueWideningRule = defineRule({
 				if (parameter === undefined || argument === undefined || argument.type === "SpreadElement") {
 					return;
 				}
+
 				let parameterAnnotation = functionParameterTypeAnnotation(parameter);
 				if (
 					parameterAnnotation === null ||
@@ -353,6 +369,7 @@ export const noKnownValueWideningRule = defineRule({
 				) {
 					return;
 				}
+
 				if (
 					!hasKnownCallArgumentEvidence(
 						context.sourceCode,
@@ -362,6 +379,7 @@ export const noKnownValueWideningRule = defineRule({
 				) {
 					return;
 				}
+
 				context.report({
 					node: argument,
 					messageId: "widening",

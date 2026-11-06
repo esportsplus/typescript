@@ -45,6 +45,7 @@ export const analyzeFixture = (
             fs.mkdirSync(path.dirname(target), { recursive: true });
             fs.writeFileSync(target, text);
         }
+
         let built = buildProgram(path.join(dir, "tsconfig.json"));
         try {
             let config = configFromObject(

@@ -27,10 +27,12 @@ function isTestFrameworkObject(
   if (variable === null || variable.defs.length === 0) {
     return expression.name === "vi" || expression.name === "jest";
   }
+
   return variable.defs.some((definition) => {
     if (definition.type !== "ImportBinding" || definition.parent?.type !== "ImportDeclaration") {
       return false;
     }
+
     let source = definition.parent.source.value;
     let name = importedName(definition.node);
     return (source === "vitest" && name === "vi") || (source === "@jest/globals" && name === "jest");

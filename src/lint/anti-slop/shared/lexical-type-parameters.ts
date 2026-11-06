@@ -24,6 +24,7 @@ function collectInferTypeParameterNames(
 			collectInferTypeParameterNames(value, visitorKeys, names);
 			continue;
 		}
+
 		if (!Array.isArray(value)) continue;
 		for (let child of value.filter(isNode)) {
 			collectInferTypeParameterNames(child, visitorKeys, names);
@@ -45,17 +46,21 @@ export const lexicalTypeParameterNames = (
 				names.add(parameter.name.name);
 			}
 		}
+
 		if (
 			current.type === "TSMappedType" &&
 			(descendant === current.nameType || descendant === current.typeAnnotation)
 		) {
 			names.add(current.key.name);
 		}
+
 		if (current.type === "TSConditionalType" && descendant === current.trueType) {
 			collectInferTypeParameterNames(current.extendsType, visitorKeys, names);
 		}
+
 		descendant = current;
 		current = current.parent;
 	}
+
 	return names;
 };

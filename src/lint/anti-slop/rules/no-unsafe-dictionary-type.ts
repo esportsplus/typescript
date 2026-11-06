@@ -64,6 +64,7 @@ function isInsideTypeAliasDeclaration(node: ESTree.Node): boolean {
 		if (current.type === "TSTypeAliasDeclaration") return true;
 		current = current.parent;
 	}
+
 	return false;
 }
 
@@ -85,6 +86,7 @@ function isInsideTypeParameterConstraint(node: ESTree.TSType): boolean {
 		child = parent;
 		parent = child.parent;
 	}
+
 	return false;
 }
 
@@ -98,6 +100,7 @@ function shouldReportType(node: ESTree.TSType, environment: TypeEnvironment): bo
 			return false;
 		current = current.parent;
 	}
+
 	return true;
 }
 
@@ -119,6 +122,7 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 		let report = (node: ESTree.Node, value: string) => {
 			context.report({ node, messageId: "unsafeDictionary", data: { value } });
 		};
+
 		let reportIfUnsafe = (node: ESTree.TSType) => {
 			if (environment === null || !shouldReportType(node, environment)) return;
 			// shouldReportType returns true only for a type it classified as an unsafe dictionary

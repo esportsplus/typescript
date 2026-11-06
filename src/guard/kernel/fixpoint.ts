@@ -18,11 +18,13 @@ function setsEqual(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
     if (a.size !== b.size) {
         return false;
     }
+
     for (let x of a) {
         if (!b.has(x)) {
             return false;
         }
     }
+
     return true;
 }
 
@@ -60,6 +62,7 @@ function tarjanSccs(
         if (index.has(start.id)) {
             continue;
         }
+
         let work: Frame[] = [open(start)];
         while (work.length > 0) {
             let frame = work[work.length - 1]!;
@@ -77,8 +80,10 @@ function tarjanSccs(
                         Math.min(low.get(node.id)!, index.get(w.id)!),
                     );
                 }
+
                 continue;
             }
+
             // All successors visited: if `node` roots an SCC, pop it off the stack.
             if (low.get(node.id) === index.get(node.id)) {
                 let component: FunctionInfo[] = [];
@@ -90,8 +95,10 @@ function tarjanSccs(
                         break;
                     }
                 }
+
                 sccs.push(component);
             }
+
             work.pop();
             let parent = work[work.length - 1];
             if (parent) {
@@ -102,6 +109,7 @@ function tarjanSccs(
             }
         }
     }
+
     return sccs;
 }
 
@@ -147,6 +155,7 @@ const runChannel = <V>(
         for (let fn of scc) {
             summaries.set(fn.id, bottomSummary());
         }
+
         if (
             scc.length === 1 &&
             !calleesOf(scc[0]!).some((callee) => callee.id === scc[0]!.id)
@@ -156,6 +165,7 @@ const runChannel = <V>(
             summaries.set(fn.id, channel.transfer(makeTransferContext(fn)));
             continue;
         }
+
         let round = 0;
         for (;;) {
             round += 1;
@@ -181,9 +191,11 @@ const runChannel = <V>(
                     changed = true;
                 }
             }
+
             if (!changed) {
                 break;
             }
+
             if (round >= MAX_ROUNDS) {
                 // Backstop hit: accept the current (widened) values rather than loop.
                 break;
@@ -230,6 +242,7 @@ const runChannel = <V>(
             if (seen.has(key)) {
                 continue;
             }
+
             seen.add(key);
             diagnostics.push(d);
         }

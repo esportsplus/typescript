@@ -33,6 +33,7 @@ const declaredExceptions = (
             if (t) value = join(value, refsToValue(typeRef(checker, t)));
             continue;
         }
+
         // `@throws Foo` — take the first identifier-ish token from the comment; we
         // have no node to resolve, so use the name as both key and display.
         let text =
@@ -42,6 +43,7 @@ const declaredExceptions = (
         let bare = (text ?? '').trim().split(/[\s,|]+/)[0];
         if (bare) value = join(value, single(bare, bare));
     }
+
     return { declared, value };
 };
 

@@ -11,5 +11,6 @@ export const resolveVariable = (
 		if (variable !== undefined) return variable;
 		scope = scope.upper;
 	}
+
 	return null;
 };

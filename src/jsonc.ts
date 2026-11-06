@@ -68,6 +68,7 @@ const stripJsonc = (text: string): string => {
         if (char === ',') {
             commas.push(stripped.length);
         }
+
         stripped += char;
     }
 
@@ -77,11 +78,13 @@ const stripJsonc = (text: string): string => {
         while (next < stripped.length && /\s/.test(stripped[next]!)) {
             next++;
         }
+
         if (stripped[next] === ']' || stripped[next] === '}') {
             result += stripped.slice(start, comma);
             start = comma + 1;
         }
     }
+
     return result + stripped.slice(start);
 };
 

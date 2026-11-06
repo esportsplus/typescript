@@ -86,16 +86,20 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
                 if (!sf.fileName.endsWith("/a.ts") && !sf.fileName.endsWith("\\a.ts")) {
                     continue;
                 }
+
                 let visit = (node: ts.Node): void => {
                     if (ts.isNewExpression(node)) {
                         let s = checker.getSymbolAtLocation(node.expression);
                         if (s && s.flags & ts.SymbolFlags.Alias) {
                             s = checker.getAliasedSymbol(s);
                         }
+
                         sym = s ?? sym;
                     }
+
                     ts.forEachChild(node, visit);
                 };
+
                 ts.forEachChild(sf, visit);
             }
 

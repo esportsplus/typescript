@@ -145,6 +145,7 @@ function isMinified(text: string): boolean {
             lines += 1;
         }
     }
+
     return text.length / lines > MAX_AVG_LINE;
 }
 
@@ -228,13 +229,16 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     catch {
         return undefined;
     }
+
     let cached = index.parsed.get(realpath);
     if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
         return cached;
     }
+
     if (cached) {
         index.summaries.clear();
     }
+
     let text = '';
     try {
         text = stat.size <= MAX_FILE_BYTES ? NodeFS.readFileSync(realpath, 'utf8') : '';
@@ -242,6 +246,7 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     catch {
         text = '';
     }
+
     let sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null;
     let parsed: ParsedFile = {
         fileIndex: sourceFile ? indexFile(sourceFile) : null,
@@ -252,12 +257,14 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     index.parsed.set(realpath, parsed);
     return parsed;
 }
+
 // The concrete error class a `throw` produces: the named global constructor, or
 // `Error` for everything else. Never TOP.
 function classifyThrow(expr: ts.Expression | undefined): string {
     if (!expr) {
         return 'Error';
     }
+
     let value = unwrap(expr);
     if (
         ts.isNewExpression(value) &&
@@ -266,6 +273,7 @@ function classifyThrow(expr: ts.Expression | undefined): string {
     ) {
         return value.expression.text;
     }
+
     return 'Error';
 }
 
@@ -281,6 +289,7 @@ function requireSpecifier(expr: ts.Expression | undefined): string | undefined {
     if (!expr || !ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression) || expr.expression.text !== 'require') {
         return undefined;
     }
+
     let arg = expr.arguments[0];
     return arg && ts.isStringLiteral(arg) ? arg.text : undefined;
 }
@@ -290,9 +299,11 @@ function targetOf(expr: ts.Expression, fns: Map<string, ts.Node>, classes: Map<s
     if (isFunctionLike(value)) {
         return value;
     }
+
     if (ts.isIdentifier(value)) {
         return fns.get(value.text) ?? classes.get(value.text);
     }
+
     return undefined;
 }
 
@@ -316,6 +327,7 @@ function collectDeclarations(
                 if (fn && ts.isIdentifier(declaration.name)) {
                     fns.set(declaration.name.text, fn);
                 }
+
                 let specifier = requireSpecifier(declaration.initializer);
                 if (specifier && ts.isIdentifier(declaration.name)) {
                     namespaces.set(declaration.name.text, specifier);
@@ -339,6 +351,7 @@ function collectDeclarations(
             if (clause.name) {
                 imports.set(clause.name.text, { exportName: 'default', specifier });
             }
+
             if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
                 namespaces.set(clause.namedBindings.name.text, specifier);
             }
@@ -365,6 +378,7 @@ function collectExports(
             exportsByName.set(name, target);
         }
     };
+
     for (let statement of sourceFile.statements) {
         let exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
         let defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
@@ -399,6 +413,7 @@ function collectExports(
             reexportAll = collectCjsExport(statement.expression, add) ?? reexportAll;
         }
     }
+
     return reexportAll;
 }
 
@@ -410,26 +425,32 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
     if (!ts.isPropertyAccessExpression(left)) {
         return undefined;
     }
+
     if (ts.isIdentifier(left.expression) && left.expression.text === 'exports') {
         add(left.name.text, assign.right);
         return undefined;
     }
+
     if (ts.isPropertyAccessExpression(left.expression) && ts.isIdentifier(left.expression.expression) && left.expression.expression.text === 'module' && left.expression.name.text === 'exports') {
         add(left.name.text, assign.right);
         return undefined;
     }
+
     if (!ts.isIdentifier(left.expression) || left.expression.text !== 'module' || left.name.text !== 'exports') {
         return undefined;
     }
+
     let required = requireSpecifier(assign.right);
     if (required) {
         return required;
     }
+
     let value = unwrap(assign.right);
     if (!ts.isObjectLiteralExpression(value)) {
         add('default', assign.right);
         return undefined;
     }
+
     for (let property of value.properties) {
         if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) {
             add(property.name.text, property.initializer);
@@ -438,6 +459,7 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
             add(property.name.text, property.name as ts.Expression);
         }
     }
+
     return undefined;
 }
 
@@ -466,20 +488,24 @@ function locateExport(
     if (seen.has(key)) {
         return undefined;
     }
+
     let parsed = parseFile(index, realpath);
     if (!parsed?.sourceFile || !parsed.fileIndex) {
         return undefined;
     }
+
     let target = parsed.fileIndex.exportsByName.get(exportName);
     if (target) {
         return { fileIndex: parsed.fileIndex, realpath, sourceFile: parsed.sourceFile, target };
     }
+
     let redirect =
         parsed.fileIndex.reexports.get(exportName) ??
         (parsed.fileIndex.reexportAll ? { exportName, specifier: parsed.fileIndex.reexportAll } : undefined);
     if (!redirect) {
         return undefined;
     }
+
     let next = resolveBackingJs(realpath, redirect.specifier);
     return next ? locateExport(index, next, redirect.exportName, new Set(seen).add(key)) : undefined;
 }
@@ -493,14 +519,17 @@ function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: s
             return member;
         }
     }
+
     let name = (classNode as { name?: ts.Node }).name;
     if (!name || !ts.isIdentifier(name)) {
         return undefined;
     }
+
     for (let statement of sourceFile.statements) {
         if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression) || statement.expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
             continue;
         }
+
         let left = statement.expression.left;
         if (
             ts.isPropertyAccessExpression(left) &&
@@ -516,6 +545,7 @@ function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: s
             }
         }
     }
+
     return undefined;
 }
 
@@ -527,17 +557,21 @@ function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileInde
         if (!binding) {
             return undefined;
         }
+
         let next = resolveBackingJs(realpath, binding.specifier);
         return next ? locateExport(index, next, binding.exportName) : undefined;
     }
+
     if (ts.isPropertyAccessExpression(call.expression) && ts.isIdentifier(call.expression.expression)) {
         let specifier = fileIndex.namespaces.get(call.expression.expression.text);
         if (!specifier) {
             return undefined;
         }
+
         let next = resolveBackingJs(realpath, specifier);
         return next ? locateExport(index, next, call.expression.name.text) : undefined;
     }
+
     return undefined;
 }
 // Reachable-throw computation
@@ -549,6 +583,7 @@ function mergeClasses(into: Map<string, ExceptionOrigin[]>, from: Map<string, Ex
             into.set(name, origins.slice(0, ORIGIN_CAP));
             continue;
         }
+
         for (let origin of origins) {
             if (existing.length < ORIGIN_CAP && !existing.some((candidate) => candidate.pos === origin.pos && candidate.fileName === origin.fileName)) {
                 existing.push(origin);
@@ -575,18 +610,21 @@ function computeEscaping(
     if (!body || depth <= 0 || chain.has(functionNode)) {
         return classes;
     }
+
     let nextChain = new Set(chain).add(functionNode);
 
     let visit = (node: ts.Node): void => {
         if (node !== functionNode && isFunctionLike(node)) {
             return;
         }
+
         if (ts.isThrowStatement(node)) {
             let name = classifyThrow(node.expression);
             let origins = classes.get(name) ?? [];
             if (origins.length < ORIGIN_CAP) {
                 origins.push(originOf(node, sourceFile, realpath));
             }
+
             classes.set(name, origins);
         }
         else if (ts.isCallExpression(node)) {
@@ -603,12 +641,15 @@ function computeEscaping(
                     targetIndex = imported.fileIndex;
                 }
             }
+
             if (target && !(hasModifier(target, ts.SyntaxKind.AsyncKeyword) && !isAwaited(node))) {
                 mergeClasses(classes, computeEscaping(index, targetPath, targetSource, targetIndex, target, depth - 1, nextChain));
             }
         }
+
         ts.forEachChild(node, visit);
     };
+
     ts.forEachChild(body, visit);
     return classes;
 }
@@ -619,14 +660,17 @@ function computeSummary(index: ThrowIndex, realpath: string, exportName: string,
     if (!located) {
         return null;
     }
+
     let target = located.target;
     if (memberName) {
         let method = findMethod(located.sourceFile, target, memberName);
         if (!method) {
             return null;
         }
+
         target = method;
     }
+
     return {
         async: hasModifier(target, ts.SyntaxKind.AsyncKeyword),
         classes: computeEscaping(index, located.realpath, located.sourceFile, located.fileIndex, target, MAX_DEPTH, new Set()),
@@ -648,6 +692,7 @@ const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary |
     if (!realpath) {
         return undefined;
     }
+
     // Parse up-front so a changed file invalidates stale summaries before the
     // summary cache is consulted.
     parseFile(index, realpath);
@@ -657,9 +702,11 @@ const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary |
         cached = computeSummary(index, realpath, params.exportName, params.memberName);
         index.summaries.set(key, cached);
     }
+
     if (!cached || (cached.async && !params.awaited) || cached.classes.size === 0) {
         return undefined;
     }
+
     return { classes: cached.classes };
 };
 

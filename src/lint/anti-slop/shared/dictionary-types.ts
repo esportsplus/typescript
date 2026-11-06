@@ -107,6 +107,7 @@ function unwrapTransparentType(type: ESTree.TSType): ESTree.TSType {
 	) {
 		current = current.typeAnnotation;
 	}
+
 	return current;
 }
 
@@ -169,6 +170,7 @@ function aliasSubstitution(
 		if (argument === null || argument === undefined) return null;
 		next.set(parameter.name.name, resolvedSubstitutionArgument(argument, next));
 	}
+
 	return next;
 }
 
@@ -191,6 +193,7 @@ function unsafeDirectValue(
 			? "union"
 			: null;
 	}
+
 	if (unwrapped.type === "TSIntersectionType") {
 		let unsafeMembers = unwrapped.types.map((member) =>
 			unsafeDirectValue(member, environment, substitutions, resolvingAliases),
@@ -200,6 +203,7 @@ function unsafeDirectValue(
 			? unsafeMembers[0]
 			: null;
 	}
+
 	if (unwrapped.type !== "TSTypeReference") return null;
 	let name = typeReferenceName(unwrapped);
 	if (name === null) return null;
@@ -209,16 +213,19 @@ function unsafeDirectValue(
 			? null
 			: unsafeDirectValue(wrapped, environment, substitutions, resolvingAliases);
 	}
+
 	let substitution = substitutions.get(name);
 	if (substitution !== undefined) {
 		return isUnappliedReferenceTo(substitution, name)
 			? null
 			: unsafeDirectValue(substitution, environment, substitutions, resolvingAliases);
 	}
+
 	let interfaceDeclarations = environment.interfaces.get(name);
 	if (interfaceDeclarations !== undefined) {
 		return isEffectivelyEmptyInterface(interfaceDeclarations) ? "empty-object" : null;
 	}
+
 	let alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (alias === null || resolvingAliases.has(name)) return null;
 	let nextSubstitutions = aliasSubstitution(alias, unwrapped, substitutions);
@@ -313,6 +320,7 @@ export const classifyUnsafeDictionary = (
 		);
 		if (unsafeValue !== null) return { kind: "unsafe-dictionary", unsafeValue };
 	}
+
 	return null;
 };
 
@@ -330,6 +338,7 @@ export const classifyWideningTarget = (
 				? { kind: "anonymous object" }
 				: null;
 	}
+
 	if (unwrapped.type === "TSMappedType") return { kind: "open dictionary" };
 	if (unwrapped.type !== "TSTypeReference") return null;
 	let name = typeReferenceName(unwrapped);
@@ -338,11 +347,13 @@ export const classifyWideningTarget = (
 		let wrapped = unwrapped.typeArguments?.params[0];
 		return wrapped === undefined ? null : classifyWideningTarget(wrapped, environment);
 	}
+
 	if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
 		return hasBroadRecordKey(unwrapped, environment, new Map())
 			? { kind: "open dictionary" }
 			: null;
 	}
+
 	let alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (alias === null) return null;
 	if ((alias.typeParameters?.params.length ?? 0) > 0) {
@@ -358,6 +369,7 @@ export const classifyWideningTarget = (
 					);
 		return resolved?.kind === "open dictionary" ? { kind: "generic container" } : null;
 	}
+
 	// Without type parameters there is nothing to substitute
 	return classifyAliasBroadTarget(alias.typeAnnotation, environment, new Map(), new Set([name]));
 };
@@ -385,11 +397,13 @@ function isBroadMappedKey(
 	) {
 		return true;
 	}
+
 	if (unwrapped.type === "TSUnionType") {
 		return unwrapped.types.some((member) =>
 			isBroadMappedKey(member, environment, substitutions, visitedAliases),
 		);
 	}
+
 	if (unwrapped.type !== "TSTypeReference") return false;
 	let name = typeReferenceName(unwrapped);
 	if (name === null) return false;
@@ -397,6 +411,7 @@ function isBroadMappedKey(
 	if (substitution !== undefined && !isUnappliedReferenceTo(substitution, name)) {
 		return isBroadMappedKey(substitution, environment, substitutions, visitedAliases);
 	}
+
 	if (name === "PropertyKey" && isBuiltIn(name, unwrapped, environment)) return true;
 	let alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (
@@ -406,6 +421,7 @@ function isBroadMappedKey(
 	) {
 		return false;
 	}
+
 	let nextVisited = new Set(visitedAliases);
 	nextVisited.add(name);
 	return isBroadMappedKey(alias.typeAnnotation, environment, substitutions, nextVisited);
@@ -425,11 +441,13 @@ function classifyAliasBroadTarget(
 			? { kind: "open dictionary" }
 			: null;
 	}
+
 	if (unwrapped.type === "TSMappedType") {
 		return isBroadMappedKey(unwrapped.constraint, environment, substitutions)
 			? { kind: "open dictionary" }
 			: null;
 	}
+
 	if (unwrapped.type !== "TSTypeReference") return null;
 	let name = typeReferenceName(unwrapped);
 	if (name === null) return null;
@@ -444,17 +462,20 @@ function classifyAliasBroadTarget(
 					resolvingAliases,
 				);
 	}
+
 	if (TRANSPARENT_WRAPPERS.has(name) && isBuiltIn(name, unwrapped, environment)) {
 		let wrapped = unwrapped.typeArguments?.params[0];
 		return wrapped === undefined
 			? null
 			: classifyAliasBroadTarget(wrapped, environment, substitutions, resolvingAliases);
 	}
+
 	if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
 		return hasBroadRecordKey(unwrapped, environment, substitutions)
 			? { kind: "open dictionary" }
 			: null;
 	}
+
 	let alias = visibleTypeAlias(name, unwrapped, environment.typeAliases);
 	if (alias === null || resolvingAliases.has(name)) return null;
 	let nextSubstitutions = aliasSubstitution(alias, unwrapped, substitutions);
@@ -480,6 +501,7 @@ export const isKnownEvidenceExpression = (expression: ESTree.Expression): boolea
 	) {
 		current = current.expression;
 	}
+
 	if (current.type === "ObjectExpression") return true;
 	return (
 		current.type === "ArrayExpression" ||

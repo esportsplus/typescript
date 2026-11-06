@@ -88,15 +88,18 @@ const valueOfType = (env: Env, type: ts.Type | undefined): ExceptionsValue => {
     if (!type) {
         return v;
     }
+
     for (let t of constituents(type)) {
         let r = refOfType(env.checker, t);
         if (r.top) {
             v = join(v, top());
             continue;
         }
+
         env.typeTable.set(r.key, t);
         v = join(v, single(r.key, r.display));
     }
+
     return v;
 };
 

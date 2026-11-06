@@ -40,6 +40,7 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
             if (imports) {
                 return imports;
             }
+
             imports = new Map();
             importIndex.set(sf, imports);
             for (let statement of sf.statements) {
@@ -50,17 +51,21 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
                 ) {
                     continue;
                 }
+
                 let specifier = statement.moduleSpecifier.text;
                 if (specifier.startsWith('.') || specifier.startsWith('/')) {
                     continue;
                 }
+
                 let add = (local: string, exportName: string, isNamespace: boolean): void => {
                     imports.set(local, { exportName, isNamespace, memberName: undefined, specifier });
                 };
+
                 let { name, namedBindings } = statement.importClause;
                 if (name) {
                     add(name.text, 'default', false);
                 }
+
                 if (namedBindings && ts.isNamedImports(namedBindings)) {
                     for (let element of namedBindings.elements) {
                         add(element.name.text, (element.propertyName ?? element.name).text, false);
@@ -70,6 +75,7 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
                     add(namedBindings.name.text, '', true);
                 }
             }
+
             return imports;
         },
         namedTypeAt: (checker, name, location) => {
@@ -79,9 +85,11 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
                 names = new Map();
                 namedTypeCache.set(sf, names);
             }
+
             if (names.has(name)) {
                 return names.get(name);
             }
+
             let sym = checker.resolveName(name, ts.SymbolFlags.Type, location, false);
             let type = sym ? checker.getDeclaredTypeOfSymbol(sym) : undefined;
             names.set(name, type);
@@ -92,6 +100,7 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
             if (typeCache.has(node)) {
                 return typeCache.get(node);
             }
+
             let type = checker.getTypeAtLocation(node);
             typeCache.set(node, type);
             return type;
@@ -101,6 +110,7 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
         if (unhandledCache) {
             return unhandledCache;
         }
+
         let roots = ctx.roots();
         let origins = new Set<string>();
         for (let r of roots) {
@@ -108,9 +118,11 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
                 origins.add(originKey(o));
             }
         }
+
         unhandledCache = { active: roots.length > 0, origins };
         return unhandledCache;
     };
+
     return {
         bottom,
         diagnose(ctx: DiagnoseContext<ExceptionsValue>): ReadonlyArray<Diagnostic> {
@@ -133,11 +145,13 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
                     });
                 }
             }
+
             if (body) {
                 checkErrorCause(body, out);
                 checkSwallow(env, body, out);
                 walkDiagnostics(env, ctx, body, undefined, undefined, out);
             }
+
             return out;
         },
         equals,
@@ -151,6 +165,7 @@ const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValu
             if (decl.declared) {
                 value = decl.value;
             }
+
             return { fromCallbacks: env.fromCallbacks, value };
         },
         widen,

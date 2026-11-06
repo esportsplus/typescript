@@ -51,11 +51,13 @@ export const buildAnalysis = (
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, text);
     }
+
     for (let [rel, text] of Object.entries(opts.files ?? {})) {
         let target = path.join(dir, rel);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, text);
     }
+
     let built = buildProgram(path.join(dir, "tsconfig.json"));
     let overlays = loadOverlays();
     let graph = buildCallGraph(built.program, built.checker, overlays);
@@ -70,6 +72,7 @@ export const buildAnalysis = (
             if (disposed) {
                 return;
             }
+
             disposed = true;
             built.dispose();
             fs.rmSync(dir, { force: true, recursive: true });

@@ -54,6 +54,7 @@ function enclosingTypeScope(node: ESTree.Node): TypeScope {
 			return current;
 		}
 	}
+
 	return current;
 }
 
@@ -64,6 +65,7 @@ function declaredTypeBinding(node: ESTree.Node): {
 	if (node.type === "TSTypeAliasDeclaration") {
 		return { alias: node, name: node.id.name };
 	}
+
 	if (
 		node.type === "TSInterfaceDeclaration" ||
 		node.type === "TSEnumDeclaration" ||
@@ -72,6 +74,7 @@ function declaredTypeBinding(node: ESTree.Node): {
 	) {
 		return node.id === null ? null : { alias: null, name: node.id.name };
 	}
+
 	if (
 		node.type === "ImportSpecifier" ||
 		node.type === "ImportDefaultSpecifier" ||
@@ -79,6 +82,7 @@ function declaredTypeBinding(node: ESTree.Node): {
 	) {
 		return { alias: null, name: node.local.name };
 	}
+
 	return null;
 }
 
@@ -104,6 +108,7 @@ function collectTypeBindings(
 			collectTypeBindings(value, visitorKeys, bindingsByName, aliases);
 			continue;
 		}
+
 		if (!Array.isArray(value)) continue;
 		for (let child of value) {
 			if (isNode(child)) {
@@ -136,6 +141,7 @@ function ancestorDistance(ancestor: ESTree.Node, node: ESTree.Node): number | nu
 		current = current.parent;
 		distance += 1;
 	}
+
 	return null;
 }
 
@@ -154,9 +160,11 @@ function nearestTypeBindings(
 			nearest.push(candidate);
 			continue;
 		}
+
 		nearestDistance = distance;
 		nearest = [candidate];
 	}
+
 	return nearest;
 }
 
@@ -205,6 +213,7 @@ function aliasSubstitutions(
 			substitutions: new Map(argumentSubstitutions),
 		});
 	}
+
 	return next;
 }
 
@@ -230,6 +239,7 @@ export const resolvedTypeMatches = (
 						resolvingAliases,
 					);
 				}
+
 				let alias = visibleTypeAlias(name, current, environment);
 				if (alias !== null && !resolvingAliases.has(alias)) {
 					let nextSubstitutions = aliasSubstitutions(alias, current, substitutions);
@@ -241,6 +251,7 @@ export const resolvedTypeMatches = (
 				}
 			}
 		}
+
 		return matcher(current, (child) =>
 			evaluate(child, substitutions, resolvingAliases),
 		);

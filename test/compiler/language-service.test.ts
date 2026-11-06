@@ -43,6 +43,7 @@ describe('language-service', () => {
             if (path.dirname(path.resolve(directory)) !== path.resolve(root, 'test')) {
                 throw new Error('@esportsplus/typescript: Fixture escaped the test directory');
             }
+
             fs.rmSync(directory, { force: true, recursive: true });
         });
 
@@ -453,6 +454,7 @@ describe('language-service', () => {
                 expect(drive).toBeDefined();
                 directory = drive + ':' + directory;
             }
+
             expect(languageService.findConfig(directory)).toBeNull();
         });
     });

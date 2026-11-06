@@ -129,6 +129,7 @@ const readGuardConfig = (tsconfigPath: string): Record<string, unknown> | undefi
         if (!isPlainObject(own)) {
             return inherited;
         }
+
         return inherited === undefined
             ? own
             : deepMerge(inherited, own) as Record<string, unknown>;

@@ -60,6 +60,7 @@ function prefetchOperands(checker: ts.TypeChecker, sf: ts.SourceFile): void {
             out.push(e);
         }
     };
+
     let visit = (n: ts.Node): void => {
         if (isCallLike(n)) {
             for (let arg of n.arguments ?? []) {

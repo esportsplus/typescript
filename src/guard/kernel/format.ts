@@ -20,6 +20,7 @@ function formatDiagnostic(
     if (diagnostic.related.length === 0) {
         return head;
     }
+
     let chain = diagnostic.related
         .map((r) => {
             let l = r.location;
@@ -36,6 +37,7 @@ const formatDiagnostics = (
     if (diagnostics.length === 0) {
         return 'analyze: no findings.';
     }
+
     let body = diagnostics
         .map((d) => formatDiagnostic(d, projectRoot))
         .join('\n\n');

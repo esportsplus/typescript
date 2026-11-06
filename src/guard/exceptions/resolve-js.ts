@@ -19,6 +19,7 @@ const resolveBackingJs = (
     if (isBuiltin(specifier)) {
         return undefined;
     }
+
     let resolved: string;
     try {
         resolved = createRequire(importerFileName).resolve(specifier);
@@ -26,9 +27,11 @@ const resolveBackingJs = (
     catch {
         return undefined;
     }
+
     if (!SCANNABLE.has(NodePath.extname(resolved).toLowerCase())) {
         return undefined;
     }
+
     try {
         return NodeFS.realpathSync(resolved);
     }

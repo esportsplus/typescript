@@ -52,6 +52,7 @@ function mergeOrigins(
             m.set(k, list.slice(0, ORIGIN_CAP));
             continue;
         }
+
         let seen = new Set(prev.map(originId));
         let out = [...prev];
         for (let o of list) {
@@ -60,8 +61,10 @@ function mergeOrigins(
                 out.push(o);
             }
         }
+
         m.set(k, out);
     }
+
     return m;
 }
 
@@ -94,6 +97,7 @@ const withOrigin = (
         if (prev.some((o) => originId(o) === originId(origin))) continue;
         origins.set(k, prev.length < ORIGIN_CAP ? [...prev, origin] : prev);
     }
+
     return { origins, top: false, types: v.types };
 };
 
@@ -109,6 +113,7 @@ const originsOf = (v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> => {
             }
         }
     }
+
     return out;
 };
 
@@ -162,6 +167,7 @@ const subtract = (
         let o = a.origins.get(k);
         if (o) origins.set(k, o);
     }
+
     return { origins, top: false, types: m };
 };
 
@@ -214,6 +220,7 @@ const refOfType = (
             name && name !== '__type' ? name : checker.typeToString(t);
         return { display, key: `${file}:${qname}`, top: false };
     }
+
     let s = checker.typeToString(t);
     return { display: s, key: s, top: false };
 };
@@ -229,6 +236,7 @@ const typeRef = (
         if (r.top) out.push({ display: TOP_DISPLAY, key: TOP_KEY });
         else out.push({ display: r.display, key: r.key });
     }
+
     return out;
 };
 

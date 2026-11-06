@@ -149,9 +149,11 @@ function parseSeverity(value: unknown, channel: string): Severity {
     if (absent(value)) {
         return 'error';
     }
+
     if (!(SEVERITIES as ReadonlyArray<unknown>).includes(value)) {
         fail(`${channel}.severity must be "error", "warn", "info", or "off"`);
     }
+
     return value as Severity;
 }
 
@@ -159,6 +161,7 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
     if (!isPlainObject(raw)) {
         fail(`${name} must be an object`);
     }
+
     let options: Record<string, unknown> = {};
     for (let key of Object.keys(raw)) {
         if (key === 'severity' || absent(raw[key])) {
@@ -192,20 +195,24 @@ function normalizeConfig(raw: RawConfig, projectRoot: string): AnalyzeConfig {
     if (!isPlainObject(raw)) {
         fail(`root must be a JSON object`);
     }
+
     for (let key of Object.keys(raw)) {
         if (absent(raw[key])) {
             continue;
         }
+
         if (!(CHANNEL_NAMES as ReadonlyArray<string>).includes(key)) {
             fail(`unknown channel "${key}" (known: ${CHANNEL_NAMES.join(', ')})`);
         }
     }
+
     let channels: Record<string, ChannelConfig> = {};
     for (let name of CHANNEL_NAMES) {
         channels[name] = absent(raw[name])
             ? { options: {}, severity: 'off' }
             : parseChannel(name, raw[name]);
     }
+
     return {
         channels,
         projectRoot,
@@ -224,6 +231,7 @@ const parseConfig = (text: string, projectRoot: string): AnalyzeConfig => {
     catch (error) {
         fail(`invalid JSONC: ${error instanceof Error ? error.message : String(error)}`);
     }
+
     return normalizeConfig(parsed, projectRoot);
 };
 
@@ -249,6 +257,7 @@ const loadConfigFromTsconfig = (
     if (!guard) {
         return undefined;
     }
+
     return {
         ...configFromObject(guard, NodePath.dirname(resolved)),
         tsconfigPath: resolved,

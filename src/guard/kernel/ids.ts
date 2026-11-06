@@ -27,10 +27,12 @@ function functionName(node: FunctionLike): string {
                 : '<anonymous>';
         return `${clsName}.constructor`;
     }
+
     let named = node as { name?: ts.Node };
     if (named.name && ts.isIdentifier(named.name)) {
         return named.name.text;
     }
+
     if (
         (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) &&
         ts.isVariableDeclaration(node.parent) &&
@@ -38,6 +40,7 @@ function functionName(node: FunctionLike): string {
     ) {
         return node.parent.name.text;
     }
+
     if (
         (ts.isFunctionExpression(node) || ts.isArrowFunction(node)) &&
         ts.isPropertyAssignment(node.parent) &&
@@ -45,6 +48,7 @@ function functionName(node: FunctionLike): string {
     ) {
         return node.parent.name.text;
     }
+
     return '<anonymous>';
 }
 

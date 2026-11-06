@@ -33,6 +33,7 @@ function isBroadRecordKeyType(type: ESTree.TSType): boolean {
   ) {
     return true;
   }
+
   if (unwrapped.type === "TSUnionType") return unwrapped.types.every(isBroadRecordKeyType);
   return unwrapped.type === "TSTypeReference" && typeReferenceName(unwrapped) === "PropertyKey";
 }
@@ -139,6 +140,7 @@ function isDefinitelyNarrowerRecordType(type: ESTree.TSType): boolean {
     let [inner] = unwrapped.typeArguments?.params ?? [];
     return inner !== undefined && isDefinitelyNarrowerRecordType(inner);
   }
+
   if (typeReferenceName(unwrapped) !== "Record") return false;
 
   let parameters = unwrapped.typeArguments?.params ?? [];
@@ -153,6 +155,7 @@ function functionBoundary(node: ESTree.Node): ESTree.Node | null {
     if (functionBoundaryTypes.has(current.type)) return current;
     current = current.parent;
   }
+
   return null;
 }
 
@@ -182,6 +185,7 @@ function variableDeclarator(variable: Variable): ESTree.VariableDeclarator | nul
       return definition.node;
     }
   }
+
   return null;
 }
 
@@ -225,6 +229,7 @@ function knownValueEvidence(
     if (functionBoundary(annotatedIdentifier) !== boundary || broadTypeKind(annotation) !== null) {
       return null;
     }
+
     return { type: annotation };
   }
 
