@@ -42,7 +42,14 @@
                 "max": 5
             }
         ],
-        "no-unused-vars": "error",
+        "no-unused-vars": [
+            "error",
+            {
+                "argsIgnorePattern": "^_",
+                "caughtErrorsIgnorePattern": "^_",
+                "varsIgnorePattern": "^_"
+            }
+        ],
         "sort-imports": [
             "error",
             {
