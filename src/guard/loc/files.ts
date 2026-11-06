@@ -5,6 +5,7 @@ type Limits = {
     error: number;
     target?: number;
     warn: number;
+    width?: number;
 };
 
 type Rule = Limits & {
@@ -16,8 +17,8 @@ type Rule = Limits & {
 
 const BACKSLASH = /\\/g;
 
-// TS/JS limits when `loc` sets none
-const DEFAULTS: Readonly<Required<Limits>> = { error: 1000, target: 500, warn: 800 };
+// TS/JS limits when `loc` sets none; a `loc.files` entry without a width takes the top-level one
+const DEFAULTS: Readonly<Required<Limits>> = { error: 1000, target: 500, warn: 800, width: 120 };
 
 const GLOB = /[*?{]/;
 
@@ -93,7 +94,15 @@ function compile(files: unknown): Rule[] {
                 ? new RegExp('^.+' + escape(pattern.startsWith('.') ? pattern : '.' + pattern) + '$')
                 : glob(pattern.startsWith('./') ? pattern.slice(2) : pattern);
 
-        rules.push({ basename, error: limits.error, pattern, target: limits.target ?? undefined, test, warn: limits.warn });
+        rules.push({
+            basename,
+            error: limits.error,
+            pattern,
+            target: limits.target ?? undefined,
+            test,
+            warn: limits.warn,
+            width: limits.width ?? undefined,
+        });
     }
 
     return rules;

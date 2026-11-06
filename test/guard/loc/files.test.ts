@@ -130,6 +130,27 @@ describe('loc — configured thresholds', () => {
     });
 });
 
+describe('loc — pattern width', () => {
+    let wide = 'a { color: purple; }\n',
+        widths = (sources: Record<string, string>, loc: Record<string, unknown>) =>
+            analyzeFixture(sources, { channels: { loc } }).map((d) => [d.location.fileName.split('/').pop(), d.location.line, d.message]);
+
+    it('defaults a pattern\'s width to the top-level width', () => {
+        expect(widths({ 'a.scss': wide, 'a.ts': `import './a.scss';\n` }, { files: { '*.scss': { error: 500, warn: 300 } }, width: 19 })).toEqual([
+            ['a.scss', 1, 'line is 20 characters wide; 19 is the max for "*.scss". Wrap or shorten it.'],
+        ]);
+    });
+
+    it('uses the pattern\'s own width for the files it matches, TS/JS included', () => {
+        let loc = { files: { '*.scss': { error: 500, warn: 300, width: 17 }, 'src/b.ts': { error: 500, warn: 300, width: 5 } }, width: 20 };
+
+        expect(widths({ 'a.scss': wide, 'a.ts': `import './a.scss';\n`, 'b.ts': 'export {};\n' }, loc)).toEqual([
+            ['b.ts', 1, 'line is 10 characters wide; 5 is the max for "src/b.ts". Wrap or shorten it.'],
+            ['a.scss', 1, 'line is 20 characters wide; 17 is the max for "*.scss". Wrap or shorten it.'],
+        ]);
+    });
+});
+
 describe('loc — files config', () => {
     let parse = (files: unknown) => configFromObject({ loc: { files } }, '/');
 
@@ -164,7 +185,14 @@ describe('loc — files config', () => {
     });
 
     it('rejects an unknown key', () => {
-        expect(() => parse({ '*.scss': { error: 500, max: 100, warn: 300 } })).toThrow('analyze config: loc.files["*.scss"].max is not a supported option (expected "target", "warn" and "error")');
+        expect(() => parse({ '*.scss': { error: 500, max: 100, warn: 300 } })).toThrow('analyze config: loc.files["*.scss"].max is not a supported option (expected "target", "warn", "error" and "width")');
+    });
+
+    it('accepts an optional positive integer width', () => {
+        expect(() => parse({ '*.scss': { error: 500, warn: 300, width: 80 } })).not.toThrow();
+        expect(() => parse({ '*.scss': { error: 500, warn: 300, width: null } })).not.toThrow();
+        expect(() => parse({ '*.scss': { error: 500, warn: 300, width: 0 } })).toThrow('analyze config: loc.files["*.scss"].width must be a positive integer');
+        expect(() => parse({ '*.scss': { error: 500, warn: 300, width: 1.5 } })).toThrow(/\.width must be a positive integer/);
     });
 
     it('accepts an optional target at or below warn', () => {

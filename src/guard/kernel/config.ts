@@ -19,7 +19,9 @@ const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'c
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
-const LOC_ENTRY_KEYS = ['error', 'target', 'warn'] as const;
+const LOC_ENTRY_KEYS = ['error', 'target', 'warn', 'width'] as const;
+
+const LOC_OPTIONAL_KEYS: ReadonlyArray<string> = ['target', 'width'];
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
@@ -44,6 +46,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
     'loc.files': locFiles,
     'loc.target': positive,
     'loc.warn': positive,
+    'loc.width': positive,
 };
 
 
@@ -61,7 +64,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-// One `loc.files` value: `{ target?, warn, error }`, positive integers ordered as `locOrder` requires
+// One `loc.files` value: `{ target?, warn, error, width? }`, positive integers, limits ordered as `locOrder` requires
 function locEntry(limits: unknown, at: string): string | undefined {
     if (!isPlainObject(limits)) {
         return `${at} must be an object { "warn": number, "error": number }`;
@@ -69,12 +72,12 @@ function locEntry(limits: unknown, at: string): string | undefined {
 
     for (let key of Object.keys(limits)) {
         if (!(LOC_ENTRY_KEYS as ReadonlyArray<string>).includes(key)) {
-            return `${at}.${key} is not a supported option (expected "target", "warn" and "error")`;
+            return `${at}.${key} is not a supported option (expected "target", "warn", "error" and "width")`;
         }
     }
 
     for (let key of LOC_ENTRY_KEYS) {
-        if (key === 'target' && absent(limits[key])) {
+        if (LOC_OPTIONAL_KEYS.includes(key) && absent(limits[key])) {
             continue;
         }
 

@@ -105,6 +105,47 @@ describe('loc — limits config', () => {
     });
 });
 
+describe('loc — line width', () => {
+    let width = (source: string, options: Record<string, unknown> = {}) => analyzeFixture({ 'a.ts': source }, { channels: { loc: options } });
+
+    it('defaults the width to 120 characters and errors on each wider line, at the line', () => {
+        let diags = width(`let a = 1;\n// ${'x'.repeat(117)}\n// ${'x'.repeat(118)}\nlet b = '${'y'.repeat(200)}';\n`);
+
+        expect(diags.map((d) => [d.location.line, d.location.column, d.severity, d.message])).toEqual([
+            [3, 1, 'error', 'line is 121 characters wide; 120 is the max. Wrap or shorten it.'],
+            [4, 1, 'error', 'line is 211 characters wide; 120 is the max. Wrap or shorten it.'],
+        ]);
+        expect(diags[0]!.location.pos).toBe(11 + 121);
+        expect(diags[0]!.location.end - diags[0]!.location.pos).toBe(121);
+    });
+
+    it('uses the configured width', () => {
+        expect(width('let ab = 1;\nlet a = 1;\n', { width: 10 }).map((d) => d.location.line)).toEqual([1]);
+    });
+
+    it('counts characters, not UTF-16 units, and ignores a CRLF line ending', () => {
+        expect(width(`// ${'😀'.repeat(7)}\r\nlet a = 1;\r\n`, { width: 10 })).toEqual([]);
+        expect(width(`// ${'😀'.repeat(8)}\r\nlet a = 1;\r\n`, { width: 10 }).map((d) => d.message)).toEqual([
+            'line is 11 characters wide; 10 is the max. Wrap or shorten it.',
+        ]);
+    });
+
+    it('checks the last line without a trailing newline', () => {
+        expect(width('let a = 1;\nlet abc = 1;', { width: 11 }).map((d) => d.location.line)).toEqual([2]);
+    });
+
+    it('reports the LOC finding first, then the wide lines', () => {
+        let diags = width('let abc = 1;\n'.repeat(3), { error: 3, target: 1, warn: 2, width: 11 });
+
+        expect(diags.map((d) => d.message.slice(0, 12))).toEqual(['file has 3 L', 'line is 12 c', 'line is 12 c', 'line is 12 c']);
+    });
+
+    it('rejects a non-integer or non-positive width', () => {
+        expect(() => configFromObject({ loc: { width: 0 } }, '/')).toThrow('analyze config: loc.width must be a positive integer');
+        expect(() => configFromObject({ loc: { width: 1.5 } }, '/')).toThrow('analyze config: loc.width must be a positive integer');
+    });
+});
+
 describe('loc — effective severity', () => {
     let error = { channel: 'loc', location: { column: 1, end: 0, fileName: '/a.ts', line: 1, pos: 0 }, message: '', related: [], severity: 'error' as const },
         warn = { ...error, severity: 'warn' as const };
