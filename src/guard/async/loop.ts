@@ -75,10 +75,11 @@ function checkFix(loop: Loop, held: HeldSignals): ReadonlyArray<DiagnosticFix> |
         at = body.statements[0].getStart(sf),
         line = sf.text.lastIndexOf('\n', at - 1) + 1,
         indent = sf.text.slice(line, at),
-        check = `${first[0]}${first[1] ? '?.' : '.'}throwIfAborted();`;
+        check = `${first[0]}${first[1] ? '?.' : '.'}throwIfAborted();`,
+        newline = sf.text[line - 2] === '\r' ? '\r\n' : '\n';
 
     return [{
-        edits: [{ end: at, fileName: sf.fileName, newText: /^[ \t]*$/.test(indent) ? `${check}\n${indent}` : `${check} `, pos: at }],
+        edits: [{ end: at, fileName: sf.fileName, newText: /^[ \t]*$/.test(indent) ? `${check}${newline}${indent}` : `${check} `, pos: at }],
         title: 'Check the AbortSignal each iteration'
     }];
 }

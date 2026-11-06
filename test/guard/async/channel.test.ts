@@ -212,7 +212,7 @@ describe("async channel — A5 uninterruptible loops", () => {
     it("offers a `throwIfAborted` check at the top of the body", () => {
         let [drain, , stream] = loops();
 
-        expect(applyFix("loop.ts", drain!)).toContain("for (let item of items) {\n        signal.throwIfAborted();\n        await step(item);");
-        expect(applyFix("loop.ts", stream!)).toContain("signal?.throwIfAborted();\n        void value;");
+        expect(applyFix("loop.ts", drain!).replace(/\r\n/g, "\n")).toContain("for (let item of items) {\n        signal.throwIfAborted();\n        await step(item);");
+        expect(applyFix("loop.ts", stream!).replace(/\r\n/g, "\n")).toContain("signal?.throwIfAborted();\n        void value;");
     });
 });
