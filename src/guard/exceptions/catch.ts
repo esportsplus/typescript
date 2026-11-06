@@ -42,12 +42,12 @@ function dischargedKeys(
         return allKeys;
     }
     let rethrown = new Set<string>();
-    for (const rt of rethrows) {
+    for (let rt of rethrows) {
         let g = guardsFor(env, rt, cc.block, bindSym);
         if (g.unresolved || (g.positives.length === 0 && g.negatives.length === 0)) {
             return new Set();
         }
-        for (const key of allKeys) {
+        for (let key of allKeys) {
             let c = env.typeTable.get(key) ?? resolveKeyType(env, key);
             // Untestable subtype: conservatively assume rethrown.
             if (!c) {
@@ -92,7 +92,7 @@ function guardsFor(
         }
         // `if (e instanceof Foo) return;` before a fall-through `throw e` peels Foo off, like an `else`.
         if (ts.isBlock(parent)) {
-            for (const stmt of parent.statements) {
+            for (let stmt of parent.statements) {
                 if (stmt === child) {
                     break;
                 }

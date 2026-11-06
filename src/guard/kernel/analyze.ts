@@ -102,7 +102,7 @@ function analyzeProgram(
     config: AnalyzeConfig,
     throwIndex?: ThrowIndex,
 ): AnalyzeResult {
-    const index = throwIndex ?? createThrowIndex();
+    let index = throwIndex ?? createThrowIndex();
     try {
         return runAnalysis(program, checkers.cached(checker, program), config, index);
     } finally {
@@ -135,31 +135,31 @@ function runAnalysis(
     throwIndex: ThrowIndex,
 ): AnalyzeResult {
     // Round-trips to tsgo since `start`, the cost the timings make visible.
-    const roundTrips = (start: number): string =>
+    let roundTrips = (start: number): string =>
         `(${checkers.sent(checker) - start} checker round-trips)`;
-    const started = checkers.sent(checker);
-    const total = timing('analyze');
-    const built = new Map<string, [ChannelConfig, Channel<unknown>]>();
-    const instance = (name: string): [ChannelConfig, Channel<unknown>] | undefined => {
-        const cached = built.get(name);
+    let started = checkers.sent(checker);
+    let total = timing('analyze');
+    let built = new Map<string, [ChannelConfig, Channel<unknown>]>();
+    let instance = (name: string): [ChannelConfig, Channel<unknown>] | undefined => {
+        let cached = built.get(name);
         if (cached) {
             return cached;
         }
-        const channelConfig = config.channels[name];
-        const channel = channelConfig
+        let channelConfig = config.channels[name];
+        let channel = channelConfig
             ? channelFor(name, throwIndex)
             : undefined;
         if (!channelConfig || !channel) {
             return undefined;
         }
-        const entry: [ChannelConfig, Channel<unknown>] = [channelConfig, channel];
+        let entry: [ChannelConfig, Channel<unknown>] = [channelConfig, channel];
         built.set(name, entry);
         return entry;
     };
 
     // Enabled = every channel not turned `off`. Its diagnostics are reported.
-    const enabled = new Set<string>();
-    for (const [name, channelConfig] of Object.entries(config.channels)) {
+    let enabled = new Set<string>();
+    for (let [name, channelConfig] of Object.entries(config.channels)) {
         if (channelConfig.severity !== 'off') {
             enabled.add(name);
         }
@@ -168,43 +168,43 @@ function runAnalysis(
     // Runnable = enabled channels plus any channel they transitively `dependsOn`,
     // even when that dependency is `off` (a silent peer: it runs so its summaries
     // exist, but its diagnostics are discarded).
-    const runnable = new Set<string>();
-    const include = (name: string, stack: ReadonlySet<string>): void => {
+    let runnable = new Set<string>();
+    let include = (name: string, stack: ReadonlySet<string>): void => {
         if (runnable.has(name) || stack.has(name)) {
             return;
         }
-        const inst = instance(name);
+        let inst = instance(name);
         if (!inst) {
             return;
         }
-        const next = new Set(stack).add(name);
-        for (const dep of inst[1].dependsOn ?? []) {
+        let next = new Set(stack).add(name);
+        for (let dep of inst[1].dependsOn ?? []) {
             include(dep, next);
         }
         runnable.add(name);
     };
-    for (const name of enabled) {
+    for (let name of enabled) {
         include(name, new Set());
     }
 
-    const { diagnostics, inputs } = runFileRules(program, config, enabled);
+    let { diagnostics, inputs } = runFileRules(program, config, enabled);
 
     if (runnable.size === 0) {
         total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
         return { diagnostics, inputs };
     }
 
-    const overlays = loadOverlays();
-    const graphed = timing('analyze: call graph');
-    const graph = buildCallGraph(program, checker, overlays);
+    let overlays = loadOverlays();
+    let graphed = timing('analyze: call graph');
+    let graph = buildCallGraph(program, checker, overlays);
     graphed(roundTrips(started));
-    const analysis: Analysis = { checker, graph };
-    const peers = new Map<string, SummaryStore<unknown>>();
-    for (const name of runnable) {
-        const [channelConfig, channel] = instance(name)!;
-        const ran = timing(`analyze: ${name}`);
-        const before = checkers.sent(checker);
-        const result = runChannel(
+    let analysis: Analysis = { checker, graph };
+    let peers = new Map<string, SummaryStore<unknown>>();
+    for (let name of runnable) {
+        let [channelConfig, channel] = instance(name)!;
+        let ran = timing(`analyze: ${name}`);
+        let before = checkers.sent(checker);
+        let result = runChannel(
             analysis,
             channel,
             channelConfig.options,
@@ -252,7 +252,7 @@ function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: Reado
 
 // Build a Program from the config's tsconfig, then analyze it — the CLI path.
 function analyze(config: AnalyzeConfig): AnalyzeResult {
-    const built = buildProgram(config.tsconfigPath);
+    let built = buildProgram(config.tsconfigPath);
     try {
         return analyzeProgram(built.program, built.checker, config);
     } finally {

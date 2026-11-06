@@ -3,7 +3,7 @@ import * as NodePath from 'node:path';
 import type { Diagnostic } from './types';
 
 function rel(projectRoot: string, fileName: string): string {
-    const r = NodePath.relative(projectRoot, fileName);
+    let r = NodePath.relative(projectRoot, fileName);
     return r === '' || r.startsWith('..')
         ? fileName
         : r.split(NodePath.sep).join('/');
@@ -15,14 +15,14 @@ function formatDiagnostic(
     diagnostic: Diagnostic,
     projectRoot: string,
 ): string {
-    const loc = diagnostic.location;
-    const head = `${rel(projectRoot, loc.fileName)}:${loc.line}:${loc.column} — ${diagnostic.message}`;
+    let loc = diagnostic.location;
+    let head = `${rel(projectRoot, loc.fileName)}:${loc.line}:${loc.column} — ${diagnostic.message}`;
     if (diagnostic.related.length === 0) {
         return head;
     }
-    const chain = diagnostic.related
+    let chain = diagnostic.related
         .map((r) => {
-            const l = r.location;
+            let l = r.location;
             return `    ↳ ${rel(projectRoot, l.fileName)}:${l.line}:${l.column} — ${r.message}`;
         })
         .join('\n');
@@ -36,10 +36,10 @@ function formatDiagnostics(
     if (diagnostics.length === 0) {
         return 'analyze: no findings.';
     }
-    const body = diagnostics
+    let body = diagnostics
         .map((d) => formatDiagnostic(d, projectRoot))
         .join('\n\n');
-    const noun = diagnostics.length === 1 ? 'finding' : 'findings';
+    let noun = diagnostics.length === 1 ? 'finding' : 'findings';
     return `${body}\n\nanalyze: ${diagnostics.length} ${noun}.`;
 }
 

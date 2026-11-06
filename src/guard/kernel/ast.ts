@@ -27,7 +27,7 @@ const constituents = (type: ts.Type): ReadonlyArray<ts.Type> => {
 };
 
 const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean => {
-    const modifiers = (
+    let modifiers = (
         node as { modifiers?: ReadonlyArray<{ kind: ts.SyntaxKind }> }
     ).modifiers;
     return modifiers?.some((modifier) => modifier.kind === kind) ?? false;

@@ -18,7 +18,7 @@ describe("overlay key format", () => {
 
 describe("overlay merge", () => {
     it("treats a bare file as the exceptions section and a bundle as channel-keyed", () => {
-        const merged = mergeOverlayData([
+        let merged = mergeOverlayData([
             { name: "bare", text: JSON.stringify({ "lib.es5": { "JSON.parse": { exceptions: ["SyntaxError"] } } }) },
             { name: "bundle", text: JSON.stringify({ overlay: { async: { global: { fetch: { cancellable: true } } } } }) },
         ]);
@@ -27,7 +27,7 @@ describe("overlay merge", () => {
     });
 
     it("lets a later file win on a colliding key", () => {
-        const merged = mergeOverlayData([
+        let merged = mergeOverlayData([
             { name: "first", text: JSON.stringify({ "lib.es5": { "JSON.parse": { exceptions: ["SyntaxError"] } } }) },
             { name: "second", text: JSON.stringify({ "lib.es5": { "JSON.parse": { exceptions: [] } } }) },
         ]);
@@ -35,7 +35,7 @@ describe("overlay merge", () => {
     });
 
     it("merges sections across files without dropping earlier keys", () => {
-        const merged = mergeOverlayData([
+        let merged = mergeOverlayData([
             { name: "a", text: JSON.stringify({ "lib.es5": { RegExp: { exceptions: ["SyntaxError"] } } }) },
             { name: "b", text: JSON.stringify({ "lib.es5": { decodeURI: { exceptions: ["URIError"] } } }) },
         ]);
@@ -53,7 +53,7 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
     });
 
     it("resolves `URL` for a Node-only program with no dom lib via the global section", () => {
-        const dir = createFixtureDir(".fixture-overlay-");
+        let dir = createFixtureDir(".fixture-overlay-");
         try {
             fs.writeFileSync(
                 path.join(dir, "tsconfig.json"),
@@ -74,19 +74,19 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
             fs.mkdirSync(path.join(dir, "src"), { recursive: true });
             fs.writeFileSync(path.join(dir, "src", "a.ts"), "export function f(x: string): void { new URL(x); }\n");
 
-            const built = buildProgram(path.join(dir, "tsconfig.json"));
+            let built = buildProgram(path.join(dir, "tsconfig.json"));
             dispose = () => {
                 built.dispose();
                 fs.rmSync(dir, { force: true, recursive: true });
             };
 
-            const checker = built.checker;
+            let checker = built.checker;
             let sym: ts.Symbol | undefined;
-            for (const sf of ts.getEntrySourceFiles(built.program)) {
+            for (let sf of ts.getEntrySourceFiles(built.program)) {
                 if (!sf.fileName.endsWith("/a.ts") && !sf.fileName.endsWith("\\a.ts")) {
                     continue;
                 }
-                const visit = (node: ts.Node): void => {
+                let visit = (node: ts.Node): void => {
                     if (ts.isNewExpression(node)) {
                         let s = checker.getSymbolAtLocation(node.expression);
                         if (s && s.flags & ts.SymbolFlags.Alias) {
@@ -100,7 +100,7 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
             }
 
             expect(sym).toBeDefined();
-            const found = loadOverlays().lookup(sym!, "exceptions");
+            let found = loadOverlays().lookup(sym!, "exceptions");
             expect(found?.pkg).toBe("global");
             expect((found!.entry as { exceptions: string[] }).exceptions).toEqual(["TypeError"]);
         }

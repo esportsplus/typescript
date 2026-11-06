@@ -8,7 +8,7 @@ function isTypeAssertionExpression(node: ESTree.Node): node is TypeAssertionExpr
 }
 
 function isConstAssertion(node: TypeAssertionExpression): boolean {
-  const { typeAnnotation } = node;
+  let { typeAnnotation } = node;
   return (
     typeAnnotation.type === "TSTypeReference" &&
     typeAnnotation.typeName.type === "Identifier" &&
@@ -18,7 +18,7 @@ function isConstAssertion(node: TypeAssertionExpression): boolean {
 
 // oxlint's AST drops parentheses, so a parenthesized chain is already a direct parent/child chain
 function isOutermostAssertionInChain(node: TypeAssertionExpression): boolean {
-  const parent = node.parent;
+  let parent = node.parent;
   return !isTypeAssertionExpression(parent) || parent.expression !== node;
 }
 
@@ -50,7 +50,7 @@ export const noChainedTypeAssertionsRule = defineRule({
     },
   },
   createOnce(context) {
-    const checkTypeAssertion = (node: TypeAssertionExpression) => {
+    let checkTypeAssertion = (node: TypeAssertionExpression) => {
       if (!isOutermostAssertionInChain(node) || !isForbiddenAssertionChain(node)) return;
       context.report({ node, messageId: "chained" });
     };

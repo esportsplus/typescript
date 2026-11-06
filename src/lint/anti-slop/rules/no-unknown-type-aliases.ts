@@ -24,7 +24,7 @@ export const noUnknownTypeAliasesRule = defineRule({
 	createOnce(context) {
 		let environment: TypeAliasEnvironment | null = null;
 
-		const resolvesToUnknown = (type: ESTree.TSType): boolean =>
+		let resolvesToUnknown = (type: ESTree.TSType): boolean =>
 			environment !== null &&
 			resolvedTypeMatches(type, environment, (resolved, matches) => {
 				if (resolved.type === "TSUnknownKeyword") return true;

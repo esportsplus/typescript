@@ -88,24 +88,24 @@ function collectTypeBindings(
 	bindingsByName: Map<string, TypeBinding[]>,
 	aliases: ESTree.TSTypeAliasDeclaration[],
 ): void {
-	const declared = declaredTypeBinding(node);
+	let declared = declaredTypeBinding(node);
 	if (declared !== null) {
-		const bindings = bindingsByName.get(declared.name) ?? [];
+		let bindings = bindingsByName.get(declared.name) ?? [];
 		bindings.push({ ...declared, scope: enclosingTypeScope(node) });
 		bindingsByName.set(declared.name, bindings);
 		if (declared.alias !== null) aliases.push(declared.alias);
 	}
 
 	// SAFETY: Oxlint's visitor keys identify only ESTree child-node properties.
-	const fields = node as unknown as Readonly<Record<string, unknown>>;
-	for (const key of visitorKeys[node.type]) {
-		const value = fields[key];
+	let fields = node as unknown as Readonly<Record<string, unknown>>;
+	for (let key of visitorKeys[node.type]) {
+		let value = fields[key];
 		if (isNode(value)) {
 			collectTypeBindings(value, visitorKeys, bindingsByName, aliases);
 			continue;
 		}
 		if (!Array.isArray(value)) continue;
-		for (const child of value) {
+		for (let child of value) {
 			if (isNode(child)) {
 				collectTypeBindings(child, visitorKeys, bindingsByName, aliases);
 			}
@@ -118,12 +118,12 @@ export function createTypeAliasEnvironment(
 	program: ESTree.Program,
 	visitorKeys: VisitorKeys,
 ): TypeAliasEnvironment {
-	const cached = environmentsByProgram.get(program);
+	let cached = environmentsByProgram.get(program);
 	if (cached !== undefined) return cached;
-	const bindingsByName = new Map<string, TypeBinding[]>();
-	const aliases: ESTree.TSTypeAliasDeclaration[] = [];
+	let bindingsByName = new Map<string, TypeBinding[]>();
+	let aliases: ESTree.TSTypeAliasDeclaration[] = [];
 	collectTypeBindings(program, visitorKeys, bindingsByName, aliases);
-	const environment = { aliases, bindingsByName, visitorKeys };
+	let environment = { aliases, bindingsByName, visitorKeys };
 	environmentsByProgram.set(program, environment);
 	return environment;
 }
@@ -144,11 +144,11 @@ function nearestTypeBindings(
 	use: ESTree.Node,
 	environment: TypeAliasEnvironment,
 ): readonly TypeBinding[] {
-	const candidates = environment.bindingsByName.get(name) ?? [];
+	let candidates = environment.bindingsByName.get(name) ?? [];
 	let nearestDistance = Number.POSITIVE_INFINITY;
 	let nearest: TypeBinding[] = [];
-	for (const candidate of candidates) {
-		const distance = ancestorDistance(candidate.scope, use);
+	for (let candidate of candidates) {
+		let distance = ancestorDistance(candidate.scope, use);
 		if (distance === null || distance > nearestDistance) continue;
 		if (distance === nearestDistance) {
 			nearest.push(candidate);
@@ -167,7 +167,7 @@ export function visibleTypeAlias(
 	environment: TypeAliasEnvironment,
 ): ESTree.TSTypeAliasDeclaration | null {
 	if (lexicalTypeParameterNames(use, environment.visitorKeys).has(name)) return null;
-	const bindings = nearestTypeBindings(name, use, environment);
+	let bindings = nearestTypeBindings(name, use, environment);
 	return bindings.length === 1 ? (bindings[0]?.alias ?? null) : null;
 }
 
@@ -192,14 +192,14 @@ function aliasSubstitutions(
 	reference: ESTree.TSTypeReference,
 	base: Substitutions,
 ): Substitutions | null {
-	const parameters = alias.typeParameters?.params ?? [];
-	const arguments_ = reference.typeArguments?.params ?? [];
-	const next = new Map(base);
-	for (const [index, parameter] of parameters.entries()) {
-		const explicitArgument = arguments_[index];
-		const argument = explicitArgument ?? parameter.default;
+	let parameters = alias.typeParameters?.params ?? [];
+	let arguments_ = reference.typeArguments?.params ?? [];
+	let next = new Map(base);
+	for (let [index, parameter] of parameters.entries()) {
+		let explicitArgument = arguments_[index];
+		let argument = explicitArgument ?? parameter.default;
 		if (argument === null || argument === undefined) return null;
-		const argumentSubstitutions = explicitArgument === undefined ? next : base;
+		let argumentSubstitutions = explicitArgument === undefined ? next : base;
 		next.set(parameter.name.name, {
 			type: argument,
 			substitutions: new Map(argumentSubstitutions),
@@ -214,15 +214,15 @@ export function resolvedTypeMatches(
 	environment: TypeAliasEnvironment,
 	matcher: ResolvedTypeMatcher,
 ): boolean {
-	const evaluate = (
+	let evaluate = (
 		current: ESTree.TSType,
 		substitutions: Substitutions,
 		resolvingAliases: ReadonlySet<ESTree.TSTypeAliasDeclaration>,
 	): boolean => {
 		if (current.type === "TSTypeReference") {
-			const name = typeReferenceName(current);
+			let name = typeReferenceName(current);
 			if (name !== null) {
-				const substitution = substitutions.get(name);
+				let substitution = substitutions.get(name);
 				if (substitution !== undefined && !current.typeArguments?.params.length) {
 					return evaluate(
 						substitution.type,
@@ -230,11 +230,11 @@ export function resolvedTypeMatches(
 						resolvingAliases,
 					);
 				}
-				const alias = visibleTypeAlias(name, current, environment);
+				let alias = visibleTypeAlias(name, current, environment);
 				if (alias !== null && !resolvingAliases.has(alias)) {
-					const nextSubstitutions = aliasSubstitutions(alias, current, substitutions);
+					let nextSubstitutions = aliasSubstitutions(alias, current, substitutions);
 					if (nextSubstitutions !== null) {
-						const nextResolving = new Set(resolvingAliases);
+						let nextResolving = new Set(resolvingAliases);
 						nextResolving.add(alias);
 						return evaluate(alias.typeAnnotation, nextSubstitutions, nextResolving);
 					}

@@ -20,14 +20,14 @@ function isFunctionLike(node: ts.Node): node is FunctionLike {
 // Best-effort display name for a function-like node.
 function functionName(node: FunctionLike): string {
     if (ts.isConstructorDeclaration(node)) {
-        const cls = node.parent as { name?: ts.Identifier };
-        const clsName =
+        let cls = node.parent as { name?: ts.Identifier };
+        let clsName =
             ts.isClassLike(node.parent) && cls.name
                 ? cls.name.text
                 : '<anonymous>';
         return `${clsName}.constructor`;
     }
-    const named = node as { name?: ts.Node };
+    let named = node as { name?: ts.Node };
     if (named.name && ts.isIdentifier(named.name)) {
         return named.name.text;
     }
@@ -74,8 +74,8 @@ function locationOf(
     node: ts.Node,
     sourceFile: ts.SourceFile,
 ): SourceLocation {
-    const start = node.getStart(sourceFile);
-    const { line, character } = sourceFile.getLineAndCharacterOfPosition(start);
+    let start = node.getStart(sourceFile);
+    let { line, character } = sourceFile.getLineAndCharacterOfPosition(start);
     return {
         column: character + 1,
         end: node.getEnd(),

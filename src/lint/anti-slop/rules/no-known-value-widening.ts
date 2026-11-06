@@ -35,7 +35,7 @@ function unwrapExpression(expression: ESTree.Expression): ESTree.Expression {
 
 function variableDeclarator(variable: Variable): ESTree.VariableDeclarator | null {
 	if (variable.defs.length !== 1) return null;
-	const [definition] = variable.defs;
+	let [definition] = variable.defs;
 	return definition?.type === "Variable" && definition.node.type === "VariableDeclarator"
 		? definition.node
 		: null;
@@ -55,11 +55,11 @@ function hasKnownEvidence(
 	visitedVariables = new Set<Variable>(),
 ): boolean {
 	if (isKnownEvidenceExpression(expression)) return true;
-	const unwrapped = unwrapExpression(expression);
+	let unwrapped = unwrapExpression(expression);
 	if (unwrapped.type !== "Identifier") return false;
-	const variable = resolveVariable(sourceCode, unwrapped);
+	let variable = resolveVariable(sourceCode, unwrapped);
 	if (variable === null || visitedVariables.has(variable)) return false;
-	const declarator = variableDeclarator(variable);
+	let declarator = variableDeclarator(variable);
 	if (
 		declarator === null ||
 		declarator.init === null ||
@@ -85,21 +85,21 @@ function localFunctionForCall(
 	sourceCode: SourceCode,
 	callee: ESTree.Expression,
 ): FunctionExpression | null {
-	const unwrapped = unwrapExpression(callee);
+	let unwrapped = unwrapExpression(callee);
 	if (isFunctionExpression(unwrapped)) return unwrapped;
 	if (unwrapped.type !== "Identifier") return null;
-	const variable = resolveVariable(sourceCode, unwrapped);
+	let variable = resolveVariable(sourceCode, unwrapped);
 	if (variable === null || variable.defs.length !== 1) return null;
-	const [definition] = variable.defs;
+	let [definition] = variable.defs;
 	if (definition.type === "FunctionName" && isFunctionExpression(definition.node)) {
 		return definition.node;
 	}
 	if (definition.type !== "Variable" || definition.node.type !== "VariableDeclarator") {
 		return null;
 	}
-	const initializer = definition.node.init;
+	let initializer = definition.node.init;
 	if (initializer === null) return null;
-	const unwrappedInitializer = unwrapExpression(initializer);
+	let unwrappedInitializer = unwrapExpression(initializer);
 	return isFunctionExpression(unwrappedInitializer) ? unwrappedInitializer : null;
 }
 
@@ -108,7 +108,7 @@ function variableTypeAnnotation(
 	variable: Variable,
 ): ESTree.TSTypeAnnotation | null {
 	if (variable.defs.length !== 1) return null;
-	const [definition] = variable.defs;
+	let [definition] = variable.defs;
 	if (
 		definition.type === "Variable" &&
 		definition.node.type === "VariableDeclarator" &&
@@ -119,7 +119,7 @@ function variableTypeAnnotation(
 	if (definition.type !== "Parameter" || !isFunctionExpression(definition.node)) {
 		return null;
 	}
-	const parameter = definition.node.params.find(
+	let parameter = definition.node.params.find(
 		(candidate) =>
 			functionParameterBindingName(candidate, sourceCode) === variable.name,
 	);
@@ -159,18 +159,18 @@ function hasKnownCallArgumentEvidence(
 		);
 	}
 	if (expression.type === "CallExpression") {
-		const owner = localFunctionForCall(sourceCode, expression.callee);
-		const returnType = owner?.returnType?.typeAnnotation;
+		let owner = localFunctionForCall(sourceCode, expression.callee);
+		let returnType = owner?.returnType?.typeAnnotation;
 		return returnType !== undefined && hasInformativeType(returnType, environment);
 	}
 	if (expression.type !== "Identifier") return isKnownEvidenceExpression(expression);
-	const variable = resolveVariable(sourceCode, expression);
+	let variable = resolveVariable(sourceCode, expression);
 	if (variable === null || visitedVariables.has(variable)) return false;
-	const annotation = variableTypeAnnotation(sourceCode, variable);
+	let annotation = variableTypeAnnotation(sourceCode, variable);
 	if (annotation !== null) {
 		return hasInformativeType(annotation.typeAnnotation, environment);
 	}
-	const declarator = variableDeclarator(variable);
+	let declarator = variableDeclarator(variable);
 	if (
 		declarator === null ||
 		declarator.init === null ||
@@ -191,12 +191,12 @@ function typePredicateSubjectIndex(
 	sourceCode: SourceCode,
 	owner: FunctionExpression,
 ): number | null {
-	const predicate = owner.returnType?.typeAnnotation;
+	let predicate = owner.returnType?.typeAnnotation;
 	if (predicate?.type !== "TSTypePredicate" || predicate.parameterName.type !== "Identifier") {
 		return null;
 	}
-	const predicateParameterName = predicate.parameterName.name;
-	const index = owner.params.findIndex(
+	let predicateParameterName = predicate.parameterName.name;
+	let index = owner.params.findIndex(
 		(parameter) =>
 			functionParameterBindingName(parameter, sourceCode) === predicateParameterName,
 	);
@@ -233,7 +233,7 @@ function sourceKeyName(sourceCode: SourceCode, key: ESTree.PropertyKey): string 
 
 function functionName(sourceCode: SourceCode, owner: FunctionExpression): string {
 	if (owner.id !== null) return owner.id.name;
-	const parent = owner.parent;
+	let parent = owner.parent;
 	if (parent.type === "VariableDeclarator" && parent.id.type === "Identifier")
 		return parent.id.name;
 	if (parent.type === "MethodDefinition") return sourceKeyName(sourceCode, parent.key);
@@ -241,7 +241,7 @@ function functionName(sourceCode: SourceCode, owner: FunctionExpression): string
 }
 
 function isEmptyObjectExpression(expression: ESTree.Expression): boolean {
-	const unwrapped = unwrapExpression(expression);
+	let unwrapped = unwrapExpression(expression);
 	return unwrapped.type === "ObjectExpression" && unwrapped.properties.length === 0;
 }
 
@@ -269,7 +269,7 @@ export const noKnownValueWideningRule = defineRule({
 	createOnce(context) {
 		let environment: TypeEnvironment | null = null;
 
-		const reportFlow = (
+		let reportFlow = (
 			expression: ESTree.Expression,
 			destination: WideningTarget | null,
 			subject: string,
@@ -289,7 +289,7 @@ export const noKnownValueWideningRule = defineRule({
 			});
 		};
 
-		const targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
+		let targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
 			annotationTarget(annotation, environment);
 
 		return {
@@ -325,9 +325,9 @@ export const noKnownValueWideningRule = defineRule({
 			},
 			AssignmentExpression(node) {
 				if (node.operator !== "=" || node.left.type !== "Identifier") return;
-				const variable = resolveVariable(context.sourceCode, node.left);
+				let variable = resolveVariable(context.sourceCode, node.left);
 				if (variable === null) return;
-				const declarator = variableDeclarator(variable);
+				let declarator = variableDeclarator(variable);
 				if (declarator === null || declarator.id.type !== "Identifier") return;
 				reportFlow(
 					node.right,
@@ -336,16 +336,16 @@ export const noKnownValueWideningRule = defineRule({
 				);
 			},
 			CallExpression(node) {
-				const owner = localFunctionForCall(context.sourceCode, node.callee);
+				let owner = localFunctionForCall(context.sourceCode, node.callee);
 				if (environment === null || owner === null) return;
-				const parameterIndex = typePredicateSubjectIndex(context.sourceCode, owner);
+				let parameterIndex = typePredicateSubjectIndex(context.sourceCode, owner);
 				if (parameterIndex === null) return;
-				const parameter = owner.params[parameterIndex];
-				const argument = node.arguments[parameterIndex];
+				let parameter = owner.params[parameterIndex];
+				let argument = node.arguments[parameterIndex];
 				if (parameter === undefined || argument === undefined || argument.type === "SpreadElement") {
 					return;
 				}
-				const parameterAnnotation = functionParameterTypeAnnotation(parameter);
+				let parameterAnnotation = functionParameterTypeAnnotation(parameter);
 				if (
 					parameterAnnotation === null ||
 					parameterAnnotation === undefined ||
@@ -373,7 +373,7 @@ export const noKnownValueWideningRule = defineRule({
 			},
 			ReturnStatement(node) {
 				// A return statement always sits inside a function
-				const owner = enclosingFunction(node);
+				let owner = enclosingFunction(node);
 				if (node.argument === null || owner === null) return;
 				reportFlow(
 					node.argument,

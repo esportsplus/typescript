@@ -224,7 +224,7 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     } catch {
         return undefined;
     }
-    const cached = index.parsed.get(realpath);
+    let cached = index.parsed.get(realpath);
     if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
         return cached;
     }
@@ -237,8 +237,8 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     } catch {
         text = '';
     }
-    const sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null;
-    const parsed: ParsedFile = {
+    let sourceFile = text.length > 0 && !isMinified(text) ? parseText(index, text) : null;
+    let parsed: ParsedFile = {
         fileIndex: sourceFile ? indexFile(sourceFile) : null,
         mtimeMs: stat.mtimeMs,
         size: stat.size,
@@ -253,7 +253,7 @@ function classifyThrow(expr: ts.Expression | undefined): string {
     if (!expr) {
         return 'Error';
     }
-    const value = unwrap(expr);
+    let value = unwrap(expr);
     if (
         ts.isNewExpression(value) &&
         ts.isIdentifier(value.expression) &&
@@ -267,7 +267,7 @@ function classifyThrow(expr: ts.Expression | undefined): string {
 // File indexing (exports, imports, re-exports)
 
 function initializerFn(node: ts.Node): ts.Node | undefined {
-    const initializer = (node as { initializer?: ts.Node }).initializer;
+    let initializer = (node as { initializer?: ts.Node }).initializer;
     return initializer && isFunctionLike(initializer) ? initializer : undefined;
 }
 
@@ -276,12 +276,12 @@ function requireSpecifier(expr: ts.Expression | undefined): string | undefined {
     if (!expr || !ts.isCallExpression(expr) || !ts.isIdentifier(expr.expression) || expr.expression.text !== 'require') {
         return undefined;
     }
-    const arg = expr.arguments[0];
+    let arg = expr.arguments[0];
     return arg && ts.isStringLiteral(arg) ? arg.text : undefined;
 }
 
 function targetOf(expr: ts.Expression, fns: Map<string, ts.Node>, classes: Map<string, ts.Node>): ts.Node | undefined {
-    const value = unwrap(expr);
+    let value = unwrap(expr);
     if (isFunctionLike(value)) {
         return value;
     }
@@ -298,24 +298,24 @@ function collectDeclarations(
     imports: Map<string, ImportTarget>,
     namespaces: Map<string, string>,
 ): void {
-    for (const statement of sourceFile.statements) {
+    for (let statement of sourceFile.statements) {
         if (ts.isFunctionDeclaration(statement) && statement.name) {
             fns.set(statement.name.text, statement);
         } else if (ts.isClassDeclaration(statement) && statement.name) {
             classes.set(statement.name.text, statement);
         } else if (ts.isVariableStatement(statement)) {
-            for (const declaration of statement.declarationList.declarations) {
-                const fn = initializerFn(declaration);
+            for (let declaration of statement.declarationList.declarations) {
+                let fn = initializerFn(declaration);
                 if (fn && ts.isIdentifier(declaration.name)) {
                     fns.set(declaration.name.text, fn);
                 }
-                const specifier = requireSpecifier(declaration.initializer);
+                let specifier = requireSpecifier(declaration.initializer);
                 if (specifier && ts.isIdentifier(declaration.name)) {
                     namespaces.set(declaration.name.text, specifier);
                 } else if (specifier && ts.isObjectBindingPattern(declaration.name)) {
-                    for (const element of declaration.name.elements) {
+                    for (let element of declaration.name.elements) {
                         if (ts.isBindingElement(element) && element.name && ts.isIdentifier(element.name)) {
-                            const property = element.propertyName;
+                            let property = element.propertyName;
                             imports.set(element.name.text, {
                                 exportName: property && ts.isIdentifier(property) ? property.text : element.name.text,
                                 specifier,
@@ -325,15 +325,15 @@ function collectDeclarations(
                 }
             }
         } else if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.importClause) {
-            const specifier = statement.moduleSpecifier.text;
-            const clause = statement.importClause;
+            let specifier = statement.moduleSpecifier.text;
+            let clause = statement.importClause;
             if (clause.name) {
                 imports.set(clause.name.text, { exportName: 'default', specifier });
             }
             if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) {
                 namespaces.set(clause.namedBindings.name.text, specifier);
             } else if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-                for (const element of clause.namedBindings.elements) {
+                for (let element of clause.namedBindings.elements) {
                     imports.set(element.name.text, { exportName: (element.propertyName ?? element.name).text, specifier });
                 }
             }
@@ -349,21 +349,21 @@ function collectExports(
     reexports: Map<string, ImportTarget>,
 ): string | undefined {
     let reexportAll: string | undefined;
-    const add = (name: string, expr: ts.Expression): void => {
-        const target = targetOf(expr, fns, classes);
+    let add = (name: string, expr: ts.Expression): void => {
+        let target = targetOf(expr, fns, classes);
         if (target) {
             exportsByName.set(name, target);
         }
     };
-    for (const statement of sourceFile.statements) {
-        const exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
-        const defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
+    for (let statement of sourceFile.statements) {
+        let exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
+        let defaultExport = hasModifier(statement, ts.SyntaxKind.DefaultKeyword);
         if (ts.isFunctionDeclaration(statement) && exported) {
             exportsByName.set(defaultExport ? 'default' : statement.name?.text ?? 'default', statement);
         } else if (ts.isClassDeclaration(statement) && exported) {
             exportsByName.set(defaultExport ? 'default' : statement.name?.text ?? 'default', statement);
         } else if (ts.isVariableStatement(statement) && exported) {
-            for (const declaration of statement.declarationList.declarations) {
+            for (let declaration of statement.declarationList.declarations) {
                 if (ts.isIdentifier(declaration.name)) {
                     add(declaration.name.text, (declaration.initializer ?? declaration.name) as ts.Expression);
                 }
@@ -371,11 +371,11 @@ function collectExports(
         } else if (ts.isExportAssignment(statement) && !statement.isExportEquals) {
             add('default', statement.expression);
         } else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
-            const specifier = statement.moduleSpecifier.text;
+            let specifier = statement.moduleSpecifier.text;
             if (!statement.exportClause) {
                 reexportAll = specifier;
             } else if (ts.isNamedExports(statement.exportClause)) {
-                for (const element of statement.exportClause.elements) {
+                for (let element of statement.exportClause.elements) {
                     reexports.set(element.name.text, { exportName: (element.propertyName ?? element.name).text, specifier });
                 }
             }
@@ -390,7 +390,7 @@ function collectExports(
 // literal, `require(...)` re-export, or a single function/class). Returns a whole
 // re-export specifier when `module.exports = require("…")`.
 function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr: ts.Expression) => void): string | undefined {
-    const left = assign.left;
+    let left = assign.left;
     if (!ts.isPropertyAccessExpression(left)) {
         return undefined;
     }
@@ -405,16 +405,16 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
     if (!ts.isIdentifier(left.expression) || left.expression.text !== 'module' || left.name.text !== 'exports') {
         return undefined;
     }
-    const required = requireSpecifier(assign.right);
+    let required = requireSpecifier(assign.right);
     if (required) {
         return required;
     }
-    const value = unwrap(assign.right);
+    let value = unwrap(assign.right);
     if (!ts.isObjectLiteralExpression(value)) {
         add('default', assign.right);
         return undefined;
     }
-    for (const property of value.properties) {
+    for (let property of value.properties) {
         if (ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) {
             add(property.name.text, property.initializer);
         } else if (ts.isShorthandPropertyAssignment(property) && ts.isIdentifier(property.name)) {
@@ -425,14 +425,14 @@ function collectCjsExport(assign: ts.BinaryExpression, add: (name: string, expr:
 }
 
 function indexFile(sourceFile: ts.SourceFile): FileIndex {
-    const classes = new Map<string, ts.Node>();
-    const exportsByName = new Map<string, ts.Node>();
-    const fns = new Map<string, ts.Node>();
-    const imports = new Map<string, ImportTarget>();
-    const namespaces = new Map<string, string>();
-    const reexports = new Map<string, ImportTarget>();
+    let classes = new Map<string, ts.Node>();
+    let exportsByName = new Map<string, ts.Node>();
+    let fns = new Map<string, ts.Node>();
+    let imports = new Map<string, ImportTarget>();
+    let namespaces = new Map<string, string>();
+    let reexports = new Map<string, ImportTarget>();
     collectDeclarations(sourceFile, classes, fns, imports, namespaces);
-    const reexportAll = collectExports(sourceFile, classes, fns, exportsByName, reexports);
+    let reexportAll = collectExports(sourceFile, classes, fns, exportsByName, reexports);
     return { classes, exportsByName, fns, imports, namespaces, reexportAll, reexports };
 }
 // Target location
@@ -445,46 +445,46 @@ function locateExport(
     exportName: string,
     seen: ReadonlySet<string> = new Set(),
 ): LocatedTarget | undefined {
-    const key = `${realpath}\0${exportName}`;
+    let key = `${realpath}\0${exportName}`;
     if (seen.has(key)) {
         return undefined;
     }
-    const parsed = parseFile(index, realpath);
+    let parsed = parseFile(index, realpath);
     if (!parsed?.sourceFile || !parsed.fileIndex) {
         return undefined;
     }
-    const target = parsed.fileIndex.exportsByName.get(exportName);
+    let target = parsed.fileIndex.exportsByName.get(exportName);
     if (target) {
         return { fileIndex: parsed.fileIndex, realpath, sourceFile: parsed.sourceFile, target };
     }
-    const redirect =
+    let redirect =
         parsed.fileIndex.reexports.get(exportName) ??
         (parsed.fileIndex.reexportAll ? { exportName, specifier: parsed.fileIndex.reexportAll } : undefined);
     if (!redirect) {
         return undefined;
     }
-    const next = resolveBackingJs(realpath, redirect.specifier);
+    let next = resolveBackingJs(realpath, redirect.specifier);
     return next ? locateExport(index, next, redirect.exportName, new Set(seen).add(key)) : undefined;
 }
 
 // A member call's method node: a `class { m() {} }` member or a
 // `C.prototype.m = function () {}` assignment in the same file.
 function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: string): ts.Node | undefined {
-    const members = (classNode as { members?: ReadonlyArray<ts.Node> }).members ?? [];
-    for (const member of members) {
+    let members = (classNode as { members?: ReadonlyArray<ts.Node> }).members ?? [];
+    for (let member of members) {
         if (ts.isMethodDeclaration(member) && ts.isIdentifier(member.name) && member.name.text === memberName) {
             return member;
         }
     }
-    const name = (classNode as { name?: ts.Node }).name;
+    let name = (classNode as { name?: ts.Node }).name;
     if (!name || !ts.isIdentifier(name)) {
         return undefined;
     }
-    for (const statement of sourceFile.statements) {
+    for (let statement of sourceFile.statements) {
         if (!ts.isExpressionStatement(statement) || !ts.isBinaryExpression(statement.expression) || statement.expression.operatorToken.kind !== ts.SyntaxKind.EqualsToken) {
             continue;
         }
-        const left = statement.expression.left;
+        let left = statement.expression.left;
         if (
             ts.isPropertyAccessExpression(left) &&
             ts.isPropertyAccessExpression(left.expression) &&
@@ -493,7 +493,7 @@ function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: s
             left.expression.name.text === 'prototype' &&
             left.name.text === memberName
         ) {
-            const target = unwrap(statement.expression.right);
+            let target = unwrap(statement.expression.right);
             if (isFunctionLike(target)) {
                 return target;
             }
@@ -506,19 +506,19 @@ function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: s
 // reaches in another file, relative to the current dep file.
 function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileIndex, call: ts.CallExpression): LocatedTarget | undefined {
     if (ts.isIdentifier(call.expression)) {
-        const binding = fileIndex.imports.get(call.expression.text);
+        let binding = fileIndex.imports.get(call.expression.text);
         if (!binding) {
             return undefined;
         }
-        const next = resolveBackingJs(realpath, binding.specifier);
+        let next = resolveBackingJs(realpath, binding.specifier);
         return next ? locateExport(index, next, binding.exportName) : undefined;
     }
     if (ts.isPropertyAccessExpression(call.expression) && ts.isIdentifier(call.expression.expression)) {
-        const specifier = fileIndex.namespaces.get(call.expression.expression.text);
+        let specifier = fileIndex.namespaces.get(call.expression.expression.text);
         if (!specifier) {
             return undefined;
         }
-        const next = resolveBackingJs(realpath, specifier);
+        let next = resolveBackingJs(realpath, specifier);
         return next ? locateExport(index, next, call.expression.name.text) : undefined;
     }
     return undefined;
@@ -526,13 +526,13 @@ function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileInde
 // Reachable-throw computation
 
 function mergeClasses(into: Map<string, ExceptionOrigin[]>, from: Map<string, ExceptionOrigin[]>): void {
-    for (const [name, origins] of from) {
-        const existing = into.get(name);
+    for (let [name, origins] of from) {
+        let existing = into.get(name);
         if (!existing) {
             into.set(name, origins.slice(0, ORIGIN_CAP));
             continue;
         }
-        for (const origin of origins) {
+        for (let origin of origins) {
             if (existing.length < ORIGIN_CAP && !existing.some((candidate) => candidate.pos === origin.pos && candidate.fileName === origin.fileName)) {
                 existing.push(origin);
             }
@@ -553,20 +553,20 @@ function computeEscaping(
     depth: number,
     chain: ReadonlySet<ts.Node>,
 ): Map<string, ExceptionOrigin[]> {
-    const classes = new Map<string, ExceptionOrigin[]>();
-    const body = bodyOf(functionNode);
+    let classes = new Map<string, ExceptionOrigin[]>();
+    let body = bodyOf(functionNode);
     if (!body || depth <= 0 || chain.has(functionNode)) {
         return classes;
     }
-    const nextChain = new Set(chain).add(functionNode);
+    let nextChain = new Set(chain).add(functionNode);
 
-    const visit = (node: ts.Node): void => {
+    let visit = (node: ts.Node): void => {
         if (node !== functionNode && isFunctionLike(node)) {
             return;
         }
         if (ts.isThrowStatement(node)) {
-            const name = classifyThrow(node.expression);
-            const origins = classes.get(name) ?? [];
+            let name = classifyThrow(node.expression);
+            let origins = classes.get(name) ?? [];
             if (origins.length < ORIGIN_CAP) {
                 origins.push(originOf(node, sourceFile, realpath));
             }
@@ -577,7 +577,7 @@ function computeEscaping(
             let targetSource = sourceFile;
             let targetIndex = fileIndex;
             if (!target) {
-                const imported = importedTarget(index, realpath, fileIndex, node);
+                let imported = importedTarget(index, realpath, fileIndex, node);
                 if (imported) {
                     target = imported.target;
                     targetPath = imported.realpath;
@@ -597,13 +597,13 @@ function computeEscaping(
 // Public entry
 
 function computeSummary(index: ThrowIndex, realpath: string, exportName: string, memberName: string | undefined): Cached {
-    const located = locateExport(index, realpath, exportName);
+    let located = locateExport(index, realpath, exportName);
     if (!located) {
         return null;
     }
     let target = located.target;
     if (memberName) {
-        const method = findMethod(located.sourceFile, target, memberName);
+        let method = findMethod(located.sourceFile, target, memberName);
         if (!method) {
             return null;
         }
@@ -633,7 +633,7 @@ function deriveThrows(index: ThrowIndex, params: DeriveParams): DerivedSummary |
     // Parse up-front so a changed file invalidates stale summaries before the
     // summary cache is consulted.
     parseFile(index, realpath);
-    const key = `${realpath}\0${params.exportName}\0${params.memberName ?? ''}`;
+    let key = `${realpath}\0${params.exportName}\0${params.memberName ?? ''}`;
     let cached = index.summaries.get(key);
     if (!index.summaries.has(key)) {
         cached = computeSummary(index, realpath, params.exportName, params.memberName);

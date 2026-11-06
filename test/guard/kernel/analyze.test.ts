@@ -11,7 +11,7 @@ import path from "node:path";
 
 describe("analyze — silent peer channels", () => {
     it("runs an off dependency's transfer for its summaries but discards its diagnostics", () => {
-        const sources = {
+        let sources = {
             "index.ts": [
                 "export function boom() {",
                 "    throw new Error('x');",
@@ -27,7 +27,7 @@ describe("analyze — silent peer channels", () => {
         // resources is enabled and `dependsOn` exceptions; exceptions itself is
         // OFF. B6: exceptions still runs (so its throw summaries exist and resources
         // sees `boom` throw past the release), but its own diagnostics are dropped.
-        const diags = analyzeFixture(sources, {
+        let diags = analyzeFixture(sources, {
             channels: {
                 exceptions: { enabled: false },
                 resources: { enabled: true },
@@ -39,7 +39,7 @@ describe("analyze — silent peer channels", () => {
     });
 
     it("analyzes nothing when every channel is off", () => {
-        const diags = analyzeFixture(
+        let diags = analyzeFixture(
             { "index.ts": "export function b(x: string): unknown { return JSON.parse(x); }\n" },
             { channels: { exceptions: { enabled: false } } },
         );
@@ -48,7 +48,7 @@ describe("analyze — silent peer channels", () => {
     });
 
     it("runs a channel whose dependency is absent from the config without that peer", () => {
-        const dir = createFixtureDir(".fixture-guard-");
+        let dir = createFixtureDir(".fixture-guard-");
 
         try {
             fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify({
@@ -58,11 +58,11 @@ describe("analyze — silent peer channels", () => {
             fs.mkdirSync(path.join(dir, "src"));
             fs.writeFileSync(path.join(dir, "src", "index.ts"), "export function leaks() {\n    const h = setInterval(() => {}, 1000);\n    return h === undefined;\n}\n");
 
-            const built = buildProgram(path.join(dir, "tsconfig.json"));
+            let built = buildProgram(path.join(dir, "tsconfig.json"));
 
             try {
-                const config = configFromObject({ resources: { severity: "error" } }, dir);
-                const diags = analyzeProgram(built.program, built.checker, {
+                let config = configFromObject({ resources: { severity: "error" } }, dir);
+                let diags = analyzeProgram(built.program, built.checker, {
                     ...config,
                     channels: { resources: config.channels["resources"]! },
                 }).diagnostics;

@@ -62,7 +62,7 @@ function producesPromise(
     env: Env,
     call: ts.CallExpression | ts.NewExpression,
 ): boolean {
-    const res = env.resolveCall(call);
+    let res = env.resolveCall(call);
     if (res.targets.length > 0) {
         return res.targets.some((t) => env.summaryOf(t).value.returnsPromise);
     }
@@ -76,7 +76,7 @@ function producesPromise(
 
 // The aggregator member (all/allSettled/race/any) of a `Promise.<m>(…)` call.
 function aggregatorOf(call: ts.CallExpression): string | undefined {
-    const callee = call.expression;
+    let callee = call.expression;
     if (
         !ts.isPropertyAccessExpression(callee) ||
         !ts.isIdentifier(callee.expression)
@@ -100,7 +100,7 @@ function aggregatorOf(call: ts.CallExpression): string | undefined {
 function isChainContinuation(
     call: ts.CallExpression | ts.NewExpression,
 ): boolean {
-    const parent = call.parent;
+    let parent = call.parent;
     if (
         !parent ||
         !ts.isPropertyAccessExpression(parent) ||
@@ -126,7 +126,7 @@ function chainHandlesRejection(
         ts.isCallExpression(cur) &&
         ts.isPropertyAccessExpression(cur.expression)
     ) {
-        const member = cur.expression.name.text;
+        let member = cur.expression.name.text;
         if (member === 'catch' && cur.arguments.length >= 1) {
             return true;
         }
@@ -146,7 +146,7 @@ function isValueTransparent(node: ts.Node, child: ts.Node): boolean {
         return node.whenTrue === child || node.whenFalse === child;
     }
     if (ts.isBinaryExpression(node) && node.right === child) {
-        const k = node.operatorToken.kind;
+        let k = node.operatorToken.kind;
         return (
             k === ts.SyntaxKind.AmpersandAmpersandToken ||
             k === ts.SyntaxKind.BarBarToken ||
@@ -171,13 +171,13 @@ function isOrphan(node: ts.Node): boolean {
 // A statically-sized input — an array literal without spreads, or a fixed-length
 // tuple type. Everything else is a dynamically-sized (unbounded) input.
 function isBoundedInput(env: Env, arg: ts.Expression): boolean {
-    const e = unwrap(arg);
+    let e = unwrap(arg);
     if (ts.isArrayLiteralExpression(e)) {
         return !e.elements.some((el) => ts.isSpreadElement(el));
     }
-    const type = env.checker.getTypeAtLocation(e);
+    let type = env.checker.getTypeAtLocation(e);
     if (type && type.isTupleType()) {
-        const flags =
+        let flags =
             (type as { elementFlags?: ReadonlyArray<number> }).elementFlags ??
             [];
         return !flags.some((f) => (f & UNBOUNDED_TUPLE_FLAGS) !== 0);
@@ -187,7 +187,7 @@ function isBoundedInput(env: Env, arg: ts.Expression): boolean {
 // Cancellation (A3)
 
 function overlayCancellable(env: Env, call: ts.CallExpression): boolean {
-    const entry = env.resolveCall(call).overlay?.entry as
+    let entry = env.resolveCall(call).overlay?.entry as
         | { cancellable?: unknown }
         | undefined;
     return entry?.cancellable === true;
@@ -213,7 +213,7 @@ function forwardsSignal(
     held: HeldSignals,
 ): boolean {
     let found = false;
-    const visit = (n: ts.Node): void => {
+    let visit = (n: ts.Node): void => {
         if (found) {
             return;
         }
@@ -223,7 +223,7 @@ function forwardsSignal(
         }
         ts.forEachChild(n, visit);
     };
-    for (const arg of call.arguments) {
+    for (let arg of call.arguments) {
         visit(arg);
     }
     return found;
@@ -234,9 +234,9 @@ function forwardsSignal(
 function orphanFixes(
     call: ts.CallExpression | ts.NewExpression,
 ): ReadonlyArray<DiagnosticFix> {
-    const sf = call.getSourceFile();
-    const pos = call.getStart(sf);
-    const fixes: DiagnosticFix[] = [
+    let sf = call.getSourceFile();
+    let pos = call.getStart(sf);
+    let fixes: DiagnosticFix[] = [
         {
             edits: [{ end: pos, fileName: sf.fileName, newText: 'void ', pos }],
             title: 'Ignore the result with `void`',
@@ -288,7 +288,7 @@ function signalFix(
         return undefined;
     }
 
-    const name: string | undefined = env.held.keys().next().value;
+    let name: string | undefined = env.held.keys().next().value;
 
     if (!name) {
         return undefined;
@@ -321,11 +321,11 @@ function checkFanOut(
     call: ts.CallExpression,
     out: Diagnostic[],
 ): void {
-    const aggregator = aggregatorOf(call);
+    let aggregator = aggregatorOf(call);
     if (!aggregator) {
         return;
     }
-    const arg = call.arguments[0];
+    let arg = call.arguments[0];
     if (!arg || isBoundedInput(env, arg)) {
         return;
     }
@@ -368,7 +368,7 @@ function checkCancellation(
 // graph nodes). Every call is a fan-out candidate; promise-producing chain tops
 // are ownership candidates.
 function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
-    const visit = (n: ts.Node): void => {
+    let visit = (n: ts.Node): void => {
         if (isFunctionLike(n)) {
             return;
         }
@@ -386,8 +386,8 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
 }
 
 function createAsyncChannel(): Channel<AsyncValue> {
-    const heldByFunction = new Map<FunctionInfo, HeldSignals>();
-    const getHeldSignalNames = (
+    let heldByFunction = new Map<FunctionInfo, HeldSignals>();
+    let getHeldSignalNames = (
         checker: ts.TypeChecker,
         fn: FunctionInfo,
     ): HeldSignals => {
@@ -401,8 +401,8 @@ function createAsyncChannel(): Channel<AsyncValue> {
     let caches: Caches = { promiseTypes: new Map(), shadows: new Map() };
     // A function's answer is fixed for the snapshot; transfer asks it every
     // fixpoint round.
-    const returnsByFunction = new Map<FunctionInfo, boolean>();
-    const getReturnsPromise = (
+    let returnsByFunction = new Map<FunctionInfo, boolean>();
+    let getReturnsPromise = (
         checker: ts.TypeChecker,
         fn: FunctionInfo,
     ): boolean => {
@@ -416,11 +416,11 @@ function createAsyncChannel(): Channel<AsyncValue> {
     return {
         bottom,
         diagnose(ctx: DiagnoseContext<AsyncValue>): ReadonlyArray<Diagnostic> {
-            const body = bodyOf(ctx.fn.node);
+            let body = bodyOf(ctx.fn.node);
             if (!body) {
                 return [];
             }
-            const env: Env = {
+            let env: Env = {
                 checker: ctx.checker,
                 fn: ctx.fn.node,
                 held: getHeldSignalNames(ctx.checker, ctx.fn),
@@ -429,7 +429,7 @@ function createAsyncChannel(): Channel<AsyncValue> {
                 resolveCall: ctx.resolveCall,
                 summaryOf: ctx.summaryOf,
             };
-            const out: Diagnostic[] = [];
+            let out: Diagnostic[] = [];
             walk(env, body, out);
             checkLoops(body, env.held, out, out);
             return out;
@@ -440,8 +440,8 @@ function createAsyncChannel(): Channel<AsyncValue> {
         // what diagnose asks of each call that resolves to no analyzed function
         // (whether its type is a promise), asked together.
         prepare(ctx: PrepareContext): void {
-            const leaves: (ts.CallExpression | ts.NewExpression)[] = [];
-            const visit = (n: ts.Node): void => {
+            let leaves: (ts.CallExpression | ts.NewExpression)[] = [];
+            let visit = (n: ts.Node): void => {
                 if (isFunctionLike(n)) {
                     return;
                 }
@@ -454,22 +454,22 @@ function createAsyncChannel(): Channel<AsyncValue> {
                 }
                 ts.forEachChild(n, visit);
             };
-            for (const fn of ctx.fns) {
-                const body = bodyOf(fn.node);
+            for (let fn of ctx.fns) {
+                let body = bodyOf(fn.node);
                 if (body) {
                     ts.forEachChild(body, visit);
                 }
             }
-            const returned = prefetchReturnTypes(
+            let returned = prefetchReturnTypes(
                 ctx.checker,
                 ctx.fns.filter((fn) => !returnsByFunction.has(fn)).map((fn) => fn.node),
                 caches,
             );
-            const called = leaves.length > 0 ? ctx.checker.getTypeAtLocation(leaves) : [];
+            let called = leaves.length > 0 ? ctx.checker.getTypeAtLocation(leaves) : [];
             prefetchPromiseTypes(ctx.checker, [...returned, ...called], caches.promiseTypes);
         },
         transfer(ctx: TransferContext<AsyncValue>): Summary<AsyncValue> {
-            const value = getReturnsPromise(ctx.checker, ctx.fn)
+            let value = getReturnsPromise(ctx.checker, ctx.fn)
                 ? promise()
                 : bottom();
             return { fromCallbacks: new Set(), value };

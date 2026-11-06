@@ -14,7 +14,7 @@ function toBoundary(diags: ReadonlyArray<Diagnostic>, fn: string): ReadonlyArray
 
 describe("exceptions channel — boundaries and calls", () => {
     it("flags an uncaught call reaching a boundary", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function boundary(): void {
     inner();
 }
@@ -23,30 +23,30 @@ function inner(): void {
 }
 `,
         }, { report: "all" });
-        const atBoundary = toBoundary(diags, "boundary");
+        let atBoundary = toBoundary(diags, "boundary");
         expect(atBoundary.length).toBe(1);
         expect(atBoundary[0]!.message).toContain("Call may throw TypeError");
         expect(atBoundary[0]!.message).toContain("from inner");
     });
 
     it("reports the throw itself in `all` mode but not in the boundary-gated modes", () => {
-        const sources = {
+        let sources = {
             "a.ts": `export function producer(): void { throw new TypeError('x'); }
 export function consumer(): void { producer(); }
 `,
         };
-        const all = analyzeFixture(sources, { report: "all" });
+        let all = analyzeFixture(sources, { report: "all" });
         expect(messages(all).some((m) => m.startsWith("Throw may throw TypeError"))).toBe(true);
         expect(toBoundary(all, "consumer").length).toBe(1);
 
-        for (const report of ["consumers", "cross-module"] as const) {
-            const gated = analyzeFixture(sources, { report });
+        for (let report of ["consumers", "cross-module"] as const) {
+            let gated = analyzeFixture(sources, { report });
             expect(messages(gated).some((m) => m.startsWith("Throw may throw"))).toBe(false);
         }
     });
 
     it("`cross-module` silences a same-file call but flags a cross-file one", () => {
-        const sameFile = {
+        let sameFile = {
             "a.ts": `export function producer(): void { throw new TypeError('x'); }
 export function consumer(): void { producer(); }
 `,
@@ -54,7 +54,7 @@ export function consumer(): void { producer(); }
         // producer is authored in consumer's own file — the file's own contract.
         expect(toBoundary(analyzeFixture(sameFile, { report: "cross-module" }), "consumer").length).toBe(0);
 
-        const crossFile = {
+        let crossFile = {
             "a.ts": `import { producer } from "./producer";
 
 export function consumer(): void { producer(); }
@@ -67,7 +67,7 @@ export function consumer(): void { producer(); }
     });
 
     it("`consumers` keys on the package, silencing a same-package cross-file call that `cross-module` flags", () => {
-        const crossFile = {
+        let crossFile = {
             "a.ts": `import { producer } from "./producer";
 
 export function consumer(): void { producer(); }
@@ -84,7 +84,7 @@ export function consumer(): void { producer(); }
 
 describe("exceptions channel — catch discharge", () => {
     it("a catch with no rethrow discharges the try set", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(): void {
     try { risky(); } catch (e) { console.log(e); }
 }
@@ -95,7 +95,7 @@ function risky(): void { throw new TypeError('x'); }
     });
 
     it("a positive instanceof rethrow leaks only the matched type", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `class AppError extends Error {}
 export function b(): void {
     try { risky(); } catch (e) { if (e instanceof AppError) { throw e; } }
@@ -103,13 +103,13 @@ export function b(): void {
 function risky(): void { throw new AppError(); }
 `,
         }, { report: "all" });
-        const atB = toBoundary(diags, "b");
+        let atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("AppError");
     });
 
     it("a negated instanceof rethrow discharges the matched type", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `class AppError extends Error {}
 export function b(): void {
     try { risky(); } catch (e) { if (!(e instanceof AppError)) { throw e; } }
@@ -121,7 +121,7 @@ function risky(): void { throw new AppError(); }
     });
 
     it("a guarded early-exit before a bare rethrow discharges the peeled type", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `class AppError extends Error {}
 export function b(): void {
     try { risky(); } catch (e) { if (e instanceof AppError) { return; } throw e; }
@@ -133,7 +133,7 @@ function risky(): void { throw new AppError(); }
     });
 
     it("a finally is never a sink — its try body still escapes", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(): void {
     try { risky(); } finally { cleanup(); }
 }
@@ -141,7 +141,7 @@ function risky(): void { throw new TypeError('x'); }
 function cleanup(): void {}
 `,
         }, { report: "all" });
-        const atB = toBoundary(diags, "b");
+        let atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("TypeError");
     });
@@ -149,7 +149,7 @@ function cleanup(): void {}
 
 describe("exceptions channel — @throws declarations", () => {
     it("flags an inferred escape wider than the declaration", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `/**
  * @throws {TypeError}
  */
@@ -158,13 +158,13 @@ export function b(): void {
 }
 `,
         }, { report: "all" });
-        const under = diags.filter((d) => d.message.startsWith("Throws"));
+        let under = diags.filter((d) => d.message.startsWith("Throws"));
         expect(under.length).toBe(1);
         expect(under[0]!.message).toBe("Throws RangeError but declares only TypeError");
     });
 
     it("does not flag when the declaration covers the inferred escape", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `/**
  * @throws {RangeError}
  */
@@ -179,7 +179,7 @@ export function b(): void {
 
 describe("exceptions channel — errorCause", () => {
     it("flags a rethrow of a new error that drops the caught cause", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(): void {
     try { risky(); } catch (e) { throw new Error('wrapped'); }
 }
@@ -190,7 +190,7 @@ function risky(): void { throw new TypeError('x'); }
     });
 
     it("does not flag a rethrow that passes `{ cause }`", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(): void {
     try { risky(); } catch (e) { throw new Error('wrapped', { cause: e }); }
 }
@@ -203,27 +203,27 @@ function risky(): void { throw new TypeError('x'); }
 
 describe("exceptions channel — built-in platform model", () => {
     it("models the base overlay JSON.parse as throwing SyntaxError", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(x: string): unknown {
     return JSON.parse(x);
 }
 `,
         }, { report: "all" });
-        const atB = toBoundary(diags, "b");
+        let atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("SyntaxError");
         expect(atB[0]!.message).toContain("from JSON.parse");
     });
 
     it("models the built-in node:fs readFileSync as throwing Error", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `import { readFileSync } from 'node:fs';
 export function b(): string {
     return readFileSync('x', 'utf8');
 }
 `,
         }, { nodeTypes: true, report: "all" });
-        const atB = toBoundary(diags, "b");
+        let atB = toBoundary(diags, "b");
         expect(atB.length).toBe(1);
         expect(atB[0]!.message).toContain("Error");
         expect(atB[0]!.message).toContain("from readFileSync");
@@ -232,7 +232,7 @@ export function b(): string {
 
 describe("exceptions channel — unresolved and widening", () => {
     it("leaves an unresolved `any` callee effect-free", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `export function b(x: any): void {
     x.doThing();
 }
@@ -242,7 +242,7 @@ describe("exceptions channel — unresolved and widening", () => {
     });
 
     it("widens a callee that throws more than eight types to an unknown error", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "a.ts": `class E1 extends Error {} class E2 extends Error {} class E3 extends Error {}
 class E4 extends Error {} class E5 extends Error {} class E6 extends Error {}
 class E7 extends Error {} class E8 extends Error {} class E9 extends Error {}
@@ -254,7 +254,7 @@ function nine(n: number): void {
 export function caller(): void { nine(1); }
 `,
         }, { report: "all" });
-        const atCaller = toBoundary(diags, "caller");
+        let atCaller = toBoundary(diags, "caller");
         expect(atCaller.length).toBe(1);
         expect(atCaller[0]!.message).toContain("an unknown error");
     });

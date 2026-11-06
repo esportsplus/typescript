@@ -18,7 +18,7 @@ function setsEqual(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
     if (a.size !== b.size) {
         return false;
     }
-    for (const x of a) {
+    for (let x of a) {
         if (!b.has(x)) {
             return false;
         }
@@ -34,11 +34,11 @@ function tarjanSccs(
     nodes: ReadonlyArray<FunctionInfo>,
     successors: (fn: FunctionInfo) => ReadonlyArray<FunctionInfo>,
 ): FunctionInfo[][] {
-    const index = new Map<string, number>();
-    const low = new Map<string, number>();
-    const onStack = new Set<string>();
-    const stack: FunctionInfo[] = [];
-    const sccs: FunctionInfo[][] = [];
+    let index = new Map<string, number>();
+    let low = new Map<string, number>();
+    let onStack = new Set<string>();
+    let stack: FunctionInfo[] = [];
+    let sccs: FunctionInfo[][] = [];
     let counter = 0;
 
     type Frame  = {
@@ -47,7 +47,7 @@ function tarjanSccs(
         i: number;
     };
 
-    const open = (node: FunctionInfo): Frame => {
+    let open = (node: FunctionInfo): Frame => {
         index.set(node.id, counter);
         low.set(node.id, counter);
         counter += 1;
@@ -56,16 +56,16 @@ function tarjanSccs(
         return { i: 0, node, succ: successors(node) };
     };
 
-    for (const start of nodes) {
+    for (let start of nodes) {
         if (index.has(start.id)) {
             continue;
         }
-        const work: Frame[] = [open(start)];
+        let work: Frame[] = [open(start)];
         while (work.length > 0) {
-            const frame = work[work.length - 1]!;
-            const node = frame.node;
+            let frame = work[work.length - 1]!;
+            let node = frame.node;
             if (frame.i < frame.succ.length) {
-                const w = frame.succ[frame.i]!;
+                let w = frame.succ[frame.i]!;
                 frame.i += 1;
                 if (!index.has(w.id)) {
                     work.push(open(w));
@@ -80,9 +80,9 @@ function tarjanSccs(
             }
             // All successors visited: if `node` roots an SCC, pop it off the stack.
             if (low.get(node.id) === index.get(node.id)) {
-                const component: FunctionInfo[] = [];
+                let component: FunctionInfo[] = [];
                 for (;;) {
-                    const w = stack.pop()!;
+                    let w = stack.pop()!;
                     onStack.delete(w.id);
                     component.push(w);
                     if (w.id === node.id) {
@@ -92,7 +92,7 @@ function tarjanSccs(
                 sccs.push(component);
             }
             work.pop();
-            const parent = work[work.length - 1];
+            let parent = work[work.length - 1];
             if (parent) {
                 low.set(
                     parent.node.id,
@@ -110,19 +110,19 @@ function runChannel<V>(
     channelConfig: unknown,
     peers: ReadonlyMap<string, SummaryStore<unknown>>,
 ): { store: SummaryStore<V>; diagnostics: Diagnostic[] } {
-    const graph = analysis.graph;
-    const reached = graph.reachedFunctions();
-    const calleesOf = graph.calleesOf;
+    let graph = analysis.graph;
+    let reached = graph.reachedFunctions();
+    let calleesOf = graph.calleesOf;
 
-    const summaries = new Map<string, Summary<V>>();
-    const bottomSummary = (): Summary<V> => ({
+    let summaries = new Map<string, Summary<V>>();
+    let bottomSummary = (): Summary<V> => ({
         fromCallbacks: new Set<number>(),
         value: channel.bottom(),
     });
-    const summaryOf = (fn: FunctionInfo): Summary<V> =>
+    let summaryOf = (fn: FunctionInfo): Summary<V> =>
         summaries.get(fn.id) ?? bottomSummary();
 
-    const makeTransferContext = (fn: FunctionInfo): TransferContext<V> => ({
+    let makeTransferContext = (fn: FunctionInfo): TransferContext<V> => ({
         checker: analysis.checker,
         fn,
         peerSummaryValue: (peerChannel, fnId) =>
@@ -140,17 +140,17 @@ function runChannel<V>(
     });
 
     // Reverse-topological order: callees before callers.
-    const sccs = tarjanSccs(reached, calleesOf);
+    let sccs = tarjanSccs(reached, calleesOf);
 
-    for (const scc of sccs) {
-        for (const fn of scc) {
+    for (let scc of sccs) {
+        for (let fn of scc) {
             summaries.set(fn.id, bottomSummary());
         }
         if (
             scc.length === 1 &&
             !calleesOf(scc[0]!).some((callee) => callee.id === scc[0]!.id)
         ) {
-            const fn = scc[0]!;
+            let fn = scc[0]!;
 
             summaries.set(fn.id, channel.transfer(makeTransferContext(fn)));
             continue;
@@ -159,16 +159,16 @@ function runChannel<V>(
         for (;;) {
             round += 1;
             let changed = false;
-            for (const fn of scc) {
-                const prev = summaries.get(fn.id)!;
-                const computed = channel.transfer(makeTransferContext(fn));
+            for (let fn of scc) {
+                let prev = summaries.get(fn.id)!;
+                let computed = channel.transfer(makeTransferContext(fn));
                 // Widening trigger: after WIDEN_AFTER rounds the SCC has not settled, so
                 // fold the growing value toward top to guarantee termination.
-                const nextValue =
+                let nextValue =
                     round > WIDEN_AFTER
                         ? channel.widen(prev.value, computed.value, round)
                         : computed.value;
-                const next: Summary<V> = {
+                let next: Summary<V> = {
                     fromCallbacks: computed.fromCallbacks,
                     value: nextValue,
                 };
@@ -191,10 +191,10 @@ function runChannel<V>(
     }
 
     // Reverse call-graph edges (callee id -> callers).
-    const reverse = new Map<string, FunctionInfo[]>();
-    for (const fn of reached) {
-        for (const callee of calleesOf(fn)) {
-            const callers = reverse.get(callee.id);
+    let reverse = new Map<string, FunctionInfo[]>();
+    for (let fn of reached) {
+        for (let callee of calleesOf(fn)) {
+            let callers = reverse.get(callee.id);
             if (callers) {
                 callers.push(fn);
             }
@@ -205,14 +205,14 @@ function runChannel<V>(
     }
 
     // Call-graph roots: reached functions no reached function calls. Computed once.
-    const roots = reached.filter(
+    let roots = reached.filter(
         (fn) => (reverse.get(fn.id) ?? []).length === 0,
     );
 
-    const diagnostics: Diagnostic[] = [];
-    const seen = new Set<string>();
-    for (const fn of reached) {
-        const ctx: DiagnoseContext<V> = {
+    let diagnostics: Diagnostic[] = [];
+    let seen = new Set<string>();
+    for (let fn of reached) {
+        let ctx: DiagnoseContext<V> = {
             channelConfig,
             checker: analysis.checker,
             fn,
@@ -224,8 +224,8 @@ function runChannel<V>(
             roots: () => roots,
             summaryOf,
         };
-        for (const d of channel.diagnose(ctx)) {
-            const key = `${d.channel}\u0000${d.location.fileName}\u0000${d.location.pos}\u0000${d.message}`;
+        for (let d of channel.diagnose(ctx)) {
+            let key = `${d.channel}\u0000${d.location.fileName}\u0000${d.location.pos}\u0000${d.message}`;
             if (seen.has(key)) {
                 continue;
             }
@@ -234,7 +234,7 @@ function runChannel<V>(
         }
     }
 
-    const store: SummaryStore<V> = {
+    let store: SummaryStore<V> = {
         get: (id) => summaries.get(id) ?? bottomSummary(),
     };
     return { diagnostics, store };

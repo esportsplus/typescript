@@ -34,20 +34,20 @@ export const analyzeFixture = (
     sources: Record<string, string>,
     opts: AnalyzeOptions = {},
 ): ReadonlyArray<Diagnostic> => {
-    const dir = createFixtureDir(".fixture-exceptions-");
+    let dir = createFixtureDir(".fixture-exceptions-");
     try {
-        const tsconfig = opts.nodeTypes
+        let tsconfig = opts.nodeTypes
             ? { ...TSCONFIG, compilerOptions: { ...TSCONFIG.compilerOptions, types: ["node"] } }
             : TSCONFIG;
         fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify(tsconfig));
-        for (const [rel, text] of Object.entries(sources)) {
-            const target = path.join(dir, "src", rel);
+        for (let [rel, text] of Object.entries(sources)) {
+            let target = path.join(dir, "src", rel);
             fs.mkdirSync(path.dirname(target), { recursive: true });
             fs.writeFileSync(target, text);
         }
-        const built = buildProgram(path.join(dir, "tsconfig.json"));
+        let built = buildProgram(path.join(dir, "tsconfig.json"));
         try {
-            const config = configFromObject(
+            let config = configFromObject(
                 {
                     exceptions: {
                         severity: "error",

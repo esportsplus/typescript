@@ -42,7 +42,7 @@ function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValu
             }
             imports = new Map();
             importIndex.set(sf, imports);
-            for (const statement of sf.statements) {
+            for (let statement of sf.statements) {
                 if (
                     !ts.isImportDeclaration(statement) ||
                     !ts.isStringLiteral(statement.moduleSpecifier) ||
@@ -62,7 +62,7 @@ function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValu
                     add(name.text, 'default', false);
                 }
                 if (namedBindings && ts.isNamedImports(namedBindings)) {
-                    for (const element of namedBindings.elements) {
+                    for (let element of namedBindings.elements) {
                         add(element.name.text, (element.propertyName ?? element.name).text, false);
                     }
                 }
@@ -103,8 +103,8 @@ function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValu
         }
         let roots = ctx.roots();
         let origins = new Set<string>();
-        for (const r of roots) {
-            for (const o of originsOf(ctx.summaryOf(r).value)) {
+        for (let r of roots) {
+            for (let o of originsOf(ctx.summaryOf(r).value)) {
                 origins.add(originKey(o));
             }
         }

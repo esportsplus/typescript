@@ -36,7 +36,7 @@ export const noObjectParametersRule = defineRule({
 	createOnce(context) {
 		let environment: TypeAliasEnvironment | null = null;
 
-		const resolvesToObject = (type: ESTree.TSType): boolean =>
+		let resolvesToObject = (type: ESTree.TSType): boolean =>
 			environment !== null &&
 			resolvedTypeMatches(type, environment, (resolved, matches) => {
 				if (resolved.type === "TSObjectKeyword") return true;
@@ -45,9 +45,9 @@ export const noObjectParametersRule = defineRule({
 				);
 			});
 
-		const checkParameters = (node: ParameterOwner) => {
-			for (const parameter of node.params) {
-				const annotation = functionParameterTypeAnnotation(parameter);
+		let checkParameters = (node: ParameterOwner) => {
+			for (let parameter of node.params) {
+				let annotation = functionParameterTypeAnnotation(parameter);
 				if (annotation === null || annotation === undefined) continue;
 				if (!resolvesToObject(annotation.typeAnnotation)) continue;
 				context.report({

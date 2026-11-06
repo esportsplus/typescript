@@ -101,7 +101,7 @@ describe("kernel config — channels and options", () => {
 });
 
 describe("kernel config — legacy key rejection", () => {
-    const CASES: ReadonlyArray<[string, unknown, RegExp]> = [
+    let CASES: ReadonlyArray<[string, unknown, RegExp]> = [
         ["presets", ["node"], /unknown channel "presets"/],
         ["overlays", ["x.jsonc"], /unknown channel "overlays"/],
         ["channels", { exceptions: {} }, /unknown channel "channels"/],
@@ -112,7 +112,7 @@ describe("kernel config — legacy key rejection", () => {
         ["entryPoints", [], /unknown channel "entryPoints"/],
     ];
 
-    for (const [key, value, re] of CASES) {
+    for (let [key, value, re] of CASES) {
         it(`rejects the removed "${key}" root key`, () => {
             expect(() => configFromObject({ [key]: value }, ROOT)).toThrow(re);
         });

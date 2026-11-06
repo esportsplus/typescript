@@ -23,10 +23,10 @@ afterEach(() => {
 describe("call graph — whole-project reachability", () => {
     it("interns every project function, whether called or not", () => {
         built = buildAnalysis(IMPORT_TREE);
-        const names = reachedNames(built.graph);
+        let names = reachedNames(built.graph);
         // Whole-project mode makes every function an entry, so even uncalled
         // (`orphanA`) and cross-file-unreferenced (`isolatedC`) functions are in.
-        for (const name of ["entryA", "helperA", "deep", "orphanA", "isolatedC"]) {
+        for (let name of ["entryA", "helperA", "deep", "orphanA", "isolatedC"]) {
             expect(names.has(name)).toBe(true);
         }
     });
@@ -50,7 +50,7 @@ module.exports = { dep };
                 },
             },
         );
-        const names = reachedNames(built.graph);
+        let names = reachedNames(built.graph);
         expect(names.has("useDep")).toBe(true);
         expect(names.has("dep")).toBe(false);
     });

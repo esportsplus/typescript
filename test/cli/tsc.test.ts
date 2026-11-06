@@ -182,7 +182,7 @@ describe('classifyFlags', () => {
 
 
 describe('build', () => {
-    const COMPILER_OPTIONS = { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' };
+    let COMPILER_OPTIONS = { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' };
 
     let api: API,
         exits: number[],
@@ -485,12 +485,12 @@ describe('main flag gating', () => {
 
 
 describe('runAnalyze', () => {
-    const TSCONFIG = {
+    let TSCONFIG = {
         compilerOptions: { lib: ['esnext'], module: 'esnext', moduleResolution: 'bundler', noEmit: true, skipLibCheck: true, strict: true, target: 'esnext', types: [] as string[] },
         include: ['src']
     };
 
-    const JSON_PARSE_SOURCE = 'export function b(x: string): unknown { return JSON.parse(x); }\n';
+    let JSON_PARSE_SOURCE = 'export function b(x: string): unknown { return JSON.parse(x); }\n';
 
     let exits: number[],
         fixtureDir: string;

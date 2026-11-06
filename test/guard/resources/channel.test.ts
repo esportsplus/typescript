@@ -24,7 +24,7 @@ const MAKE_RESOURCE = "export function makeResource(): Disposable { return { [Sy
 
 describe("resources channel — R1", () => {
     it("flags a timer that leaks on an early return", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function poll(stop: boolean) {",
                 "    const h = setInterval(() => {}, 1000);",
@@ -42,7 +42,7 @@ describe("resources channel — R1", () => {
     });
 
     it("flags a timer that leaks on a throwing path", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function parseThenClear(input: string) {",
                 "    const h = setInterval(() => {}, 1000);",
@@ -57,7 +57,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts a release guarded by finally", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "function work() {}",
                 "export function guarded() {",
@@ -76,7 +76,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts a `using` binding and still flags the same resource without it", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 MAKE_RESOURCE,
                 "export function withUsing() {",
@@ -95,7 +95,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts transfer by return", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function grab() {",
                 "    const h = setInterval(() => {}, 1000);",
@@ -108,7 +108,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts transfer to an ownership-taking app function", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 MAKE_RESOURCE,
                 "function own(r: Disposable) {",
@@ -125,7 +125,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts the withResource(cb) pattern (acquire + finally release around a callback)", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 MAKE_RESOURCE,
                 "export function withResource(cb: (r: Disposable) => void) {",
@@ -144,7 +144,7 @@ describe("resources channel — R1", () => {
     });
 
     it("matches a listener pair by key and flags an unmatched one", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function balanced(t: EventTarget, fn: () => void) {",
                 "    t.addEventListener('click', fn);",
@@ -161,7 +161,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts a listener removed in a returned teardown closure", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function mount(t: EventTarget, fn: () => void) {",
                 "    t.addEventListener('click', fn);",
@@ -178,7 +178,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts an interval cleared in a returned teardown method", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function rateLimiter() {",
                 "    let timer = setInterval(() => {}, 1000);",
@@ -195,7 +195,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts a listener registered with { once: true } or { signal }", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function bind(t: EventTarget, fn: () => void, signal: AbortSignal) {",
                 "    t.addEventListener('a', fn, { once: true });",
@@ -208,7 +208,7 @@ describe("resources channel — R1", () => {
     });
 
     it("accepts a timeout stored into a this-owned collection", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "class Client {",
                 "    private pending = new Map<string, { timer: ReturnType<typeof setTimeout> }>();",
@@ -225,7 +225,7 @@ describe("resources channel — R1", () => {
     });
 
     it("flags a class field resource with no disposal and accepts one with disposal", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export class Bad {",
                 "    private t: number = 0;",
@@ -254,7 +254,7 @@ describe("resources channel — R1", () => {
     });
 
     it("reports a push-to-array escape as untrackable", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function collect() {",
                 "    const timers: number[] = [];",
@@ -269,7 +269,7 @@ describe("resources channel — R1", () => {
     });
 
     it("a benign (non-throwing) app call between acquire and release does not force a leak", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function pure() {}",
                 "export function work() {",
@@ -284,7 +284,7 @@ describe("resources channel — R1", () => {
     });
 
     it("offers a `using` quick-fix on a leaked sync Disposable", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 MAKE_RESOURCE,
                 "export function withoutUsing() {",
@@ -295,13 +295,13 @@ describe("resources channel — R1", () => {
         });
 
         expect(diags).toHaveLength(1);
-        const fix = diags[0]!.fixes?.find((f) => f.title.includes("using"));
+        let fix = diags[0]!.fixes?.find((f) => f.title.includes("using"));
         expect(fix).toBeDefined();
         expect(fix!.edits[0]!.newText).toBe("using");
     });
 
     it("offers a try/finally quick-fix that wraps the region and releases the handle", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "declare function work(): void;",
                 "export function poll() {",
@@ -312,7 +312,7 @@ describe("resources channel — R1", () => {
         });
 
         expect(diags).toHaveLength(1);
-        const fix = diags[0]!.fixes?.find((f) => f.title.includes("try/finally"));
+        let fix = diags[0]!.fixes?.find((f) => f.title.includes("try/finally"));
         expect(fix).toBeDefined();
         expect(fix!.edits[0]!.newText).toBe(
             ["    try {", "        work();", "    }", "    finally {", "        clearInterval(h);", "    }"].join("\n"),
@@ -320,7 +320,7 @@ describe("resources channel — R1", () => {
     });
 
     it("tracks an acquire inside a loop body: released in-iteration is safe", () => {
-        const diags = analyzeFixture({
+        let diags = analyzeFixture({
             "index.ts": [
                 "export function run(items: string[]) {",
                 "    for (let i = 0, n = items.length; i < n; i++) {",
@@ -335,7 +335,7 @@ describe("resources channel — R1", () => {
     });
 
     it("leaks an acquire in a loop when a throwing await bypasses the in-loop release", () => {
-        const diags = analyzeFixture(
+        let diags = analyzeFixture(
             {
                 "index.ts": [
                     "export async function boom() {",
@@ -357,7 +357,7 @@ describe("resources channel — R1", () => {
     });
 
     it("with exceptions enabled, a throwing helper leaks while a pure one stays safe", () => {
-        const diags = analyzeFixture(
+        let diags = analyzeFixture(
             {
                 "index.ts": [
                     "export function pure() {}",

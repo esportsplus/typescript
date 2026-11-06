@@ -43,23 +43,23 @@ export const buildAnalysis = (
     sources: Record<string, string>,
     opts: BuildOptions = {},
 ): BuiltAnalysis => {
-    const dir = createFixtureDir(".fixture-kernel-");
+    let dir = createFixtureDir(".fixture-kernel-");
     let disposed = false;
     fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify(TSCONFIG));
-    for (const [rel, text] of Object.entries(sources)) {
-        const target = path.join(dir, "src", rel);
+    for (let [rel, text] of Object.entries(sources)) {
+        let target = path.join(dir, "src", rel);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, text);
     }
-    for (const [rel, text] of Object.entries(opts.files ?? {})) {
-        const target = path.join(dir, rel);
+    for (let [rel, text] of Object.entries(opts.files ?? {})) {
+        let target = path.join(dir, rel);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, text);
     }
-    const built = buildProgram(path.join(dir, "tsconfig.json"));
-    const overlays = loadOverlays();
-    const graph = buildCallGraph(built.program, built.checker, overlays);
-    const analysis: Analysis = {
+    let built = buildProgram(path.join(dir, "tsconfig.json"));
+    let overlays = loadOverlays();
+    let graph = buildCallGraph(built.program, built.checker, overlays);
+    let analysis: Analysis = {
         checker: built.checker,
         graph,
     };

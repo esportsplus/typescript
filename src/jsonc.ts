@@ -72,7 +72,7 @@ const stripJsonc = (text: string): string => {
     }
 
     let result = '', start = 0;
-    for (const comma of commas) {
+    for (let comma of commas) {
         let next = comma + 1;
         while (next < stripped.length && /\s/.test(stripped[next]!)) {
             next++;

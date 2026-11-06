@@ -73,7 +73,7 @@ describe('emit contract', () => {
     });
 
     it('refreshes the owned project between files when plugins advance its snapshot', async () => {
-        const tsconfigPath = createFixture(tmpDir, {
+        let tsconfigPath = createFixture(tmpDir, {
             sources: {
                 'first.ts': 'export const first = 1;',
                 'second.ts': 'export const second = 2;'

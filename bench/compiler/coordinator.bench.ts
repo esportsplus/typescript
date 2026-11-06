@@ -24,7 +24,7 @@ const sourceMapOriginal = Array.from(
     (_, index) => `let value${index} = ${index};`,
 ).join('\n');
 const sourceMapEdits = Array.from({ length: 2_000 }, (_, index) => {
-    const start = sourceMapOriginal.indexOf(`let value${index}`);
+    let start = sourceMapOriginal.indexOf(`let value${index}`);
     return { end: start, newText: '/* transformed */ ', start };
 });
 const sourceMapTransformed = sourceMapEdits

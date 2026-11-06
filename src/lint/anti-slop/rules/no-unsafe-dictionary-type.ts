@@ -69,7 +69,7 @@ function isInsideTypeAliasDeclaration(node: ESTree.Node): boolean {
 
 function isPlainAliasConsumerUse(node: ESTree.TSType, environment: TypeEnvironment): boolean {
 	if (node.type !== "TSTypeReference" || node.typeArguments?.params.length) return false;
-	const name = typeReferenceName(node);
+	let name = typeReferenceName(node);
 	return (
 		name !== null &&
 		visibleTypeAlias(name, node, environment.typeAliases) !== null &&
@@ -116,10 +116,10 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 	},
 	createOnce(context) {
 		let environment: TypeEnvironment | null = null;
-		const report = (node: ESTree.Node, value: string) => {
+		let report = (node: ESTree.Node, value: string) => {
 			context.report({ node, messageId: "unsafeDictionary", data: { value } });
 		};
-		const reportIfUnsafe = (node: ESTree.TSType) => {
+		let reportIfUnsafe = (node: ESTree.TSType) => {
 			if (environment === null || !shouldReportType(node, environment)) return;
 			// shouldReportType returns true only for a type it classified as an unsafe dictionary
 			report(node, classifyUnsafeDictionary(node, environment)!.unsafeValue);
@@ -142,7 +142,7 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 					node.parent.type === "TSTypeLiteral"
 				)
 					return;
-				const unsafe = classifyUnsafeDictionaryValue(
+				let unsafe = classifyUnsafeDictionaryValue(
 					node.typeAnnotation.typeAnnotation,
 					environment,
 				);

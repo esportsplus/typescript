@@ -159,8 +159,8 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
     if (!isPlainObject(raw)) {
         fail(`${name} must be an object`);
     }
-    const options: Record<string, unknown> = {};
-    for (const key of Object.keys(raw)) {
+    let options: Record<string, unknown> = {};
+    for (let key of Object.keys(raw)) {
         if (key === 'severity' || absent(raw[key])) {
             continue;
         }
@@ -192,7 +192,7 @@ function normalizeConfig(raw: RawConfig, projectRoot: string): AnalyzeConfig {
     if (!isPlainObject(raw)) {
         fail(`root must be a JSON object`);
     }
-    for (const key of Object.keys(raw)) {
+    for (let key of Object.keys(raw)) {
         if (absent(raw[key])) {
             continue;
         }
@@ -200,8 +200,8 @@ function normalizeConfig(raw: RawConfig, projectRoot: string): AnalyzeConfig {
             fail(`unknown channel "${key}" (known: ${CHANNEL_NAMES.join(', ')})`);
         }
     }
-    const channels: Record<string, ChannelConfig> = {};
-    for (const name of CHANNEL_NAMES) {
+    let channels: Record<string, ChannelConfig> = {};
+    for (let name of CHANNEL_NAMES) {
         channels[name] = absent(raw[name])
             ? { options: {}, severity: 'off' }
             : parseChannel(name, raw[name]);
@@ -243,8 +243,8 @@ function severityOf(diagnostic: Diagnostic, config: AnalyzeConfig): Severity {
 function loadConfigFromTsconfig(
     tsconfigPath: string,
 ): AnalyzeConfig | undefined {
-    const resolved = NodePath.resolve(tsconfigPath);
-    const guard = readGuardConfig(resolved);
+    let resolved = NodePath.resolve(tsconfigPath);
+    let guard = readGuardConfig(resolved);
     if (!guard) {
         return undefined;
     }

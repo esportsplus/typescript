@@ -17,7 +17,7 @@ function swallows(source: string): ReadonlyArray<Diagnostic> {
 
 describe("exceptions channel — swallowed catch", () => {
     it("flags an empty catch around JSON.parse", () => {
-        const diags = swallows(`export function f(x: string): void {
+        let diags = swallows(`export function f(x: string): void {
     try { JSON.parse(x); } catch {}
 }
 `);
@@ -30,7 +30,7 @@ describe("exceptions channel — swallowed catch", () => {
     });
 
     it("flags an empty catch with a binding around a throwing app call", () => {
-        const diags = swallows(`function risky(): void { throw new RangeError('x'); }
+        let diags = swallows(`function risky(): void { throw new RangeError('x'); }
 export function f(): void {
     try { risky(); } catch (e) {}
 }
@@ -39,7 +39,7 @@ export function f(): void {
     });
 
     it("flags a catch whose only effect is logging, and offers a rethrow", () => {
-        const source = `export function f(x: string): void {
+        let source = `export function f(x: string): void {
     try {
         JSON.parse(x);
     }
@@ -48,18 +48,18 @@ export function f(): void {
     }
 }
 `;
-        const diags = swallows(source);
+        let diags = swallows(source);
         expect(diags.length).toBe(1);
         expect(diags[0]!.message).toContain("Catch only logs SyntaxError and drops it");
-        const edit = diags[0]!.fixes![0]!.edits[0]!;
-        const text = RISKY + source;
+        let edit = diags[0]!.fixes![0]!.edits[0]!;
+        let text = RISKY + source;
         expect(text.slice(0, edit.pos) + edit.newText + text.slice(edit.end)).toContain(
             "console.error('parse failed', error);\n        throw error;\n    }",
         );
     });
 
     it("treats a logger method call as logging", () => {
-        const diags = swallows(`declare const logger: { warn(...args: unknown[]): void };
+        let diags = swallows(`declare const logger: { warn(...args: unknown[]): void };
 export function f(x: string): void {
     try { JSON.parse(x); } catch (e) { logger.warn(e); }
 }
@@ -68,9 +68,9 @@ export function f(x: string): void {
     });
 
     it("flags a catch that converts the failure into an empty value", () => {
-        const values = ["undefined", "null", "false", "''", "[]", "{}"];
-        for (const value of values) {
-            const diags = swallows(`export function f(x: string): unknown {
+        let values = ["undefined", "null", "false", "''", "[]", "{}"];
+        for (let value of values) {
+            let diags = swallows(`export function f(x: string): unknown {
     try { return JSON.parse(x); } catch { return ${value}; }
 }
 `);
@@ -81,7 +81,7 @@ export function f(x: string): void {
     });
 
     it("flags a bare return and a log before the empty return", () => {
-        const diags = swallows(`export function f(x: string): void {
+        let diags = swallows(`export function f(x: string): void {
     try { JSON.parse(x); } catch { return; }
 }
 export function g(x: string): unknown {
@@ -95,7 +95,7 @@ export function g(x: string): unknown {
     });
 
     it("does not accept a comment as the opt-out", () => {
-        const diags = swallows(`export function f(x: string): void {
+        let diags = swallows(`export function f(x: string): void {
     try { JSON.parse(x); } catch {
         // malformed input is ignored
     }
@@ -106,7 +106,7 @@ export function g(x: string): unknown {
 });
 
 describe("exceptions channel — handled catch stays silent", () => {
-    const silent: Record<string, string> = {
+    let silent: Record<string, string> = {
         "a bare rethrow": `try { JSON.parse(x); } catch (e) { console.error(e); throw e; }`,
         "a call to a non-logger": `try { JSON.parse(x); } catch (e) { report(e); }`,
         "a narrowing rethrow": `try { JSON.parse(x); } catch (e) { if (!(e instanceof SyntaxError)) { throw e; } }`,
@@ -120,9 +120,9 @@ describe("exceptions channel — handled catch stays silent", () => {
         "an underscore binding": `try { JSON.parse(x); } catch (_) {}`,
         "an underscore-prefixed binding": `try { return JSON.parse(x); } catch (_ignored) { return null; }`,
     };
-    for (const [name, body] of Object.entries(silent)) {
+    for (let [name, body] of Object.entries(silent)) {
         it(name, () => {
-            const diags = swallows(`let last: unknown;
+            let diags = swallows(`let last: unknown;
 export function f(x: string): unknown {
     ${body}
     return last;
@@ -135,7 +135,7 @@ export function f(x: string): unknown {
 
 describe("exceptions channel — swallowed promise rejection", () => {
     it("flags `.catch(() => {})` on a call that can reject", () => {
-        const diags = swallows(`export async function f(): Promise<void> {
+        let diags = swallows(`export async function f(): Promise<void> {
     await load().catch(() => {});
 }
 `);
@@ -147,7 +147,7 @@ describe("exceptions channel — swallowed promise rejection", () => {
     });
 
     it("flags `.catch(noop)`", () => {
-        const diags = swallows(`function noop(): void {}
+        let diags = swallows(`function noop(): void {}
 export function f(): void {
     void load().catch(noop);
 }
@@ -156,7 +156,7 @@ export function f(): void {
     });
 
     it("flags an empty rejection handler passed to `.then`", () => {
-        const diags = swallows(`export function f(): void {
+        let diags = swallows(`export function f(): void {
     void load().then((v) => report(v), () => {});
 }
 `);
@@ -164,7 +164,7 @@ export function f(): void {
     });
 
     it("flags logging-only and empty-value handlers, and throws from earlier links", () => {
-        const diags = swallows(`function parse(text: string): unknown { return JSON.parse(text); }
+        let diags = swallows(`function parse(text: string): unknown { return JSON.parse(text); }
 export function f(): void {
     void load().catch((e) => console.error(e));
     void load().catch(console.error);
@@ -179,7 +179,7 @@ export function f(): void {
     });
 
     it("stays silent for handled, intentional, or non-rejecting chains", () => {
-        const diags = swallows(`export function f(): void {
+        let diags = swallows(`export function f(): void {
     void load().catch((e) => report(e));
     void load().catch((_ignored) => {});
     void safe().catch(() => {});

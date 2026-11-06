@@ -101,7 +101,7 @@ describe('guard/kernel/cache', () => {
 });
 
 describe('guard/kernel/cache stamp', () => {
-    const ANALYZER: Record<string, string> = {
+    let ANALYZER: Record<string, string> = {
         'build/cache.js': 'export default {};',
         'build/constants.js': "export const PACKAGE_NAME = 'x';",
         'build/guard/kernel/analyze.js': 'export const analyze = () => [];',

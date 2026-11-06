@@ -75,7 +75,7 @@ function mergeSections(
     into: ChannelTable,
     sections: Record<string, unknown>,
 ): void {
-    for (const [section, keys] of Object.entries(sections)) {
+    for (let [section, keys] of Object.entries(sections)) {
         if (!isSectionMap(keys)) {
             continue;
         }
@@ -84,7 +84,7 @@ function mergeSections(
             table = new Map();
             into.set(section, table);
         }
-        for (const [key, entry] of Object.entries(keys)) {
+        for (let [key, entry] of Object.entries(keys)) {
             table.set(key, entry); // later file wins
         }
     }
@@ -104,9 +104,9 @@ function mergeOverlayData(
 }
 
 function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverlay {
-    const channels = new Map<string, ChannelTable>();
+    let channels = new Map<string, ChannelTable>();
 
-    const channelFor = (channel: string): ChannelTable => {
+    let channelFor = (channel: string): ChannelTable => {
         let table = channels.get(channel);
         if (!table) {
             table = new Map();
@@ -115,17 +115,17 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
         return table;
     };
 
-    for (const file of files) {
-        const root = file.root;
+    for (let file of files) {
+        let root = file.root;
         if ('overlay' in root) {
-            const overlay = root['overlay'];
+            let overlay = root['overlay'];
             if (overlay !== undefined) {
                 if (!isSectionMap(overlay)) {
                     throw new Error(
                         `analyze overlay: ${file.name} overlay must be an object`,
                     );
                 }
-                for (const [channel, sections] of Object.entries(overlay)) {
+                for (let [channel, sections] of Object.entries(overlay)) {
                     if (isSectionMap(sections)) {
                         mergeSections(channelFor(channel), sections);
                     }
@@ -171,8 +171,8 @@ function stripConstructor(name: string): string {
 // Checker -> key resolution
 
 function declaredParentName(symbol: ts.Symbol): string | undefined {
-    for (const decl of ts.symbolDeclarations(symbol)) {
-        const parent = decl.parent;
+    for (let decl of ts.symbolDeclarations(symbol)) {
+        let parent = decl.parent;
         if (
             parent &&
             (ts.isInterfaceDeclaration(parent) || ts.isClassDeclaration(parent))
@@ -192,15 +192,15 @@ type SourceHint  = {
 };
 
 function sourceHint(symbol: ts.Symbol): SourceHint {
-    for (const decl of ts.symbolDeclarations(symbol)) {
-        const file = decl.getSourceFile().fileName;
-        const base = NodePath.basename(file);
-        const libMatch = /^(lib(?:\.[a-z0-9]+){1,})\.d\.ts$/.exec(base);
+    for (let decl of ts.symbolDeclarations(symbol)) {
+        let file = decl.getSourceFile().fileName;
+        let base = NodePath.basename(file);
+        let libMatch = /^(lib(?:\.[a-z0-9]+){1,})\.d\.ts$/.exec(base);
         if (libMatch) {
-            const parts = libMatch[1]!.split('.');
+            let parts = libMatch[1]!.split('.');
             return { kind: 'lib', section: parts.slice(0, 2).join('.') };
         }
-        const normalized = file.replace(/\\/g, '/');
+        let normalized = file.replace(/\\/g, '/');
         if (
             normalized.includes('@types/node/') ||
             normalized.includes('/node_modules/node/')
@@ -215,9 +215,9 @@ function sourceHint(symbol: ts.Symbol): SourceHint {
 }
 
 function keyFor(symbol: ts.Symbol): string {
-    const parent = declaredParentName(symbol);
-    const stripped = parent ? stripConstructor(parent) : undefined;
-    const isNamespace = stripped ? KNOWN_NAMESPACES.has(stripped) : false;
+    let parent = declaredParentName(symbol);
+    let stripped = parent ? stripConstructor(parent) : undefined;
+    let isNamespace = stripped ? KNOWN_NAMESPACES.has(stripped) : false;
     return overlayKey(stripped, symbol.name, isNamespace);
 }
 
@@ -228,12 +228,12 @@ function findInSections(
     preferred: string | undefined,
 ): OverlayLookup | undefined {
     if (preferred) {
-        const table = channel.get(preferred);
+        let table = channel.get(preferred);
         if (table && table.has(key)) {
             return { entry: table.get(key), pkg: preferred, symbol: key };
         }
     }
-    for (const [section, table] of channel) {
+    for (let [section, table] of channel) {
         if (section === preferred || !accept(section)) {
             continue;
         }
@@ -250,7 +250,7 @@ function findInGlobal(
     channel: ChannelTable,
     key: string,
 ): OverlayLookup | undefined {
-    const table = channel.get(GLOBAL_SECTION);
+    let table = channel.get(GLOBAL_SECTION);
     if (table && table.has(key)) {
         return { entry: table.get(key), pkg: GLOBAL_SECTION, symbol: key };
     }
@@ -285,8 +285,8 @@ function loadOverlays(): OverlaySet {
         ]);
     }
 
-    const merged = mergedOverlayCache;
-    const lookupCache = new Map<
+    let merged = mergedOverlayCache;
+    let lookupCache = new Map<
         ts.Symbol,
         Map<string, OverlayLookup | undefined>
     >();
@@ -299,7 +299,7 @@ function loadOverlays(): OverlaySet {
                 return channels.get(channel);
             }
 
-            const table = merged.channels.get(channel);
+            let table = merged.channels.get(channel);
 
             if (!channels) {
                 channels = new Map();
@@ -310,17 +310,17 @@ function loadOverlays(): OverlaySet {
                 channels.set(channel, undefined);
                 return undefined;
             }
-            const key = keyFor(symbol);
-            const hint = sourceHint(symbol);
-            const accept =
+            let key = keyFor(symbol);
+            let hint = sourceHint(symbol);
+            let accept =
                 hint.kind === 'lib'
                     ? (s: string): boolean => s.startsWith('lib.')
                     : hint.kind === 'node'
                       ? (s: string): boolean => s.startsWith('node:')
                       : (s: string): boolean =>
                           s !== GLOBAL_SECTION && !s.startsWith('lib.');
-            const found = findInSections(table, key, accept, hint.section);
-            const result = found ?? findInGlobal(table, key);
+            let found = findInSections(table, key, accept, hint.section);
+            let result = found ?? findInGlobal(table, key);
 
             channels.set(channel, result);
             return result;

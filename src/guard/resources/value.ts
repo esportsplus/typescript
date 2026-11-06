@@ -15,7 +15,7 @@ function bottom(): ResourcesValue {
 }
 
 function fromParams(indices: Iterable<number>): ResourcesValue {
-    const set = new Set(indices);
+    let set = new Set(indices);
     return { ownsParams: set.size === 0 ? EMPTY : set };
 }
 
@@ -24,7 +24,7 @@ function equals(a: ResourcesValue, b: ResourcesValue): boolean {
         return false;
     }
 
-    for (const i of a.ownsParams) {
+    for (let i of a.ownsParams) {
         if (!b.ownsParams.has(i)) {
             return false;
         }

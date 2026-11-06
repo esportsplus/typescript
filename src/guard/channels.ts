@@ -15,7 +15,7 @@ const FACTORIES: Readonly<Record<string, (throwIndex: ThrowIndex) => Channel<unk
 };
 
 function channelFor(name: string, throwIndex: ThrowIndex): Channel<unknown> | undefined {
-    const factory = FACTORIES[name];
+    let factory = FACTORIES[name];
     return factory ? factory(throwIndex) : undefined;
 }
 

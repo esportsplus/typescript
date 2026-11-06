@@ -107,7 +107,7 @@ function packageRootOf(fileName: string): string {
         }
         cur = cur.slice(0, up);
     }
-    for (const visitedDir of visited) {
+    for (let visitedDir of visited) {
         packageRootCache.set(visitedDir, root);
     }
     return root;

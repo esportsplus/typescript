@@ -23,7 +23,7 @@ function isTestFrameworkObject(
     return true;
   }
 
-  const variable = resolveVariable(sourceCode, expression);
+  let variable = resolveVariable(sourceCode, expression);
   if (variable === null || variable.defs.length === 0) {
     return expression.name === "vi" || expression.name === "jest";
   }
@@ -31,8 +31,8 @@ function isTestFrameworkObject(
     if (definition.type !== "ImportBinding" || definition.parent?.type !== "ImportDeclaration") {
       return false;
     }
-    const source = definition.parent.source.value;
-    const name = importedName(definition.node);
+    let source = definition.parent.source.value;
+    let name = importedName(definition.node);
     return (source === "vitest" && name === "vi") || (source === "@jest/globals" && name === "jest");
   });
 }
@@ -40,8 +40,8 @@ function isTestFrameworkObject(
 function moduleMockCall(sourceCode: SourceCode, callee: ESTree.Expression): boolean {
   if (!("property" in callee) || !("object" in callee) || !("computed" in callee)) return false;
   if (!isTestFrameworkObject(sourceCode, callee.object)) return false;
-  const property = callee.property;
-  const method = callee.computed
+  let property = callee.property;
+  let method = callee.computed
     ? property.type === "Literal" &&
       (property.value === "doMock" ||
         property.value === "mock" ||

@@ -92,16 +92,16 @@ describe("exceptions derive — bounds and resolution", () => {
 
 describe("exceptions derive — cache invalidation", () => {
     it("re-scans a backing file after its contents change", () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "derive-cache-"));
+        let dir = fs.mkdtempSync(path.join(os.tmpdir(), "derive-cache-"));
         try {
-            const pkg = path.join(dir, "node_modules", "tmp-pkg");
+            let pkg = path.join(dir, "node_modules", "tmp-pkg");
             fs.mkdirSync(pkg, { recursive: true });
             fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ main: "index.js", name: "tmp-pkg", version: "1.0.0" }));
             fs.writeFileSync(path.join(pkg, "index.js"), "exports.f = function () { throw new TypeError('a'); };\n");
-            const importer = path.join(dir, "importer.js");
+            let importer = path.join(dir, "importer.js");
             fs.writeFileSync(importer, "// anchor\n");
 
-            const local = createThrowIndex();
+            let local = createThrowIndex();
             try {
                 expect(classesOf(deriveThrows(local, { awaited: false, exportName: "f", importerFileName: importer, memberName: undefined, specifier: "tmp-pkg" }))).toEqual(["TypeError"]);
 

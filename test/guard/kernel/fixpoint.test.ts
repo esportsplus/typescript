@@ -42,7 +42,7 @@ function everGrowing(): Channel<Growable> {
         equals: (a, b) => (a.top || b.top ? a.top === b.top : a.count === b.count),
         name: "grower",
         transfer(ctx) {
-            const cur = ctx.summaryOf(ctx.fn).value;
+            let cur = ctx.summaryOf(ctx.fn).value;
             if (cur.top) {
                 return { fromCallbacks: new Set(), value: cur };
             }
@@ -68,10 +68,10 @@ function b(): void { a(); c(); }
 function c(): void {}
 `,
         });
-        const order: string[] = [];
+        let order: string[] = [];
         runChannel(built.analysis, orderRecorder(order), {}, new Map());
         // c (leaf) is its own SCC and comes out before the {a, b} cycle.
-        const firstC = order.indexOf("c");
+        let firstC = order.indexOf("c");
         expect(firstC).toBeGreaterThanOrEqual(0);
         expect(firstC).toBeLessThan(order.indexOf("a"));
         expect(firstC).toBeLessThan(order.indexOf("b"));
@@ -84,8 +84,8 @@ describe("fixpoint — widening backstop", () => {
             "a.ts": `export function grows(): void { grows(); }
 `,
         });
-        const { store } = runChannel(built.analysis, everGrowing(), {}, new Map());
-        const fn = built.graph.reachedFunctions().find((f) => f.name === "grows")!;
+        let { store } = runChannel(built.analysis, everGrowing(), {}, new Map());
+        let fn = built.graph.reachedFunctions().find((f) => f.name === "grows")!;
         expect(store.get(fn.id).value.top).toBe(true);
     });
 });

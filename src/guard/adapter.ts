@@ -52,8 +52,8 @@ function isClassLike(node: Node): boolean {
 // dropped first and the rest fetched together; `isDeclarationFile` still decides
 // for them (`x.d.css.ts`).
 function getEntrySourceFiles(program: Program): SourceFile[] {
-    const names: [string][] = [];
-    for (const name of program.getSourceFileNames()) {
+    let names: [string][] = [];
+    for (let name of program.getSourceFileNames()) {
         if (
             /\.d\.[cm]?ts$/.test(name) ||
             name.replace(/\\/g, '/').includes('/node_modules/')
@@ -62,8 +62,8 @@ function getEntrySourceFiles(program: Program): SourceFile[] {
         }
         names.push([name]);
     }
-    const out: SourceFile[] = [];
-    for (const sf of checkers.batch(program, 'getSourceFile', names)) {
+    let out: SourceFile[] = [];
+    for (let sf of checkers.batch(program, 'getSourceFile', names)) {
         if (sf && !sf.isDeclarationFile) {
             out.push(sf);
         }
@@ -73,9 +73,9 @@ function getEntrySourceFiles(program: Program): SourceFile[] {
 
 // Native symbol declarations are lightweight `NodeHandle`s; resolve to nodes.
 function symbolDeclarations(symbol: Symbol): Node[] {
-    const out: Node[] = [];
-    for (const handle of symbol.declarations ?? []) {
-        const node = handle.resolve();
+    let out: Node[] = [];
+    for (let handle of symbol.declarations ?? []) {
+        let node = handle.resolve();
         if (node) {
             out.push(node);
         }

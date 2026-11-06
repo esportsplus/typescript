@@ -25,10 +25,10 @@ function isInsideTypeGuard(node: ESTree.Node): boolean {
 
 /** Return whether typeof safely probes for the existence of a possibly absent binding. */
 function isExistenceProbe(node: ESTree.UnaryExpression): boolean {
-	const parent = node.parent;
+	let parent = node.parent;
 	if (parent.type !== "BinaryExpression") return false;
 	if (!["===", "!==", "==", "!="].includes(parent.operator)) return false;
-	const other = parent.left === node ? parent.right : parent.left;
+	let other = parent.left === node ? parent.right : parent.left;
 	return other.type === "Literal" && other.value === "undefined";
 }
 
@@ -58,8 +58,8 @@ export const noRuntimeTypeofRule = defineRule({
 	createOnce(context) {
 		return {
 			UnaryExpression(node) {
-				const option = context.options?.[0];
-				const allowInTypeGuards =
+				let option = context.options?.[0];
+				let allowInTypeGuards =
 					typeof option === "object" &&
 					option !== null &&
 					!Array.isArray(option) &&

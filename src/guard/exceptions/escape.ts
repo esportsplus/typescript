@@ -80,10 +80,10 @@ function callEscape(env: Env, call: CallLike): ExceptionsValue {
     detectParamCall(env, call);
     let res = env.resolveCall(call);
     let v = bottom();
-    for (const target of res.targets) {
+    for (let target of res.targets) {
         let s = env.summaryOf(target);
         v = join(v, s.value);
-        for (const i of s.fromCallbacks) {
+        for (let i of s.fromCallbacks) {
             v = joinFunctionArgs(env, res, i, v);
         }
     }
@@ -104,7 +104,7 @@ function callEscape(env: Env, call: CallLike): ExceptionsValue {
 }
 
 function joinFunctionArgs(env: Env, res: CalleeResolution, index: number, v: ExceptionsValue): ExceptionsValue {
-    for (const f of res.functionArgs.get(index) ?? []) {
+    for (let f of res.functionArgs.get(index) ?? []) {
         v = join(v, env.summaryOf(f).value);
     }
     return v;
@@ -126,9 +126,9 @@ function deriveForCall(env: Env, call: CallLike): ExceptionsValue | undefined {
         return undefined;
     }
     let v = bottom();
-    for (const [cls, origins] of summary.classes) {
+    for (let [cls, origins] of summary.classes) {
         let cv = namedValue(env, cls, call);
-        for (const origin of origins) {
+        for (let origin of origins) {
             cv = withOrigin(cv, origin);
         }
         v = join(v, cv);
@@ -153,14 +153,14 @@ function overlayValue(env: Env, res: CalleeResolution, call: CallLike): Exceptio
     let entry = (res.overlay?.entry ?? {}) as ExceptionsOverlayEntry;
     let v = bottom();
     if (Array.isArray(entry.exceptions)) {
-        for (const name of entry.exceptions) {
+        for (let name of entry.exceptions) {
             if (typeof name === 'string') {
                 v = join(v, namedValue(env, name, call));
             }
         }
     }
     if (Array.isArray(entry.exceptionsFromCallbacks)) {
-        for (const i of entry.exceptionsFromCallbacks) {
+        for (let i of entry.exceptionsFromCallbacks) {
             if (typeof i === 'number') {
                 v = joinFunctionArgs(env, res, i, v);
             }

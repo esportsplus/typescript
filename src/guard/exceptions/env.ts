@@ -88,7 +88,7 @@ function valueOfType(env: Env, type: ts.Type | undefined): ExceptionsValue {
     if (!type) {
         return v;
     }
-    for (const t of constituents(type)) {
+    for (let t of constituents(type)) {
         let r = refOfType(env.checker, t);
         if (r.top) {
             v = join(v, top());

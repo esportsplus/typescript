@@ -45,16 +45,16 @@ function mergeOrigins(
     a: ReadonlyMap<string, ReadonlyArray<ExceptionOrigin>>,
     b: ReadonlyMap<string, ReadonlyArray<ExceptionOrigin>>,
 ): Map<string, ReadonlyArray<ExceptionOrigin>> {
-    const m = new Map<string, ReadonlyArray<ExceptionOrigin>>(a);
-    for (const [k, list] of b) {
-        const prev = m.get(k);
+    let m = new Map<string, ReadonlyArray<ExceptionOrigin>>(a);
+    for (let [k, list] of b) {
+        let prev = m.get(k);
         if (!prev) {
             m.set(k, list.slice(0, ORIGIN_CAP));
             continue;
         }
-        const seen = new Set(prev.map(originId));
-        const out = [...prev];
-        for (const o of list) {
+        let seen = new Set(prev.map(originId));
+        let out = [...prev];
+        for (let o of list) {
             if (!seen.has(originId(o)) && out.length < ORIGIN_CAP) {
                 seen.add(originId(o));
                 out.push(o);
@@ -88,9 +88,9 @@ function withOrigin(
     origin: ExceptionOrigin,
 ): ExceptionsValue {
     if (v.top) return v;
-    const origins = new Map<string, ReadonlyArray<ExceptionOrigin>>(v.origins);
-    for (const k of v.types.keys()) {
-        const prev = origins.get(k) ?? [];
+    let origins = new Map<string, ReadonlyArray<ExceptionOrigin>>(v.origins);
+    for (let k of v.types.keys()) {
+        let prev = origins.get(k) ?? [];
         if (prev.some((o) => originId(o) === originId(origin))) continue;
         origins.set(k, prev.length < ORIGIN_CAP ? [...prev, origin] : prev);
     }
@@ -99,10 +99,10 @@ function withOrigin(
 
 // Every distinct origin across all types, deduped — the diagnostic's throw list.
 function originsOf(v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> {
-    const out: ExceptionOrigin[] = [];
-    const seen = new Set<string>();
-    for (const list of v.origins.values()) {
-        for (const o of list) {
+    let out: ExceptionOrigin[] = [];
+    let seen = new Set<string>();
+    for (let list of v.origins.values()) {
+        for (let o of list) {
             if (!seen.has(originId(o))) {
                 seen.add(originId(o));
                 out.push(o);
@@ -114,8 +114,8 @@ function originsOf(v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> {
 
 function join(a: ExceptionsValue, b: ExceptionsValue): ExceptionsValue {
     if (a.top || b.top) return top();
-    const m = new Map(a.types);
-    for (const [k, d] of b.types) if (!m.has(k)) m.set(k, d);
+    let m = new Map(a.types);
+    for (let [k, d] of b.types) if (!m.has(k)) m.set(k, d);
     // Hard cap: any set that grows past WIDEN_CAP collapses to TOP immediately,
     // even in a single pass (a function that directly throws 9 types never waits
     // for the fixpoint's `widen`).
@@ -130,7 +130,7 @@ function join(a: ExceptionsValue, b: ExceptionsValue): ExceptionsValue {
 function equals(a: ExceptionsValue, b: ExceptionsValue): boolean {
     if (a.top || b.top) return a.top === b.top;
     if (a.types.size !== b.types.size) return false;
-    for (const k of a.types.keys()) if (!b.types.has(k)) return false;
+    for (let k of a.types.keys()) if (!b.types.has(k)) return false;
     return true;
 }
 
@@ -154,12 +154,12 @@ function subtract(
     keys: ReadonlySet<string>,
 ): ExceptionsValue {
     if (a.top) return a;
-    const m = new Map<string, string>();
-    const origins = new Map<string, ReadonlyArray<ExceptionOrigin>>();
-    for (const [k, d] of a.types) {
+    let m = new Map<string, string>();
+    let origins = new Map<string, ReadonlyArray<ExceptionOrigin>>();
+    for (let [k, d] of a.types) {
         if (keys.has(k)) continue;
         m.set(k, d);
-        const o = a.origins.get(k);
+        let o = a.origins.get(k);
         if (o) origins.set(k, o);
     }
     return { origins, top: false, types: m };
@@ -180,8 +180,8 @@ function originOf(
     sourceFile: ts.SourceFile,
     fileName: string = sourceFile.fileName,
 ): ExceptionOrigin {
-    const location = locationOf(node, sourceFile);
-    const text = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
+    let location = locationOf(node, sourceFile);
+    let text = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
     return {
         ...location,
         fileName,
@@ -190,7 +190,7 @@ function originOf(
 }
 
 function basename(p: string): string {
-    const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+    let i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
     return i >= 0 ? p.slice(i + 1) : p;
 }
 
@@ -203,18 +203,18 @@ function refOfType(
 ): { top: true } | { top: false; key: string; display: string } {
     if ((t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0)
         return { top: true };
-    const sym = t.getAliasSymbol() ?? t.getSymbol();
+    let sym = t.getAliasSymbol() ?? t.getSymbol();
     if (sym) {
-        const decl = ts.symbolDeclarations(sym)[0];
-        const file = decl ? basename(decl.getSourceFile().fileName) : '?';
-        const name = sym.name;
-        const qname =
+        let decl = ts.symbolDeclarations(sym)[0];
+        let file = decl ? basename(decl.getSourceFile().fileName) : '?';
+        let name = sym.name;
+        let qname =
             name && name !== '__type' ? name : checker.typeToString(t);
-        const display =
+        let display =
             name && name !== '__type' ? name : checker.typeToString(t);
         return { display, key: `${file}:${qname}`, top: false };
     }
-    const s = checker.typeToString(t);
+    let s = checker.typeToString(t);
     return { display: s, key: s, top: false };
 }
 
@@ -223,9 +223,9 @@ function typeRef(
     checker: ts.TypeChecker,
     type: ts.Type,
 ): ReadonlyArray<{ key: string; display: string }> {
-    const out: { key: string; display: string }[] = [];
-    for (const t of constituents(type)) {
-        const r = refOfType(checker, t);
+    let out: { key: string; display: string }[] = [];
+    for (let t of constituents(type)) {
+        let r = refOfType(checker, t);
         if (r.top) out.push({ display: TOP_DISPLAY, key: TOP_KEY });
         else out.push({ display: r.display, key: r.key });
     }

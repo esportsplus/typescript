@@ -175,8 +175,8 @@ function guardedLinks(env: Env, receiver: ts.Expression): Site[] {
     let cur = unwrap(receiver, { assertions: true });
 
     while (ts.isCallExpression(cur) && ts.isPropertyAccessExpression(cur.expression) && CHAIN_METHODS.has(cur.expression.name.text)) {
-        for (const infos of env.resolveCall(cur).functionArgs.values()) {
-            for (const info of infos) {
+        for (let infos of env.resolveCall(cur).functionArgs.values()) {
+            for (let info of infos) {
                 let value = env.summaryOf(info).value;
 
                 if (!isEmpty(value)) {
@@ -334,7 +334,7 @@ function statementsShape(statements: ReadonlyArray<ts.Statement>): Shape | undef
 function swallowed(sites: ReadonlyArray<Site>): ExceptionsValue {
     let value = bottom();
 
-    for (const site of sites) {
+    for (let site of sites) {
         value = join(value, site.value);
     }
 

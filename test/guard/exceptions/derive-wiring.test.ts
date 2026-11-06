@@ -33,15 +33,15 @@ function analyze(dep: { js: string }, callee: string): ReadonlyArray<Diagnostic>
     fs.mkdirSync(path.join(dir, "src"), { recursive: true });
     fs.writeFileSync(path.join(dir, "src", "a.ts"), `import { ${callee} } from 'dep';\nexport function b(): void { ${callee}(); }\n`);
 
-    const pkg = path.join(dir, "node_modules", "dep");
+    let pkg = path.join(dir, "node_modules", "dep");
     fs.mkdirSync(pkg, { recursive: true });
     fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ main: "index.js", name: "dep", version: "1.0.0" }));
     fs.writeFileSync(path.join(pkg, "index.js"), dep.js);
 
-    const built = buildProgram(path.join(dir, "tsconfig.json"));
-    const index = createThrowIndex();
+    let built = buildProgram(path.join(dir, "tsconfig.json"));
+    let index = createThrowIndex();
     try {
-        const config = configFromObject({ exceptions: { report: "all", severity: "error" } }, dir);
+        let config = configFromObject({ exceptions: { report: "all", severity: "error" } }, dir);
         return analyzeProgram(built.program, built.checker, config, index)
             .diagnostics.filter((d) => d.channel === "exceptions" && d.message.includes("path to `b`"));
     }
@@ -53,7 +53,7 @@ function analyze(dep: { js: string }, callee: string): ReadonlyArray<Diagnostic>
 
 describe("exceptions derive — wired into the channel", () => {
     it("derives a third-party throw from the installed .js", () => {
-        const diags = analyze(
+        let diags = analyze(
             { js: "exports.boom = function () { throw new Error('x'); };\n" },
             "boom",
         );
@@ -62,7 +62,7 @@ describe("exceptions derive — wired into the channel", () => {
     });
 
     it("relates the finding to the throw site inside node_modules", () => {
-        const diags = analyze(
+        let diags = analyze(
             { js: "exports.boom = function () { throw new TypeError('x'); };\n" },
             "boom",
         );

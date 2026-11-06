@@ -15,12 +15,12 @@ type BuiltProgram = {
 // returned `dispose` must be called after all analysis is finished (the
 // program/checker are live handles into a server).
 function buildProgram(tsconfigPath: string): BuiltProgram {
-    const configFileName = path.resolve(tsconfigPath).replace(/\\/g, '/');
-    const api = new ts.API({ cwd: path.dirname(configFileName) });
-    const snapshot = api.createSnapshot({ openProjects: [configFileName] });
-    const project = snapshot.getConfiguredProject(configFileName);
+    let configFileName = path.resolve(tsconfigPath).replace(/\\/g, '/');
+    let api = new ts.API({ cwd: path.dirname(configFileName) });
+    let snapshot = api.createSnapshot({ openProjects: [configFileName] });
+    let project = snapshot.getConfiguredProject(configFileName);
 
-    const dispose = (): void => {
+    let dispose = (): void => {
         if (!snapshot.isDisposed()) {
             snapshot.dispose();
         }
@@ -33,7 +33,7 @@ function buildProgram(tsconfigPath: string): BuiltProgram {
         throw new Error(`${PACKAGE_NAME}: project not found for ${configFileName}`);
     }
 
-    for (const diagnostic of project.program.getConfigFileParsingDiagnostics()) {
+    for (let diagnostic of project.program.getConfigFileParsingDiagnostics()) {
         if (diagnostic.category === ts.DiagnosticCategory.Error) {
             dispose();
             throw new Error(`${PACKAGE_NAME}: error parsing tsconfig.json ${diagnostic.text}`);

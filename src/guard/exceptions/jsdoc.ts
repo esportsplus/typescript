@@ -21,25 +21,25 @@ function declaredExceptions(
 ): { value: ExceptionsValue; declared: boolean } {
     let value = bottom();
     let declared = false;
-    for (const tag of ts.getJSDocTags(node)) {
-        const name = tag.tagName.text;
+    for (let tag of ts.getJSDocTags(node)) {
+        let name = tag.tagName.text;
         if (name !== 'throws' && name !== 'exception') continue;
         declared = true;
-        const typeExpr = (tag as { typeExpression?: ts.JSDocTypeExpression })
+        let typeExpr = (tag as { typeExpression?: ts.JSDocTypeExpression })
             .typeExpression;
         if (typeExpr && typeExpr.type) {
             // `@throws {Foo}` — resolve the type node against the checker.
-            const t = checker.getTypeAtLocation(typeExpr.type);
+            let t = checker.getTypeAtLocation(typeExpr.type);
             if (t) value = join(value, refsToValue(typeRef(checker, t)));
             continue;
         }
         // `@throws Foo` — take the first identifier-ish token from the comment; we
         // have no node to resolve, so use the name as both key and display.
-        const text =
+        let text =
             typeof tag.comment === 'string'
                 ? tag.comment
                 : ts.getTextOfJSDocComment(tag.comment);
-        const bare = (text ?? '').trim().split(/[\s,|]+/)[0];
+        let bare = (text ?? '').trim().split(/[\s,|]+/)[0];
         if (bare) value = join(value, single(bare, bare));
     }
     return { declared, value };
@@ -49,7 +49,7 @@ function refsToValue(
     refs: ReadonlyArray<{ key: string; display: string }>,
 ): ExceptionsValue {
     let v = bottom();
-    for (const r of refs)
+    for (let r of refs)
         v = join(v, r.key === TOP_KEY ? top() : single(r.key, r.display));
     return v;
 }

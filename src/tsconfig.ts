@@ -67,10 +67,10 @@ function walkExtends<T>(
     tsconfigPath: string,
     fold: (config: Record<string, unknown>, inherited: T | undefined, file: string) => T | undefined,
 ): T | undefined {
-    const seen = new Set<string>();
+    let seen = new Set<string>();
 
     function read(configPath: string, inherited: T | undefined): T | undefined {
-        const id = path.resolve(configPath);
+        let id = path.resolve(configPath);
 
         if (seen.has(id)) {
             return inherited;
@@ -88,10 +88,10 @@ function walkExtends<T>(
         }
 
         if (config.extends !== undefined) {
-            const bases = Array.isArray(config.extends) ? config.extends : [config.extends];
+            let bases = Array.isArray(config.extends) ? config.extends : [config.extends];
 
-            for (const base of bases) {
-                const target = extendsTarget(base, path.dirname(id));
+            for (let base of bases) {
+                let target = extendsTarget(base, path.dirname(id));
 
                 if (target) {
                     inherited = read(target, inherited);
@@ -111,8 +111,8 @@ const configFiles = (tsconfigPath: string): string[] =>
 
 const readPlugins = (tsconfigPath: string): ReadonlyArray<unknown> | undefined =>
     walkExtends(tsconfigPath, (config, inherited) => {
-        const compilerOptions = config['compilerOptions'];
-        const plugins = isPlainObject(compilerOptions)
+        let compilerOptions = config['compilerOptions'];
+        let plugins = isPlainObject(compilerOptions)
             ? compilerOptions['plugins']
             : undefined;
         return Array.isArray(plugins) ? plugins : inherited;
@@ -125,7 +125,7 @@ const readPlugins = (tsconfigPath: string): ReadonlyArray<unknown> | undefined =
 // config in the chain declares `tsc-guard` (analyze stays inert).
 const readGuardConfig = (tsconfigPath: string): Record<string, unknown> | undefined =>
     walkExtends(tsconfigPath, (config, inherited) => {
-        const own = config['tsc-guard'];
+        let own = config['tsc-guard'];
         if (!isPlainObject(own)) {
             return inherited;
         }
