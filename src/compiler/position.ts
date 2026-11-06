@@ -1,4 +1,4 @@
-function lineOfPosition(lineStarts: readonly number[], position: number): number {
+const lineOfPosition = (lineStarts: readonly number[], position: number): number => {
     let high = lineStarts.length - 1,
         low = 0;
 
@@ -14,6 +14,6 @@ function lineOfPosition(lineStarts: readonly number[], position: number): number
     }
 
     return high < 0 ? 0 : high;
-}
+};
 
 export { lineOfPosition };

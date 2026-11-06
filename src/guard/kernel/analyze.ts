@@ -96,12 +96,12 @@ const FILE_RULES: ReadonlyArray<FileRule> = [
 // short-lived one is created and disposed per call (the CLI path). Every checker
 // query is an IPC round-trip to tsgo and the graph and channels re-ask the same
 // questions, so they share one memoized checker per program.
-function analyzeProgram(
+const analyzeProgram = (
     program: ts.Program,
     checker: ts.TypeChecker,
     config: AnalyzeConfig,
     throwIndex?: ThrowIndex,
-): AnalyzeResult {
+): AnalyzeResult => {
     let index = throwIndex ?? createThrowIndex();
     try {
         return runAnalysis(program, checkers.cached(checker, program), config, index);
@@ -110,7 +110,7 @@ function analyzeProgram(
             disposeThrowIndex(index);
         }
     }
-}
+};
 
 // complexity and crap score the same functions, so one measuring pass serves both
 function measured(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): FileRuleResult {
@@ -251,14 +251,14 @@ function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: Reado
 }
 
 // Build a Program from the config's tsconfig, then analyze it — the CLI path.
-function analyze(config: AnalyzeConfig): AnalyzeResult {
+const analyze = (config: AnalyzeConfig): AnalyzeResult => {
     let built = buildProgram(config.tsconfigPath);
     try {
         return analyzeProgram(built.program, built.checker, config);
     } finally {
         built.dispose();
     }
-}
+};
 
 
 export { analyze, analyzeProgram, type AnalyzeResult };

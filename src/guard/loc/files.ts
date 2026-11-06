@@ -77,7 +77,7 @@ function glob(pattern: string): RegExp {
 
 // A key without glob characters or a slash is an extension (`scss`, `.scss`, `.module.scss`); a glob
 // without a slash matches the file name, one with a slash the path relative to the project root
-function compile(files: unknown): Rule[] {
+const compile = (files: unknown): Rule[] => {
     let rules: Rule[] = [];
 
     if (typeof files !== 'object' || files === null) {
@@ -106,11 +106,11 @@ function compile(files: unknown): Rule[] {
     }
 
     return rules;
-}
+};
 
 // The last matching rule wins, so a narrower pattern written after a broad one (or added by an
 // extending config) overrides it
-function match(rules: ReadonlyArray<Rule>, fileName: string, projectRoot: string): Rule | undefined {
+const match = (rules: ReadonlyArray<Rule>, fileName: string, projectRoot: string): Rule | undefined => {
     let name: string | undefined,
         relative: string | undefined;
 
@@ -134,7 +134,7 @@ function match(rules: ReadonlyArray<Rule>, fileName: string, projectRoot: string
     }
 
     return undefined;
-}
+};
 
 
 export default { compile, DEFAULTS, match };

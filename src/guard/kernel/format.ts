@@ -29,10 +29,10 @@ function formatDiagnostic(
     return `${head}\n${chain}`;
 }
 
-function formatDiagnostics(
+const formatDiagnostics = (
     diagnostics: ReadonlyArray<Diagnostic>,
     projectRoot: string,
-): string {
+): string => {
     if (diagnostics.length === 0) {
         return 'analyze: no findings.';
     }
@@ -41,7 +41,7 @@ function formatDiagnostics(
         .join('\n\n');
     let noun = diagnostics.length === 1 ? 'finding' : 'findings';
     return `${body}\n\nanalyze: ${diagnostics.length} ${noun}.`;
-}
+};
 
 
 export { formatDiagnostics };

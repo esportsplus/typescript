@@ -44,7 +44,7 @@ function toLspDiagnostic(diagnostic: AnalyzeDiagnostic, severity: DiagnosticSeve
 // Group findings by their anchor file, mapping each to LSP form. Each finding's
 // squiggle severity comes from `severityOf` (its own level capped by its channel's).
 // Files with no findings never appear here; the server clears their stale diagnostics.
-function groupByFile(diagnostics: ReadonlyArray<AnalyzeDiagnostic>, severityOf: (diagnostic: AnalyzeDiagnostic) => DiagnosticSeverity, resolve: DocumentResolver, uriOf: (fileName: string) => string): Map<string, LspDiagnostic[]> {
+const groupByFile = (diagnostics: ReadonlyArray<AnalyzeDiagnostic>, severityOf: (diagnostic: AnalyzeDiagnostic) => DiagnosticSeverity, resolve: DocumentResolver, uriOf: (fileName: string) => string): Map<string, LspDiagnostic[]> => {
     let grouped = new Map<string, LspDiagnostic[]>();
 
     for (let i = 0, n = diagnostics.length; i < n; i++) {
@@ -61,11 +61,11 @@ function groupByFile(diagnostics: ReadonlyArray<AnalyzeDiagnostic>, severityOf: 
     }
 
     return grouped;
-}
+};
 
 // The findings whose anchor range covers `offset`, rendered as one hover: each
 // channel's message plus its escape/leak chain. Absent when nothing is flagged there.
-function hoverAt(diagnostics: ReadonlyArray<AnalyzeDiagnostic>, offset: number, document: TextDocument): Hover | undefined {
+const hoverAt = (diagnostics: ReadonlyArray<AnalyzeDiagnostic>, offset: number, document: TextDocument): Hover | undefined => {
     let hits = diagnostics.filter((diagnostic) => offset >= diagnostic.location.pos && offset <= diagnostic.location.end);
 
     if (hits.length === 0) {
@@ -85,18 +85,18 @@ function hoverAt(diagnostics: ReadonlyArray<AnalyzeDiagnostic>, offset: number, 
     }
 
     return { contents: { kind: MarkupKind.Markdown, value: lines.join('\n\n') }, range: rangeOf(hits[0]!.location, document) };
-}
+};
 
 // Quick-fix code actions for findings intersecting [startOffset, endOffset]. Fixes
 // are authored by the channels (same-file edits), mapped to the open document's
 // offsets so the client applies them at the exact ranges.
-function codeActionsAt(
+const codeActionsAt = (
     diagnostics: ReadonlyArray<AnalyzeDiagnostic>,
     startOffset: number,
     endOffset: number,
     document: TextDocument,
     uriOf: (fileName: string) => string,
-): CodeAction[] {
+): CodeAction[] => {
     let actions: CodeAction[] = [];
 
     for (let diagnostic of diagnostics) {
@@ -119,6 +119,6 @@ function codeActionsAt(
     }
 
     return actions;
-}
+};
 
 export { codeActionsAt, DiagnosticSeverity, groupByFile, hoverAt };

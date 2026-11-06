@@ -87,7 +87,7 @@ let require = createRequire(import.meta.url);
 // a project without transformer plugins (most) needs nothing else. Plugins are async, so a project
 // with them is transformed through the language service (every file concurrently), whose program
 // then takes the transformed sources and reports the diagnostics.
-async function build(tsconfig: string, pluginConfigs: PluginConfig[], instance?: API, noEmit = false): Promise<void> {
+const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?: API, noEmit = false): Promise<void> => {
     let stop = timing('open program'),
         root = path.dirname(path.resolve(tsconfig)),
         owned = instance === undefined,
@@ -201,9 +201,9 @@ async function build(tsconfig: string, pluginConfigs: PluginConfig[], instance?:
 
     await teardown(api, snapshot, owned);
     process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir) : code);
-}
+};
 
-function classifyFlags(args: string[]): Flags {
+const classifyFlags = (args: string[]): Flags => {
     let flags: Flags = { forwarded: false, informational: false, noEmit: false, watch: false };
 
     for (let i = 0, n = args.length; i < n; i++) {
@@ -230,7 +230,7 @@ function classifyFlags(args: string[]): Flags {
     }
 
     return flags;
-}
+};
 
 function collectMaps(dir: string, results: string[]): void {
     for (let entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -418,9 +418,9 @@ async function emit(tsconfig: string, fileNames: string[], transformedFiles: Map
     }
 }
 
-function isPlugin(value: unknown): value is Plugin {
+const isPlugin = (value: unknown): value is Plugin => {
     return typeof value === 'object' && value !== null && 'transform' in value && typeof (value as Plugin).transform === 'function';
-}
+};
 
 // The project's resolved options with the layout flags given on the command line applied, as tsc.js
 // applies them
@@ -458,7 +458,7 @@ function link(source: string, target: string): void {
     }
 }
 
-async function loadPlugins(configs: PluginConfig[], root: string): Promise<Plugin[]> {
+const loadPlugins = async (configs: PluginConfig[], root: string): Promise<Plugin[]> => {
     let plugins: Plugin[] = [],
         promises: Promise<void>[] = [];
 
@@ -505,12 +505,12 @@ async function loadPlugins(configs: PluginConfig[], root: string): Promise<Plugi
     await Promise.all(promises);
 
     return plugins;
-}
+};
 
 // Every real invocation checks the project once, through the API program analyze also reads, then
 // emits with tsc.js --noCheck. tsc.js runs on its own (checking again) only for what the API program
 // cannot honor: no tsconfig, informational flags, watch mode, or compiler flags on the command line.
-function main(): void {
+const main = (): void => {
     let args = process.argv.slice(2),
         flags = classifyFlags(args),
         tsconfig = projectPath(args) ?? languageService.findConfig(process.cwd());
@@ -544,13 +544,13 @@ function main(): void {
         console.error(`${PACKAGE_NAME}: ${err}`);
         process.exit(1);
     });
-}
+};
 
-function normalizePath(fileName: string): string {
+const normalizePath = (fileName: string): string => {
     return path.resolve(fileName).replace(BACKSLASH_REGEX, '/');
-}
+};
 
-function projectPath(args: string[]): string | null {
+const projectPath = (args: string[]): string | null => {
     for (let i = 0, n = args.length; i < n; i++) {
         let arg = args[i],
             value: string | undefined;
@@ -572,7 +572,7 @@ function projectPath(args: string[]): string | null {
     }
 
     return null;
-}
+};
 
 async function rewrite(files: string[], config: Config): Promise<void> {
     let stop = timing('rewrite specifiers');
@@ -581,7 +581,7 @@ async function rewrite(files: string[], config: Config): Promise<void> {
     stop(`over ${files.length} emitted files`);
 }
 
-function runAnalyze(tsconfig: string, program?: Program, checker?: Checker): void {
+const runAnalyze = (tsconfig: string, program?: Program, checker?: Checker): void => {
     let config;
 
     try {
@@ -624,7 +624,7 @@ function runAnalyze(tsconfig: string, program?: Program, checker?: Checker): voi
     if (diagnostics.some((diagnostic) => severityOf(diagnostic, config) === 'error')) {
         process.exit(1);
     }
-}
+};
 
 // `tsconfig` is the project whose emit is post-processed, or null when tsc.js emits nothing to rewrite;
 // `linted` is the project linted once tsc.js succeeds, or null when none is
@@ -659,7 +659,7 @@ async function settle(code: number, linted: string | null, args: string[]): Prom
         : code);
 }
 
-function resolvePluginConfigs(tsconfig: string): PluginConfig[] {
+const resolvePluginConfigs = (tsconfig: string): PluginConfig[] => {
     let plugins = readPlugins(tsconfig);
 
     if (!Array.isArray(plugins)) {
@@ -669,7 +669,7 @@ function resolvePluginConfigs(tsconfig: string): PluginConfig[] {
     return plugins.filter(
         (p: unknown): p is PluginConfig => typeof p === 'object' && p !== null && 'transform' in p
     );
-}
+};
 
 // Emits with --listEmittedFiles so exactly the files this run wrote are post-processed; the listing
 // is consumed here and every other line of output passes through

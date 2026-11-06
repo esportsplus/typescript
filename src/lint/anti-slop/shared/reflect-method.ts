@@ -10,15 +10,15 @@ function isGlobalReflect(sourceCode: SourceCode, expression: ESTree.Expression):
 }
 
 /** Reports whether a call target names one method on the global Reflect object. */
-export function isGlobalReflectMethodCall(
+export const isGlobalReflectMethodCall = (
   sourceCode: SourceCode,
   callee: ESTree.Expression,
   methodName: string,
-): boolean {
+): boolean => {
   if (!("property" in callee) || !("object" in callee) || !("computed" in callee)) return false;
   if (!isGlobalReflect(sourceCode, callee.object)) return false;
   let property = callee.property;
   return callee.computed
     ? property.type === "Literal" && property.value === methodName
     : property.type === "Identifier" && property.name === methodName;
-}
+};

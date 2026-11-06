@@ -192,7 +192,7 @@ function releasedInClosure(env: Env, sym: ts.Symbol, acq: Acquire | undefined, b
     );
 }
 
-function handleOutcome(env: Env, acq: Acquire, sym: ts.Symbol, declStmt: ts.Node, block: ts.Block, body: ts.Node): Outcome {
+const handleOutcome = (env: Env, acq: Acquire, sym: ts.Symbol, declStmt: ts.Node, block: ts.Block, body: ts.Node): Outcome => {
     if (
         finallyDischarges(env, sym, acq, declStmt, body) ||
         firstGuaranteed(env, sym, acq, declStmt, block) ||
@@ -202,7 +202,7 @@ function handleOutcome(env: Env, acq: Acquire, sym: ts.Symbol, declStmt: ts.Node
     }
 
     return hasOpaqueUse(env, sym, body) ? 'degrade' : 'leak';
-}
+};
 
 // Presence-based (v1): any discharging/transfer use marks ownership, the conservative direction
 // for silencing callers. A bare `return param` hands the resource back to the still-accountable caller.
@@ -216,7 +216,7 @@ function ownsParam(env: Env, sym: ts.Symbol, body: ts.Node): boolean {
     });
 }
 
-function computeOwnership(env: Env): Set<number> {
+const computeOwnership = (env: Env): Set<number> => {
     let body = bodyOf(env.fn.node);
     let owned = new Set<number>();
 
@@ -231,6 +231,6 @@ function computeOwnership(env: Env): Set<number> {
     }
 
     return owned;
-}
+};
 
 export { computeOwnership, handleOutcome, isDischargeCall };

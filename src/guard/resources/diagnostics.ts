@@ -33,7 +33,7 @@ function parsePairKey(raw: unknown): ReadonlyArray<number> | undefined {
     return out.length > 0 ? out : undefined;
 }
 
-function acquireAt(env: Env, call: CallLike): Acquire | undefined {
+const acquireAt = (env: Env, call: CallLike): Acquire | undefined => {
     let res = env.resolveCall(call);
 
     if (res.overlay) {
@@ -61,7 +61,7 @@ function acquireAt(env: Env, call: CallLike): Acquire | undefined {
     }
 
     return undefined;
-}
+};
 
 // The binding an acquire flows into: `using` (self-discharging), a plain single variable, or unbound.
 function handleBinding(env: Env, call: CallLike): { using: true } | { using: false; sym: ts.Symbol } | undefined {
@@ -202,7 +202,7 @@ function selfRemovingListener(call: CallLike): boolean {
     });
 }
 
-function diagnoseAcquire(env: Env, call: CallLike, acq: Acquire, out: Diagnostic[]): void {
+const diagnoseAcquire = (env: Env, call: CallLike, acq: Acquire, out: Diagnostic[]): void => {
     if (acq.kind === 'pair') {
         if (!selfRemovingListener(call) && !hasMatchingRelease(env, call, acq)) {
             out.push(leakDiagnostic(call, acq, `no matching \`${acq.releasedBy ?? 'release'}\` on every path`));
@@ -250,10 +250,10 @@ function diagnoseAcquire(env: Env, call: CallLike, acq: Acquire, out: Diagnostic
             related: [],
         });
     }
-}
+};
 
 // A constructor also carries its class's field/`this`-stored obligations.
-function diagnoseClassFields(env: Env, out: Diagnostic[]): void {
+const diagnoseClassFields = (env: Env, out: Diagnostic[]): void => {
     if (!ts.isConstructorDeclaration(env.fn.node)) {
         return;
     }
@@ -276,6 +276,6 @@ function diagnoseClassFields(env: Env, out: Diagnostic[]): void {
             related: [],
         });
     }
-}
+};
 
 export { acquireAt, diagnoseAcquire, diagnoseClassFields };

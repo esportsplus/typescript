@@ -49,7 +49,7 @@ function before(a: Position, b: Position): boolean {
     return a.line < b.line || (a.line === b.line && a.column < b.column);
 }
 
-function check(measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnostic[] {
+const check = (measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnostic[] => {
     let file = coveragePath(config),
         loaded = load(file),
         max = options(config).max ?? MAX;
@@ -97,16 +97,16 @@ function check(measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
     }
 
     return diagnostics;
-}
+};
 
 function contains(start: Position, end: Position, position: Position): boolean {
     return !before(position, start) && before(position, end);
 }
 
 // The coverage file this config reads, resolved against the tsconfig; undefined when `crap` is off
-function coverageFile(config: AnalyzeConfig): string | undefined {
+const coverageFile = (config: AnalyzeConfig): string | undefined => {
     return (config.channels['crap']?.severity ?? 'off') === 'off' ? undefined : coveragePath(config);
-}
+};
 
 function coveragePath(config: AnalyzeConfig): string {
     return path.resolve(path.dirname(config.tsconfigPath), options(config).coverage ?? COVERAGE);
@@ -199,9 +199,9 @@ function options(config: AnalyzeConfig): Options {
 }
 
 // C.R.A.P. (Savoia & Evans): comp² × (1 − cov)³ + comp, cov in [0, 1]
-function score(complexity: number, coverage: number): number {
+const score = (complexity: number, coverage: number): number => {
     return complexity * complexity * (1 - coverage) ** 3 + complexity;
-}
+};
 
 function spanOf(node: ts.Node, sf: ts.SourceFile): Range {
     let end = sf.getLineAndCharacterOfPosition(node.getEnd()),

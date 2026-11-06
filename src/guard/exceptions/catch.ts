@@ -5,15 +5,15 @@ import { bindingSymOf, type Env, isBindingRef } from './env';
 import { type ExceptionsValue, subtract, TOP_KEY } from './value';
 
 // What a try body leaks through its catch: the try escapes minus what the catch discharges.
-function catchRemainder(
+const catchRemainder = (
     env: Env,
     cc: ts.CatchClause,
     tryEsc: ExceptionsValue,
     binding: ts.Symbol | undefined,
-): { bindSym: ts.Symbol | undefined; rem: ExceptionsValue } {
+): { bindSym: ts.Symbol | undefined; rem: ExceptionsValue } => {
     let bindSym = bindingSymOf(env, cc) ?? binding;
     return { bindSym, rem: subtract(tryEsc, dischargedKeys(env, cc, tryEsc, bindSym)) };
-}
+};
 
 // The try keys minus what the catch rethrows. Bare rethrows under `instanceof` narrowing rethrow
 // only the consistent types; unconditional/unresolvable rethrows rethrow everything.

@@ -27,31 +27,31 @@ import checkers from './checker';
 export type TypeChecker = Checker;
 
 // Classic `ts.forEachChild(node, cb)` → the node method on the native AST.
-function forEachChild<T>(
+const forEachChild = <T>(
     node: Node,
     cb: (child: Node) => T | undefined,
-): T | undefined {
+): T | undefined => {
     return (
         node as {
             forEachChild(cb: (child: Node) => T | undefined): T | undefined;
         }
     ).forEachChild(cb);
-}
+};
 
 // `isClassLike` is not in ast/is; classes are exactly these two kinds.
-function isClassLike(node: Node): boolean {
+const isClassLike = (node: Node): boolean => {
     return (
         node.kind === SyntaxKind.ClassDeclaration ||
         node.kind === SyntaxKind.ClassExpression
     );
-}
+};
 
 // The program's in-project, non-declaration files (the native Program does not
 // expose the tsconfig root set). It exposes file names, not SourceFiles, and
 // materializing one costs its transfer, so names that cannot be an entry are
 // dropped first and the rest fetched together; `isDeclarationFile` still decides
 // for them (`x.d.css.ts`).
-function getEntrySourceFiles(program: Program): SourceFile[] {
+const getEntrySourceFiles = (program: Program): SourceFile[] => {
     let names: [string][] = [];
     for (let name of program.getSourceFileNames()) {
         if (
@@ -69,10 +69,10 @@ function getEntrySourceFiles(program: Program): SourceFile[] {
         }
     }
     return out;
-}
+};
 
 // Native symbol declarations are lightweight `NodeHandle`s; resolve to nodes.
-function symbolDeclarations(symbol: Symbol): Node[] {
+const symbolDeclarations = (symbol: Symbol): Node[] => {
     let out: Node[] = [];
     for (let handle of symbol.declarations ?? []) {
         let node = handle.resolve();
@@ -81,14 +81,14 @@ function symbolDeclarations(symbol: Symbol): Node[] {
         }
     }
     return out;
-}
+};
 
 // Union constituents, or undefined for a non-union type.
-function unionTypes(type: Type): readonly Type[] | undefined {
+const unionTypes = (type: Type): readonly Type[] | undefined => {
     return (type.flags & TypeFlags.Union) !== 0
         ? (type as UnionType).getTypes()
         : undefined;
-}
+};
 
 
 export { forEachChild, getEntrySourceFiles, isClassLike, symbolDeclarations, unionTypes };

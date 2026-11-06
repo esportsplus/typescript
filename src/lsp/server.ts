@@ -51,7 +51,7 @@ function rootFromInitialize(params: { rootUri?: string | null; workspaceFolders?
 // Wire an analyze language server onto a JSON-RPC connection. The native compiler
 // serves standard TypeScript features; this server publishes only analyze's
 // throw-safety diagnostics, so a client attaches it alongside the native LSP.
-function createServer(connection: Connection): void {
+const createServer = (connection: Connection): void => {
     let analyzed = new Map<string, AnalyzeDiagnostic[]>(),
         documents = new TextDocuments(TextDocument),
         pending = new Set<string>(),
@@ -254,12 +254,12 @@ function createServer(connection: Connection): void {
 
     documents.listen(connection);
     connection.listen();
-}
+};
 
 // Start a stdio-based analyze language server. Clients (the T3 Code file viewer,
 // or any LSP host) spawn this and connect it beside the native TypeScript server.
-function startServer(): void {
+const startServer = (): void => {
     createServer(createConnection(ProposedFeatures.all, new StreamMessageReader(process.stdin), new StreamMessageWriter(process.stdout)));
-}
+};
 
 export { createServer, startServer };

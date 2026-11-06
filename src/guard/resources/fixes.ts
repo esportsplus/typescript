@@ -7,7 +7,7 @@ import type { DiagnosticFix } from '../kernel/types';
 
 // Replace `const`/`let` with `using` for a sync-Disposable acquire; the source-text check guards
 // against a flag/source mismatch.
-function usingFix(env: Env, call: CallLike): DiagnosticFix | undefined {
+const usingFix = (env: Env, call: CallLike): DiagnosticFix | undefined => {
     if (!hasDispose(env, call, false)) {
         return undefined;
     }
@@ -35,7 +35,7 @@ function usingFix(env: Env, call: CallLike): DiagnosticFix | undefined {
         edits: [{ end: start + keyword.length, fileName: sf.fileName, newText: 'using', pos: start }],
         title: 'Convert to `using`',
     };
-}
+};
 
 // Unknown/async release yields no text (no fix).
 function releaseText(env: Env, acq: Acquire, name: string, call: CallLike): string | undefined {
@@ -60,14 +60,14 @@ function lineStartOf(text: string, pos: number): number {
 
 // Wrap the statements after the acquire (to the end of its block) in try/finally with the
 // synthesized release, indented to match the acquire.
-function tryFinallyFix(
+const tryFinallyFix = (
     env: Env,
     acq: Acquire,
     sym: ts.Symbol,
     declStmt: ts.Node,
     block: ts.Block,
     call: CallLike,
-): DiagnosticFix | undefined {
+): DiagnosticFix | undefined => {
     let release = releaseText(env, acq, sym.name, call);
 
     if (!release) {
@@ -99,6 +99,6 @@ function tryFinallyFix(
         edits: [{ end: regionEnd, fileName: sf.fileName, newText: replacement, pos: lineStart }],
         title: 'Wrap in try/finally',
     };
-}
+};
 
 export { tryFinallyFix, usingFix };

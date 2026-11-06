@@ -12,10 +12,10 @@ const SCANNABLE = new Set(['.cjs', '.js', '.mjs']);
 // builtin (`node:*`), a native addon, a type-only package, or an unresolvable
 // specifier yields undefined — the caller falls back to the built-in table or
 // treats the call as effect-free.
-function resolveBackingJs(
+const resolveBackingJs = (
     importerFileName: string,
     specifier: string,
-): string | undefined {
+): string | undefined => {
     if (isBuiltin(specifier)) {
         return undefined;
     }
@@ -33,7 +33,7 @@ function resolveBackingJs(
     } catch {
         return resolved;
     }
-}
+};
 
 
 export { resolveBackingJs };

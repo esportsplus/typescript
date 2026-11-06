@@ -39,11 +39,11 @@ type Env = {
     readonly summaryOf: (fn: FunctionInfo) => Summary<ResourcesValue>;
 };
 
-function refsSym(env: Env, expr: ts.Expression, sym: ts.Symbol): boolean {
+const refsSym = (env: Env, expr: ts.Expression, sym: ts.Symbol): boolean => {
     let e = strip(expr);
 
     return ts.isIdentifier(e) && env.checker.getSymbolAtLocation(e) === sym;
-}
+};
 
 // The identifiers `refsSym` is asked about, resolved per file in one batch to save a tsgo
 // round-trip per identifier; the memoized checker then answers the walks.
@@ -92,7 +92,7 @@ function prefetchOperands(checker: ts.TypeChecker, sf: ts.SourceFile): void {
 
 // The handle carried inside an object literal or other argument (`this.pending.set(id, { timer })`),
 // which the identifier-only `refsSym` cannot see.
-function refsSymDeep(env: Env, node: ts.Node, sym: ts.Symbol): boolean {
+const refsSymDeep = (env: Env, node: ts.Node, sym: ts.Symbol): boolean => {
     return containsMatch(node, (n) => {
         // Shorthand properties resolve to the value binding, not the property.
         if (ts.isShorthandPropertyAssignment(n)) {
@@ -101,11 +101,11 @@ function refsSymDeep(env: Env, node: ts.Node, sym: ts.Symbol): boolean {
 
         return ts.isIdentifier(n) && env.checker.getSymbolAtLocation(n) === sym;
     }, true, (n) => !ts.isShorthandPropertyAssignment(n));
-}
+};
 
 // A throwing call between an acquire and its release is a path on which the release is skipped:
 // an overlay-modeled thrower, an app callee with a non-empty exceptions summary, or (pessimist) unresolved.
-function callCanThrow(env: Env, call: CallLike): boolean {
+const callCanThrow = (env: Env, call: CallLike): boolean => {
     let res = env.resolveExceptions(call);
 
     if (res.overlay) {
@@ -117,10 +117,10 @@ function callCanThrow(env: Env, call: CallLike): boolean {
     }
 
     return res.unresolved;
-}
+};
 
 // The checker names `Symbol.dispose`/`Symbol.asyncDispose` members "__@dispose@N" / "__@asyncDispose@N".
-function hasDispose(env: Env, node: ts.Node, includeAsync: boolean): boolean {
+const hasDispose = (env: Env, node: ts.Node, includeAsync: boolean): boolean => {
     let type = env.checker.getTypeAtLocation(node);
 
     if (!type) {
@@ -141,14 +141,14 @@ function hasDispose(env: Env, node: ts.Node, includeAsync: boolean): boolean {
     cache.set(type.id, result);
 
     return result;
-}
+};
 
-function makeEnv(
+const makeEnv = (
     ctx: TransferContext<ResourcesValue>,
     logDegrade: (message: string) => void,
     includeParamSymbols: boolean,
     disposable: Env['disposable'],
-): Env {
+): Env => {
     return {
         checker: ctx.checker,
         disposable,
@@ -164,7 +164,7 @@ function makeEnv(
         resolveExceptions: (call) => ctx.resolveCallFor('exceptions', call),
         summaryOf: ctx.summaryOf,
     };
-}
+};
 
 export {
     type Acquire,

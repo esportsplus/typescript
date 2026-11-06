@@ -14,7 +14,7 @@ type BuiltProgram = {
 // Build a host Program + Checker from a tsconfig via the native sync API. The
 // returned `dispose` must be called after all analysis is finished (the
 // program/checker are live handles into a server).
-function buildProgram(tsconfigPath: string): BuiltProgram {
+const buildProgram = (tsconfigPath: string): BuiltProgram => {
     let configFileName = path.resolve(tsconfigPath).replace(/\\/g, '/');
     let api = new ts.API({ cwd: path.dirname(configFileName) });
     let snapshot = api.createSnapshot({ openProjects: [configFileName] });
@@ -47,7 +47,7 @@ function buildProgram(tsconfigPath: string): BuiltProgram {
         dispose,
         program: project.program,
     };
-}
+};
 
 
 export { buildProgram };

@@ -7,7 +7,7 @@ import type { Measure } from './measure';
 const COGNITIVE = 21;
 
 
-function check(measures: ReadonlyArray<Measure>, options: unknown): Diagnostic[] {
+const check = (measures: ReadonlyArray<Measure>, options: unknown): Diagnostic[] => {
     let diagnostics: Diagnostic[] = [],
         max = ((options ?? {}) as { cognitive?: number }).cognitive ?? COGNITIVE;
 
@@ -27,7 +27,7 @@ function check(measures: ReadonlyArray<Measure>, options: unknown): Diagnostic[]
     }
 
     return diagnostics;
-}
+};
 
 
 export default { check };

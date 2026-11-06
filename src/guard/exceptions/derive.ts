@@ -98,7 +98,7 @@ type LocatedTarget = {
     readonly target: ts.Node;
 };
 
-function createThrowIndex(): ThrowIndex {
+const createThrowIndex = (): ThrowIndex => {
     return {
         api: null,
         contents: new Map(),
@@ -108,9 +108,9 @@ function createThrowIndex(): ThrowIndex {
         snapshots: [],
         summaries: new Map(),
     };
-}
+};
 
-function disposeThrowIndex(index: ThrowIndex): void {
+const disposeThrowIndex = (index: ThrowIndex): void => {
     for (let snapshot of index.snapshots) {
         try {
             if (!snapshot.isDisposed()) {
@@ -133,7 +133,7 @@ function disposeThrowIndex(index: ThrowIndex): void {
     index.resolved.clear();
     index.snapshots.length = 0;
     index.summaries.clear();
-}
+};
 // Parsing
 
 function isMinified(text: string): boolean {
@@ -618,7 +618,7 @@ function computeSummary(index: ThrowIndex, realpath: string, exportName: string,
 // Derive the throw summary for a third-party call keyed by (specifier, export,
 // member). Undefined when the backing `.js` is unresolvable/unscannable, the
 // export/member is not locatable, or the (async, non-awaited) call is an orphan.
-function deriveThrows(index: ThrowIndex, params: DeriveParams): DerivedSummary | undefined {
+const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary | undefined => {
     let resolution = `${dirname(params.importerFileName)}\0${params.specifier}`,
         realpath = index.resolved.get(resolution);
 
@@ -643,7 +643,7 @@ function deriveThrows(index: ThrowIndex, params: DeriveParams): DerivedSummary |
         return undefined;
     }
     return { classes: cached.classes };
-}
+};
 
 
 export { createThrowIndex, deriveThrows, disposeThrowIndex, type DerivedSummary, type ThrowIndex };

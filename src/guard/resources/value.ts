@@ -10,16 +10,16 @@ type ResourcesValue  = {
 
 const EMPTY: ReadonlySet<number> = new Set();
 
-function bottom(): ResourcesValue {
+const bottom = (): ResourcesValue => {
     return { ownsParams: EMPTY };
-}
+};
 
-function fromParams(indices: Iterable<number>): ResourcesValue {
+const fromParams = (indices: Iterable<number>): ResourcesValue => {
     let set = new Set(indices);
     return { ownsParams: set.size === 0 ? EMPTY : set };
-}
+};
 
-function equals(a: ResourcesValue, b: ResourcesValue): boolean {
+const equals = (a: ResourcesValue, b: ResourcesValue): boolean => {
     if (a.ownsParams.size !== b.ownsParams.size) {
         return false;
     }
@@ -31,17 +31,17 @@ function equals(a: ResourcesValue, b: ResourcesValue): boolean {
     }
 
     return true;
-}
+};
 
 // The ownership set is bounded by the (finite) parameter count, so it ascends to
 // a fixed point on its own; widening is the identity.
-function widen(
+const widen = (
     _prev: ResourcesValue,
     next: ResourcesValue,
     _round: number,
-): ResourcesValue {
+): ResourcesValue => {
     return next;
-}
+};
 
 
 export { bottom, equals, fromParams, type ResourcesValue, widen };

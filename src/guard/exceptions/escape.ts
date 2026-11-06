@@ -18,7 +18,7 @@ import type { CalleeResolution } from '../kernel/types';
 
 // Does not descend into nested function bodies (their own graph nodes). A bare rethrow of
 // `binding` (the enclosing catch variable) contributes nothing: the try remainder carries it.
-function escapeOf(env: Env, node: ts.Node, binding: ts.Symbol | undefined): ExceptionsValue {
+const escapeOf = (env: Env, node: ts.Node, binding: ts.Symbol | undefined): ExceptionsValue => {
     let cached = env.escapeCache?.get(node)?.get(binding);
     if (cached) {
         return cached;
@@ -57,7 +57,7 @@ function escapeOf(env: Env, node: ts.Node, binding: ts.Symbol | undefined): Exce
         bindings.set(binding, acc);
     }
     return acc;
-}
+};
 
 function tryEscape(env: Env, node: ts.TryStatement, binding: ts.Symbol | undefined): ExceptionsValue {
     let result = escapeOf(env, node.tryBlock, binding);
@@ -72,7 +72,7 @@ function tryEscape(env: Env, node: ts.TryStatement, binding: ts.Symbol | undefin
     return result;
 }
 
-function callEscape(env: Env, call: CallLike): ExceptionsValue {
+const callEscape = (env: Env, call: CallLike): ExceptionsValue => {
     let cached = env.callCache?.get(call);
     if (cached) {
         return cached;
@@ -101,7 +101,7 @@ function callEscape(env: Env, call: CallLike): ExceptionsValue {
     // higher-order/dynamic call; callback parameters are covered by the callback-conditional summary.
     env.callCache?.set(call, v);
     return v;
-}
+};
 
 function joinFunctionArgs(env: Env, res: CalleeResolution, index: number, v: ExceptionsValue): ExceptionsValue {
     for (let f of res.functionArgs.get(index) ?? []) {

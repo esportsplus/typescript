@@ -33,7 +33,7 @@ function add(map: Map<string, Unit[]>, key: string, unit: Unit): void {
     }
 }
 
-function check(program: ts.Program, options: unknown): Diagnostic[] {
+const check = (program: ts.Program, options: unknown): Diagnostic[] => {
     let clones: Unit[][] = [],
         diagnostics: Diagnostic[] = [],
         files = getEntrySourceFiles(program),
@@ -83,7 +83,7 @@ function check(program: ts.Program, options: unknown): Diagnostic[] {
     }
 
     return diagnostics;
-}
+};
 
 function collect(sf: ts.SourceFile, min: number, groups: Map<string, Unit[]>): void {
     let visit = (node: ts.Node): undefined => {
@@ -163,7 +163,7 @@ function describe(unit: Unit): string {
 // copy matches while `a + a` still differs from `a + b`. Literals keep only their
 // kind. Unary operators are fields, not child tokens, so `!x` and `-x` need them read.
 // `exact` keeps names and literal values: only a verbatim copy, layout aside, matches.
-function fingerprint(body: ts.Node, exact = false): string {
+const fingerprint = (body: ts.Node, exact = false): string => {
     let names = new Map<string, number>(),
         parts: string[] = [];
 
@@ -200,7 +200,7 @@ function fingerprint(body: ts.Node, exact = false): string {
     visit(body);
 
     return createHash('sha1').update(parts.join(' ')).digest('base64');
-}
+};
 
 function isLiteral(kind: SyntaxKind): boolean {
     return (kind >= SyntaxKind.FirstLiteralToken && kind <= SyntaxKind.LastLiteralToken)

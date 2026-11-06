@@ -19,8 +19,9 @@ tester.run("anti-slop/no-widen-then-assert", noWidenThenAssertRule, {
 	],
 });
 
-const widen = (declared: string, asserted: string, init = "{ a: 1 }") =>
-  `const value: ${declared} = ${init}; const narrowed = value as ${asserted};`;
+function widen(declared: string, asserted: string, init = "{ a: 1 }") {
+    return `const value: ${declared} = ${init}; const narrowed = value as ${asserted};`;
+}
 
 tester.run("anti-slop/no-widen-then-assert (branches)", noWidenThenAssertRule, {
   valid: [

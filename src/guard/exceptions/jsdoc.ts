@@ -15,10 +15,10 @@ import {
 // function, resolving each named type to a canonical key at the function's scope.
 // `declared` is true when at least one throws tag is present (opt-in checked
 // exceptions); `value` is the union of the declared types.
-function declaredExceptions(
+const declaredExceptions = (
     node: FunctionLike,
     checker: ts.TypeChecker,
-): { value: ExceptionsValue; declared: boolean } {
+): { value: ExceptionsValue; declared: boolean } => {
     let value = bottom();
     let declared = false;
     for (let tag of ts.getJSDocTags(node)) {
@@ -43,7 +43,7 @@ function declaredExceptions(
         if (bare) value = join(value, single(bare, bare));
     }
     return { declared, value };
-}
+};
 
 function refsToValue(
     refs: ReadonlyArray<{ key: string; display: string }>,

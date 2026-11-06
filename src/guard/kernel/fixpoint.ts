@@ -104,12 +104,12 @@ function tarjanSccs(
     return sccs;
 }
 
-function runChannel<V>(
+const runChannel = <V>(
     analysis: Analysis,
     channel: Channel<V>,
     channelConfig: unknown,
     peers: ReadonlyMap<string, SummaryStore<unknown>>,
-): { store: SummaryStore<V>; diagnostics: Diagnostic[] } {
+): { store: SummaryStore<V>; diagnostics: Diagnostic[] } => {
     let graph = analysis.graph;
     let reached = graph.reachedFunctions();
     let calleesOf = graph.calleesOf;
@@ -238,7 +238,7 @@ function runChannel<V>(
         get: (id) => summaries.get(id) ?? bottomSummary(),
     };
     return { diagnostics, store };
-}
+};
 
 
 export { runChannel };

@@ -21,15 +21,15 @@ import { bottom, equals, type ExceptionsValue, isEmpty, originsOf, render, subtr
 import type { Channel, DiagnoseContext, Diagnostic, Summary, TransferContext } from '../kernel/types';
 
 // Exposed for peer channels (resources) that consult exception behavior.
-function overlayThrows(entry: unknown): boolean {
+const overlayThrows = (entry: unknown): boolean => {
     let e = (entry ?? {}) as ExceptionsOverlayEntry;
     return (
         (Array.isArray(e.exceptions) && e.exceptions.length > 0) ||
         (Array.isArray(e.exceptionsFromCallbacks) && e.exceptionsFromCallbacks.length > 0)
     );
-}
+};
 
-function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValue> {
+const createExceptionsChannel = (throwIndex: ThrowIndex): Channel<ExceptionsValue> => {
     let unhandledCache: Unhandled | undefined;
     let typeCache = new Map<ts.Node, ts.Type | undefined>();
     let importIndex = new Map<ts.SourceFile, Map<string, ImportInfo>>();
@@ -155,6 +155,6 @@ function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValu
         },
         widen,
     };
-}
+};
 
 export { createExceptionsChannel, overlayThrows };

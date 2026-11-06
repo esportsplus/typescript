@@ -114,10 +114,10 @@ function collectTypeBindings(
 }
 
 /** Collect every lexical type alias and competing type binding in a program. */
-export function createTypeAliasEnvironment(
+export const createTypeAliasEnvironment = (
 	program: ESTree.Program,
 	visitorKeys: VisitorKeys,
-): TypeAliasEnvironment {
+): TypeAliasEnvironment => {
 	let cached = environmentsByProgram.get(program);
 	if (cached !== undefined) return cached;
 	let bindingsByName = new Map<string, TypeBinding[]>();
@@ -126,7 +126,7 @@ export function createTypeAliasEnvironment(
 	let environment = { aliases, bindingsByName, visitorKeys };
 	environmentsByProgram.set(program, environment);
 	return environment;
-}
+};
 
 function ancestorDistance(ancestor: ESTree.Node, node: ESTree.Node): number | null {
 	let current: ESTree.Node | null = node;
@@ -161,27 +161,27 @@ function nearestTypeBindings(
 }
 
 /** Resolve the nearest visible alias with this name, respecting lexical shadowing. */
-export function visibleTypeAlias(
+export const visibleTypeAlias = (
 	name: string,
 	use: ESTree.Node,
 	environment: TypeAliasEnvironment,
-): ESTree.TSTypeAliasDeclaration | null {
+): ESTree.TSTypeAliasDeclaration | null => {
 	if (lexicalTypeParameterNames(use, environment.visitorKeys).has(name)) return null;
 	let bindings = nearestTypeBindings(name, use, environment);
 	return bindings.length === 1 ? (bindings[0]?.alias ?? null) : null;
-}
+};
 
 /** Return whether a local declaration shadows a built-in type at this use. */
-export function hasVisibleTypeBinding(
+export const hasVisibleTypeBinding = (
 	name: string,
 	use: ESTree.Node,
 	environment: TypeAliasEnvironment,
-): boolean {
+): boolean => {
 	return (
 		lexicalTypeParameterNames(use, environment.visitorKeys).has(name) ||
 		nearestTypeBindings(name, use, environment).length > 0
 	);
-}
+};
 
 function typeReferenceName(type: ESTree.TSTypeReference): string | null {
 	return type.typeName.type === "Identifier" ? type.typeName.name : null;
@@ -209,11 +209,11 @@ function aliasSubstitutions(
 }
 
 /** Match a type after resolving visible aliases and substituting their type parameters. */
-export function resolvedTypeMatches(
+export const resolvedTypeMatches = (
 	type: ESTree.TSType,
 	environment: TypeAliasEnvironment,
 	matcher: ResolvedTypeMatcher,
-): boolean {
+): boolean => {
 	let evaluate = (
 		current: ESTree.TSType,
 		substitutions: Substitutions,
@@ -247,4 +247,4 @@ export function resolvedTypeMatches(
 	};
 
 	return evaluate(type, new Map(), new Set());
-}
+};

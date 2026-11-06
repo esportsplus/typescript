@@ -22,11 +22,11 @@ type CallCore  = {
     readonly unresolved: boolean;
 };
 
-function buildCallGraph(
+const buildCallGraph = (
     program: ts.Program,
     checker: ts.TypeChecker,
     overlays: OverlaySet,
-): CallGraph {
+): CallGraph => {
     let entryFiles = ts.getEntrySourceFiles(program);
     let analyzableFiles = new Set(entryFiles);
     let reached = new Map<FunctionLike, FunctionInfo>();
@@ -448,7 +448,7 @@ function buildCallGraph(
         },
         resolveCall,
     };
-}
+};
 
 
 export { buildCallGraph };

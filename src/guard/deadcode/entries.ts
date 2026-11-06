@@ -327,20 +327,20 @@ const unused = (data: Readonly<Record<string, unknown>>, root: string, specifier
 };
 
 // The commands an installed package provides
-const bins = (root: string, name: string, inputs: Set<string>): string[] => {
+function bins(root: string, name: string, inputs: Set<string>): string[] {
     let directory = slash(path.join(root, 'node_modules', name)),
         bin = manifests.load(directory)?.data['bin'];
 
     inputs.add(directory + '/package.json');
 
     return typeof bin === 'string' ? [name.slice(name.lastIndexOf('/') + 1)] : Object.keys(manifests.isRecord(bin) ? bin : {});
-};
+}
 
-const packageOf = (specifier: string): string => {
+function packageOf(specifier: string): string {
     let parts = specifier.split('/');
 
     return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
-};
+}
 
 
 export default { resolve, unused };

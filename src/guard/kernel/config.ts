@@ -216,7 +216,7 @@ function normalizeConfig(raw: RawConfig, projectRoot: string): AnalyzeConfig {
 }
 
 // Parse config text (JSONC) into a validated config anchored at `projectRoot`.
-function parseConfig(text: string, projectRoot: string): AnalyzeConfig {
+const parseConfig = (text: string, projectRoot: string): AnalyzeConfig => {
     let parsed: RawConfig;
     try {
         parsed = JSON.parse(stripJsonc(text)) as RawConfig;
@@ -224,25 +224,25 @@ function parseConfig(text: string, projectRoot: string): AnalyzeConfig {
         fail(`invalid JSONC: ${error instanceof Error ? error.message : String(error)}`);
     }
     return normalizeConfig(parsed, projectRoot);
-}
+};
 
 // Validate an already-parsed config object (the merged `tsc-guard` key from
 // tsconfig.json) anchored at `projectRoot`.
-function configFromObject(raw: unknown, projectRoot: string): AnalyzeConfig {
+const configFromObject = (raw: unknown, projectRoot: string): AnalyzeConfig => {
     return normalizeConfig((raw ?? {}) as RawConfig, projectRoot);
-}
+};
 
 // A finding's effective level: its own, capped by its channel's configured severity.
-function severityOf(diagnostic: Diagnostic, config: AnalyzeConfig): Severity {
+const severityOf = (diagnostic: Diagnostic, config: AnalyzeConfig): Severity => {
     let channel = config.channels[diagnostic.channel]?.severity ?? 'error',
         own = diagnostic.severity ?? channel;
 
     return RANK[own] < RANK[channel] ? own : channel;
-}
+};
 
-function loadConfigFromTsconfig(
+const loadConfigFromTsconfig = (
     tsconfigPath: string,
-): AnalyzeConfig | undefined {
+): AnalyzeConfig | undefined => {
     let resolved = NodePath.resolve(tsconfigPath);
     let guard = readGuardConfig(resolved);
     if (!guard) {
@@ -252,7 +252,7 @@ function loadConfigFromTsconfig(
         ...configFromObject(guard, NodePath.dirname(resolved)),
         tsconfigPath: resolved,
     };
-}
+};
 
 
 export { configFromObject, loadConfigFromTsconfig, parseConfig, severityOf };

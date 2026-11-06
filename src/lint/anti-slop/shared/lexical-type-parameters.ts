@@ -32,10 +32,10 @@ function collectInferTypeParameterNames(
 }
 
 /** Collect type binders that are in scope at a node and can shadow module aliases. */
-export function lexicalTypeParameterNames(
+export const lexicalTypeParameterNames = (
 	node: ESTree.Node,
 	visitorKeys: VisitorKeys,
-): ReadonlySet<string> {
+): ReadonlySet<string> => {
 	let names = new Set<string>();
 	let descendant: ESTree.Node = node;
 	let current: ESTree.Node | null = node;
@@ -58,4 +58,4 @@ export function lexicalTypeParameterNames(
 		current = current.parent;
 	}
 	return names;
-}
+};

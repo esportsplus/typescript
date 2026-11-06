@@ -385,7 +385,7 @@ function walk(env: Env, body: ts.Node, out: Diagnostic[]): void {
     ts.forEachChild(body, visit);
 }
 
-function createAsyncChannel(): Channel<AsyncValue> {
+const createAsyncChannel = (): Channel<AsyncValue> => {
     let heldByFunction = new Map<FunctionInfo, HeldSignals>();
     let getHeldSignalNames = (
         checker: ts.TypeChecker,
@@ -476,7 +476,7 @@ function createAsyncChannel(): Channel<AsyncValue> {
         },
         widen,
     };
-}
+};
 
 
 export { createAsyncChannel };

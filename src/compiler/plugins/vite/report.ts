@@ -11,7 +11,7 @@ type Reporter = {
 
 // Reports a compile's warnings, at their line and column in the code the host was given (columns
 // 1-based in the message, which is all Vite's build log prints, 0-based in `loc` as Rollup's are)
-function report(context: unknown, code: string, id: string, warnings: Warning[]): void {
+const report = (context: unknown, code: string, id: string, warnings: Warning[]): void => {
     let reporter = (context ?? {}) as Reporter;
 
     if (warnings.length === 0 || typeof reporter.warn !== 'function') {
@@ -42,7 +42,7 @@ function report(context: unknown, code: string, id: string, warnings: Warning[])
             message: `${file}:${line}:${position - start + 1} ${message}`
         });
     }
-}
+};
 
 
 export { report };

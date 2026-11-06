@@ -65,28 +65,28 @@ function mergeOrigins(
     return m;
 }
 
-function bottom(): ExceptionsValue {
+const bottom = (): ExceptionsValue => {
     return { origins: NO_ORIGINS, top: false, types: new Map() };
-}
+};
 
-function top(): ExceptionsValue {
+const top = (): ExceptionsValue => {
     return { origins: NO_ORIGINS, top: true, types: new Map() };
-}
+};
 
-function single(key: string, display: string): ExceptionsValue {
+const single = (key: string, display: string): ExceptionsValue => {
     return {
         origins: NO_ORIGINS,
         top: false,
         types: new Map([[key, display]]),
     };
-}
+};
 
 // Attach a throw site to every type currently in `v` — used where a `throw`
 // statement produces `v`, so the site rides along as the value propagates.
-function withOrigin(
+const withOrigin = (
     v: ExceptionsValue,
     origin: ExceptionOrigin,
-): ExceptionsValue {
+): ExceptionsValue => {
     if (v.top) return v;
     let origins = new Map<string, ReadonlyArray<ExceptionOrigin>>(v.origins);
     for (let k of v.types.keys()) {
@@ -95,10 +95,10 @@ function withOrigin(
         origins.set(k, prev.length < ORIGIN_CAP ? [...prev, origin] : prev);
     }
     return { origins, top: false, types: v.types };
-}
+};
 
 // Every distinct origin across all types, deduped — the diagnostic's throw list.
-function originsOf(v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> {
+const originsOf = (v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> => {
     let out: ExceptionOrigin[] = [];
     let seen = new Set<string>();
     for (let list of v.origins.values()) {
@@ -110,9 +110,9 @@ function originsOf(v: ExceptionsValue): ReadonlyArray<ExceptionOrigin> {
         }
     }
     return out;
-}
+};
 
-function join(a: ExceptionsValue, b: ExceptionsValue): ExceptionsValue {
+const join = (a: ExceptionsValue, b: ExceptionsValue): ExceptionsValue => {
     if (a.top || b.top) return top();
     let m = new Map(a.types);
     for (let [k, d] of b.types) if (!m.has(k)) m.set(k, d);
@@ -125,34 +125,34 @@ function join(a: ExceptionsValue, b: ExceptionsValue): ExceptionsValue {
         top: false,
         types: m,
     };
-}
+};
 
-function equals(a: ExceptionsValue, b: ExceptionsValue): boolean {
+const equals = (a: ExceptionsValue, b: ExceptionsValue): boolean => {
     if (a.top || b.top) return a.top === b.top;
     if (a.types.size !== b.types.size) return false;
     for (let k of a.types.keys()) if (!b.types.has(k)) return false;
     return true;
-}
+};
 
 // Cap at WIDEN_CAP distinct types; on overflow or after 3 growing rounds, TOP.
-function widen(
+const widen = (
     prev: ExceptionsValue,
     next: ExceptionsValue,
     round: number,
-): ExceptionsValue {
+): ExceptionsValue => {
     if (next.top) return next;
     if (next.types.size > WIDEN_CAP) return top();
     if (round >= 3 && !prev.top && next.types.size > prev.types.size)
         return top();
     return next;
-}
+};
 
 // Catch discharge: TOP minus anything stays TOP (an unknown error is never fully
 // handled by a finite catch); a finite set drops the discharged keys.
-function subtract(
+const subtract = (
     a: ExceptionsValue,
     keys: ReadonlySet<string>,
-): ExceptionsValue {
+): ExceptionsValue => {
     if (a.top) return a;
     let m = new Map<string, string>();
     let origins = new Map<string, ReadonlyArray<ExceptionOrigin>>();
@@ -163,23 +163,23 @@ function subtract(
         if (o) origins.set(k, o);
     }
     return { origins, top: false, types: m };
-}
+};
 
-function isEmpty(v: ExceptionsValue): boolean {
+const isEmpty = (v: ExceptionsValue): boolean => {
     return !v.top && v.types.size === 0;
-}
+};
 
 // Human-readable rendering for diagnostics/hovers.
-function render(v: ExceptionsValue): string {
+const render = (v: ExceptionsValue): string => {
     if (v.top) return TOP_DISPLAY;
     return Array.from(v.types.values()).sort().join(' | ');
-}
+};
 
-function originOf(
+const originOf = (
     node: ts.Node,
     sourceFile: ts.SourceFile,
     fileName: string = sourceFile.fileName,
-): ExceptionOrigin {
+): ExceptionOrigin => {
     let location = locationOf(node, sourceFile);
     let text = node.getText(sourceFile).replace(/\s+/g, ' ').trim();
     return {
@@ -187,7 +187,7 @@ function originOf(
         fileName,
         text: text.length > 120 ? `${text.slice(0, 117)}…` : text,
     };
-}
+};
 
 function basename(p: string): string {
     let i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
@@ -197,10 +197,10 @@ function basename(p: string): string {
 // Canonical identity for a single (non-union) type: `<decl-file-basename>:<qname>`
 // from its symbol (stable across runs and serializable), falling back to the
 // checker's textual rendering. `any`/`unknown` become TOP.
-function refOfType(
+const refOfType = (
     checker: ts.TypeChecker,
     t: ts.Type,
-): { top: true } | { top: false; key: string; display: string } {
+): { top: true } | { top: false; key: string; display: string } => {
     if ((t.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0)
         return { top: true };
     let sym = t.getAliasSymbol() ?? t.getSymbol();
@@ -216,13 +216,13 @@ function refOfType(
     }
     let s = checker.typeToString(t);
     return { display: s, key: s, top: false };
-}
+};
 
 // Union-split reference list; `any`/`unknown` constituents surface the TOP marker.
-function typeRef(
+const typeRef = (
     checker: ts.TypeChecker,
     type: ts.Type,
-): ReadonlyArray<{ key: string; display: string }> {
+): ReadonlyArray<{ key: string; display: string }> => {
     let out: { key: string; display: string }[] = [];
     for (let t of constituents(type)) {
         let r = refOfType(checker, t);
@@ -230,7 +230,7 @@ function typeRef(
         else out.push({ display: r.display, key: r.key });
     }
     return out;
-}
+};
 
 
 export { ORIGIN_CAP, TOP_KEY, bottom, equals, isEmpty, join, originOf, originsOf, refOfType, render, single, subtract, top, type ExceptionOrigin, type ExceptionsValue, typeRef, widen, withOrigin };

@@ -82,12 +82,12 @@ let state = shared('vite', () => ({
 
 
 // Copied so a caller mutating its output never alters a kept result
-function compiled(output: Output | null, warnings: Warning[]): Compiled {
+const compiled = (output: Output | null, warnings: Warning[]): Compiled => {
     return { output: output && { ...output }, warnings };
-}
+};
 
 // Records a compiled module's virtual modules, replacing the ones its previous compile emitted
-function emit(identity: string, modules: Iterable<[string, string]>): void {
+const emit = (identity: string, modules: Iterable<[string, string]>): void => {
     retract(identity);
 
     let ids: string[] = [];
@@ -102,22 +102,22 @@ function emit(identity: string, modules: Iterable<[string, string]>): void {
     }
 
     state.emitters.set(identity, ids);
-}
+};
 
 // Case-folded on Windows: program file names and Vite ids disagree on drive-letter casing
-function key(fileName: string): string {
+const key = (fileName: string): string => {
     let id = normalize(fileName);
 
     return process.platform === 'win32' ? id.toLowerCase() : id;
-}
+};
 
-function normalize(fileName: string): string {
+const normalize = (fileName: string): string => {
     return fileName.replace(DIRECTORY_SEPARATOR_REGEX, '/');
-}
+};
 
 // The shared context as plugins see it, reporting any use: a compile that read or wrote it depends
 // on other modules' compiles, which no file hash captures, so its result is not kept across builds
-function observe(context: SharedContext, used: () => void): SharedContext {
+const observe = (context: SharedContext, used: () => void): SharedContext => {
     return new Proxy(context, {
         get(target, property) {
             let value = Reflect.get(target, property, target);
@@ -127,11 +127,11 @@ function observe(context: SharedContext, used: () => void): SharedContext {
             return typeof value === 'function' ? value.bind(target) : value;
         }
     });
-}
+};
 
 // Writes and tsgo shutdowns are left to finish after the build's state is released. Every tsgo
 // client closes, the parse client too: one left open keeps the process from exiting
-function release(): Promise<void> {
+const release = (): Promise<void> => {
     let writes: Promise<void>[] = [languageService.dispose()];
 
     for (let root of state.roots) {
@@ -152,7 +152,7 @@ function release(): Promise<void> {
     state.stores.clear();
 
     return Promise.all(writes).then(() => undefined);
-}
+};
 
 function retract(identity: string): void {
     let ids = state.emitters.get(identity);

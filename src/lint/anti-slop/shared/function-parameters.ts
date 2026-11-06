@@ -3,15 +3,15 @@ import type { ESTree, SourceCode } from "@oxlint/plugins";
 export type FunctionParameter = ESTree.ParamPattern;
 
 /** Return whether a type is or contains TypeScript's absorbing unknown top type. */
-export function containsUnknownType(type: ESTree.TSType): boolean {
+export const containsUnknownType = (type: ESTree.TSType): boolean => {
 	if (type.type === "TSUnknownKeyword") return true;
 	return type.type === "TSUnionType" && type.types.some(containsUnknownType);
-}
+};
 
 /** Return the TypeScript annotation attached to a function parameter or its wrapped binding. */
-export function functionParameterTypeAnnotation(
+export const functionParameterTypeAnnotation = (
 	parameter: FunctionParameter,
-): ESTree.TSTypeAnnotation | null | undefined {
+): ESTree.TSTypeAnnotation | null | undefined => {
 	if (parameter.type === "TSParameterProperty") {
 		return functionParameterTypeAnnotation(parameter.parameter);
 	}
@@ -22,13 +22,13 @@ export function functionParameterTypeAnnotation(
 		return parameter.typeAnnotation ?? functionParameterTypeAnnotation(parameter.left);
 	}
 	return parameter.typeAnnotation;
-}
+};
 
 /** Return only a function parameter's local binding, excluding its annotation and default value. */
-export function functionParameterBindingName(
+export const functionParameterBindingName = (
 	parameter: FunctionParameter,
 	sourceCode: SourceCode,
-): string {
+): string => {
 	if (parameter.type === "TSParameterProperty") {
 		return functionParameterBindingName(parameter.parameter, sourceCode);
 	}
@@ -45,4 +45,4 @@ export function functionParameterBindingName(
 	return annotationStart === undefined
 		? sourceText
 		: sourceText.slice(0, annotationStart - parameter.start).trimEnd();
-}
+};

@@ -77,7 +77,7 @@ const NARRATION = new RegExp([
 const PRAGMA = /^(?:\/\/\/\s*<|(?:\/\/|\/\*)\s*(?:@ts-|(?:es|ox)lint-(?:disable|enable)))/;
 
 
-function check(program: ts.Program, raw: unknown): Diagnostic[] {
+const check = (program: ts.Program, raw: unknown): Diagnostic[] => {
     let diagnostics: Diagnostic[] = [],
         files = getEntrySourceFiles(program),
         options = { ...DEFAULTS, ...(raw as Partial<Options>) };
@@ -120,7 +120,7 @@ function check(program: ts.Program, raw: unknown): Diagnostic[] {
     }
 
     return diagnostics;
-}
+};
 
 function group(comments: Comment[]): Group[] {
     let groups: Group[] = [],
@@ -171,7 +171,7 @@ function literals(sf: ts.SourceFile): Map<number, number> {
     return out;
 }
 
-function scan(sf: ts.SourceFile, starts: number[]): Comment[] {
+const scan = (sf: ts.SourceFile, starts: number[]): Comment[] => {
     let comments: Comment[] = [],
         skip = literals(sf),
         text = sf.text,
@@ -209,7 +209,7 @@ function scan(sf: ts.SourceFile, starts: number[]): Comment[] {
     }
 
     return comments;
-}
+};
 
 
 export default { check, scan };

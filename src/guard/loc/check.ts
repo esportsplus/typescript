@@ -20,7 +20,7 @@ type Options = Partial<Limits> & {
 
 
 // Physical lines, as the editor numbers them; a trailing newline does not open another line
-function count(text: string): number {
+const count = (text: string): number => {
     if (text === '') {
         return 0;
     }
@@ -34,7 +34,7 @@ function count(text: string): number {
     }
 
     return text.charCodeAt(text.length - 1) === 10 ? lines - 1 : lines;
-}
+};
 
 // The file's LOC finding, if any, then one finding per line wider than `width`
 function diagnose(fileName: string, text: string, limits: Limits, width: number, pattern?: string): Diagnostic[] {
@@ -129,7 +129,7 @@ function wide(fileName: string, text: string, width: number, pattern?: string): 
 
 // TS/JS files use the top-level limits unless a configured pattern matches them; any other file the
 // project imports is checked only when one does
-function check(program: ts.Program, options: unknown, projectRoot: string): Checked {
+const check = (program: ts.Program, options: unknown, projectRoot: string): Checked => {
     let {
             error = files.DEFAULTS.error,
             files: patterns,
@@ -175,7 +175,7 @@ function check(program: ts.Program, options: unknown, projectRoot: string): Chec
     }
 
     return { diagnostics, inputs: reads };
-}
+};
 
 
 export default { check, count };

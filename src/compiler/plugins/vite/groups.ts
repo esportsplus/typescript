@@ -17,7 +17,7 @@ function interposed(registry: Registry, from: number, to: number, entries: Set<o
 
 // Runs of adjacent hosts of one project with no foreign transform between them. A wrapped host ends
 // its run and compiles for it, so its wrapper's work wraps the compile; otherwise the first does.
-function partition(registry: Registry): Map<Host, Group> {
+const partition = (registry: Registry): Map<Host, Group> => {
     let entries = new Set(registry.hosts.map((host) => host.entry)),
         groups = new Map<Host, Group>(),
         hosts = [...registry.hosts].sort((a, b) => a.index - b.index),
@@ -61,10 +61,10 @@ function partition(registry: Registry): Map<Host, Group> {
     close();
 
     return groups;
-}
+};
 
 // Removes and returns the first queued entry matching `hash`
-function take<T extends { hash: string } | string>(queue: Map<string, T[]>, file: string, digest: string): T | undefined {
+const take = <T extends { hash: string } | string>(queue: Map<string, T[]>, file: string, digest: string): T | undefined => {
     let entries = queue.get(file);
 
     if (!entries) {
@@ -86,7 +86,7 @@ function take<T extends { hash: string } | string>(queue: Map<string, T[]>, file
     }
 
     return undefined;
-}
+};
 
 
 export { partition, take };

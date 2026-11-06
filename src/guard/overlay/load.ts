@@ -92,16 +92,16 @@ function mergeSections(
 
 // Merge overlay files in precedence order (later wins). A file is either a
 // bundle (has `overlay`) or a bare exceptions section map.
-function mergeOverlayData(
+const mergeOverlayData = (
     files: ReadonlyArray<{ name: string; text: string }>,
-): MergedOverlay {
+): MergedOverlay => {
     return mergeParsedOverlayData(
         files.map((file) => ({
             name: file.name,
             root: parseJsonc(file.name, file.text),
         })),
     );
-}
+};
 
 function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverlay {
     let channels = new Map<string, ChannelTable>();
@@ -150,18 +150,18 @@ function mergeParsedOverlayData(files: ReadonlyArray<OverlayFile>): MergedOverla
 // Build the overlay key. Discriminator: a namespace-like parent (JSON, Math,
 // Number, ...) yields `Parent.member`; any other interface parent yields
 // `Interface#method`; no parent yields the bare global name.
-function overlayKey(
+const overlayKey = (
     parentName: string | undefined,
     memberName: string,
     isNamespace: boolean,
-): string {
+): string => {
     if (!parentName) {
         return memberName;
     }
     return isNamespace
         ? `${parentName}.${memberName}`
         : `${parentName}#${memberName}`;
-}
+};
 
 function stripConstructor(name: string): string {
     return name.endsWith('Constructor')
@@ -276,7 +276,7 @@ function readShippedOverlay(file: string): OverlayFile {
 
 // Load the shipped, built-in platform model. There is no user overlay: models
 // are internal, and `sourceHint` + the `global` fallback do all the gating.
-function loadOverlays(): OverlaySet {
+const loadOverlays = (): OverlaySet => {
     if (!mergedOverlayCache) {
         mergedOverlayCache = mergeParsedOverlayData([
             readShippedOverlay(NodePath.join(HERE, 'base', 'async.jsonc')),
@@ -326,7 +326,7 @@ function loadOverlays(): OverlaySet {
             return result;
         },
     };
-}
+};
 
 
 export { loadOverlays, mergeOverlayData, overlayKey };

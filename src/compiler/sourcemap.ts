@@ -190,7 +190,7 @@ function resolveGeneration(anchors: OffsetAnchor[], offset: number): number {
     return found.beforeStart;
 }
 
-function resolveOffset(mapping: PositionMapping, offset: number): number {
+const resolveOffset = (mapping: PositionMapping, offset: number): number => {
     let generations = mapping.generations,
         result = offset;
 
@@ -199,7 +199,7 @@ function resolveOffset(mapping: PositionMapping, offset: number): number {
     }
 
     return result;
-}
+};
 
 function resolveOffsets(mapping: PositionMapping): (offset: number) => number {
     let cursors = mapping.generations.map(() => 0);

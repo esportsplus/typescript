@@ -13,9 +13,9 @@ const FUNCTION_LIKE_KINDS = new Set<ts.SyntaxKind>([
 ]);
 
 // Narrow any node to the FunctionLike union the kernel treats as a graph node.
-function isFunctionLike(node: ts.Node): node is FunctionLike {
+const isFunctionLike = (node: ts.Node): node is FunctionLike => {
     return FUNCTION_LIKE_KINDS.has(node.kind);
-}
+};
 
 // Best-effort display name for a function-like node.
 function functionName(node: FunctionLike): string {
@@ -57,10 +57,10 @@ function functionId(
     return `${sourceFile.fileName}:${node.getStart(sourceFile)}`;
 }
 
-function makeFunctionInfo(
+const makeFunctionInfo = (
     node: FunctionLike,
     sourceFile: ts.SourceFile,
-): FunctionInfo {
+): FunctionInfo => {
     return {
         fileName: sourceFile.fileName,
         id: functionId(node, sourceFile),
@@ -68,12 +68,12 @@ function makeFunctionInfo(
         node,
         sourceFile,
     };
-}
+};
 
-function locationOf(
+const locationOf = (
     node: ts.Node,
     sourceFile: ts.SourceFile,
-): SourceLocation {
+): SourceLocation => {
     let start = node.getStart(sourceFile);
     let { line, character } = sourceFile.getLineAndCharacterOfPosition(start);
     return {
@@ -83,7 +83,7 @@ function locationOf(
         line: line + 1,
         pos: start,
     };
-}
+};
 
 
 export { isFunctionLike, locationOf, makeFunctionInfo };

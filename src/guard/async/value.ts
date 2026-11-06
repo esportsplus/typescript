@@ -8,27 +8,27 @@ type AsyncValue  = {
     readonly returnsPromise: boolean;
 };
 
-function bottom(): AsyncValue {
+const bottom = (): AsyncValue => {
     return { returnsPromise: false };
-}
+};
 
-function promise(): AsyncValue {
+const promise = (): AsyncValue => {
     return { returnsPromise: true };
-}
+};
 
-function equals(a: AsyncValue, b: AsyncValue): boolean {
+const equals = (a: AsyncValue, b: AsyncValue): boolean => {
     return a.returnsPromise === b.returnsPromise;
-}
+};
 
 // A two-point lattice has no infinite ascending chain, so widening never fires:
 // `next` is already the fixpoint after a single pass.
-function widen(
+const widen = (
     _prev: AsyncValue,
     next: AsyncValue,
     _round: number,
-): AsyncValue {
+): AsyncValue => {
     return next;
-}
+};
 
 
 export { bottom, equals, promise, type AsyncValue, widen };

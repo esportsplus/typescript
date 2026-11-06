@@ -21,7 +21,7 @@ import type {
 //  - "consumers":    (default) uncaught calls only, and only when the throwing callee lives in a
 //                    DIFFERENT package — a package's own throws are its contract, seen where a consumer calls in.
 //  - "cross-module": like "consumers", but the boundary is the FILE.
-function reportMode(ctx: DiagnoseContext<ExceptionsValue>): string {
+const reportMode = (ctx: DiagnoseContext<ExceptionsValue>): string => {
     let cc = ctx.channelConfig;
     if (typeof cc === 'object' && cc !== null) {
         let r = (cc as Record<string, unknown>)['report'];
@@ -30,7 +30,7 @@ function reportMode(ctx: DiagnoseContext<ExceptionsValue>): string {
         }
     }
     return 'consumers';
-}
+};
 
 function consumersOnly(env: Env): boolean {
     return env.reportMode === 'consumers' || env.reportMode === 'cross-module';
@@ -48,7 +48,7 @@ function hasCauseArg(node: ts.NewExpression): boolean {
 }
 
 // Flag `catch (e) { … throw new X(…) }` without `{ cause }`: the caught error and its stack are dropped.
-function checkErrorCause(node: ts.Node, out: Diagnostic[]): void {
+const checkErrorCause = (node: ts.Node, out: Diagnostic[]): void => {
     let scan = (m: ts.Node): void => {
         // Nested catches own their throws.
         if (isFunctionLike(m) || ts.isCatchClause(m)) {
@@ -74,7 +74,7 @@ function checkErrorCause(node: ts.Node, out: Diagnostic[]): void {
         ts.forEachChild(n, visit);
     };
     ts.forEachChild(node, visit);
-}
+};
 
 function normalizeSlashes(fileName: string): string {
     return fileName.replace(/\\/g, '/');
@@ -139,14 +139,14 @@ function reachesTop(env: Env, rem: ExceptionsValue): boolean {
 
 // Anchor each escape where it leaves the function: inside a catch, a bare rethrow of `binding`
 // carries `remainder` (the un-discharged try set).
-function walkDiagnostics(
+const walkDiagnostics = (
     env: Env,
     ctx: DiagnoseContext<ExceptionsValue>,
     node: ts.Node,
     binding: ts.Symbol | undefined,
     remainder: ExceptionsValue | undefined,
     out: Diagnostic[],
-): void {
+): void => {
     let homeOf = env.reportMode === 'cross-module' ? normalizeSlashes : packageRootOf;
     let visit = (n: ts.Node): void => {
         if (isFunctionLike(n)) {
@@ -181,7 +181,7 @@ function walkDiagnostics(
         ts.forEachChild(n, visit);
     };
     ts.forEachChild(node, visit);
-}
+};
 
 // tryBlock sites under a catch never escape directly; their remainder is attributed to rethrows in the catch.
 function handleTry(
@@ -250,7 +250,7 @@ function buildRelated(targets: ReadonlyArray<FunctionInfo>): ReadonlyArray<Diagn
     }));
 }
 
-function calleeDisplay(res: CalleeResolution, call: CallLike): string | undefined {
+const calleeDisplay = (res: CalleeResolution, call: CallLike): string | undefined => {
     if (res.overlay) {
         return res.overlay.symbol;
     }
@@ -262,6 +262,6 @@ function calleeDisplay(res: CalleeResolution, call: CallLike): string | undefine
         return callee.getText();
     }
     return ts.isIdentifier(callee) ? callee.text : undefined;
-}
+};
 
 export { calleeDisplay, checkErrorCause, reportMode, walkDiagnostics };

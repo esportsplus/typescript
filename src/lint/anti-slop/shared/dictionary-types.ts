@@ -54,10 +54,10 @@ function declaredStatement(statement: ESTree.Statement): ESTree.Node | null {
 		: statement;
 }
 
-export function createTypeEnvironment(
+export const createTypeEnvironment = (
 	program: ESTree.Program,
 	visitorKeys: Readonly<Record<string, readonly string[]>>,
-): TypeEnvironment {
+): TypeEnvironment => {
 	let interfaces = new Map<string, ESTree.TSInterfaceDeclaration[]>();
 
 	for (let statement of program.body) {
@@ -72,7 +72,7 @@ export function createTypeEnvironment(
 		interfaces,
 		typeAliases: createTypeAliasEnvironment(program, visitorKeys),
 	};
-}
+};
 
 function typeReferenceName(type: ESTree.TSTypeReference): string | null {
 	return type.typeName.type === "Identifier" ? type.typeName.name : null;
@@ -292,18 +292,18 @@ function dictionaryValueTypes(
 	return dictionaryValueTypes(alias.typeAnnotation, environment, nextSubstitutions, nextResolving);
 }
 
-export function classifyUnsafeDictionaryValue(
+export const classifyUnsafeDictionaryValue = (
 	valueType: ESTree.TSType,
 	environment: TypeEnvironment,
-): UnsafeDictionary | null {
+): UnsafeDictionary | null => {
 	let unsafeValue = unsafeDirectValue(valueType, environment, new Map(), new Set());
 	return unsafeValue === null ? null : { kind: "unsafe-dictionary", unsafeValue };
-}
+};
 
-export function classifyUnsafeDictionary(
+export const classifyUnsafeDictionary = (
 	type: ESTree.TSType,
 	environment: TypeEnvironment,
-): UnsafeDictionary | null {
+): UnsafeDictionary | null => {
 	for (let valueType of dictionaryValueTypes(type, environment, new Map(), new Set())) {
 		let unsafeValue = unsafeDirectValue(
 			valueType.type,
@@ -314,12 +314,12 @@ export function classifyUnsafeDictionary(
 		if (unsafeValue !== null) return { kind: "unsafe-dictionary", unsafeValue };
 	}
 	return null;
-}
+};
 
-export function classifyWideningTarget(
+export const classifyWideningTarget = (
 	type: ESTree.TSType,
 	environment: TypeEnvironment,
-): WideningTarget | null {
+): WideningTarget | null => {
 	let unwrapped = unwrapTransparentType(type);
 	if (unwrapped.type === "TSUnknownKeyword") return { kind: "unknown" };
 	if (unwrapped.type === "TSObjectKeyword") return { kind: "object" };
@@ -360,7 +360,7 @@ export function classifyWideningTarget(
 	}
 	// Without type parameters there is nothing to substitute
 	return classifyAliasBroadTarget(alias.typeAnnotation, environment, new Map(), new Set([name]));
-}
+};
 
 function hasBroadRecordKey(
 	type: ESTree.TSTypeReference,
@@ -469,7 +469,7 @@ function classifyAliasBroadTarget(
 	);
 }
 
-export function isKnownEvidenceExpression(expression: ESTree.Expression): boolean {
+export const isKnownEvidenceExpression = (expression: ESTree.Expression): boolean => {
 	let current = expression;
 	while (
 		current.type === "ParenthesizedExpression" ||
@@ -491,4 +491,4 @@ export function isKnownEvidenceExpression(expression: ESTree.Expression): boolea
 		current.type === "TemplateLiteral" ||
 		current.type === "UnaryExpression"
 	);
-}
+};

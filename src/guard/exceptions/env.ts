@@ -53,16 +53,16 @@ type Env = {
     readonly unhandled?: Unhandled;
 };
 
-function originKey(o: ExceptionOrigin): string {
+const originKey = (o: ExceptionOrigin): string => {
     return `${o.fileName}:${o.pos}`;
-}
+};
 
-function makeEnv(
+const makeEnv = (
     ctx: Pick<TransferContext<ExceptionsValue>, 'checker' | 'fn' | 'resolveCall' | 'summaryOf'>,
     shared: Shared,
     cached: boolean,
     reportMode?: string,
-): Env {
+): Env => {
     let { checker, fn, resolveCall, summaryOf } = ctx;
     return {
         callCache: cached ? new Map() : undefined,
@@ -80,10 +80,10 @@ function makeEnv(
         typeAt: (node) => shared.typeAt(checker, node),
         typeTable: new Map(),
     };
-}
+};
 
 // Retains each constituent's concrete type for later subtype discharge.
-function valueOfType(env: Env, type: ts.Type | undefined): ExceptionsValue {
+const valueOfType = (env: Env, type: ts.Type | undefined): ExceptionsValue => {
     let v = bottom();
     if (!type) {
         return v;
@@ -98,16 +98,16 @@ function valueOfType(env: Env, type: ts.Type | undefined): ExceptionsValue {
         v = join(v, single(r.key, r.display));
     }
     return v;
-}
+};
 
-function bindingSymOf(env: Env, cc: ts.CatchClause): ts.Symbol | undefined {
+const bindingSymOf = (env: Env, cc: ts.CatchClause): ts.Symbol | undefined => {
     let vd = cc.variableDeclaration;
     return vd && ts.isIdentifier(vd.name) ? env.checker.getSymbolAtLocation(vd.name) : undefined;
-}
+};
 
-function isBindingRef(env: Env, expr: ts.Expression, bindSym: ts.Symbol | undefined): boolean {
+const isBindingRef = (env: Env, expr: ts.Expression, bindSym: ts.Symbol | undefined): boolean => {
     return bindSym !== undefined && ts.isIdentifier(expr) && env.checker.getSymbolAtLocation(expr) === bindSym;
-}
+};
 
 export {
     bindingSymOf,

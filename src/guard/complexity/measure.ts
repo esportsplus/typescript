@@ -42,7 +42,7 @@ const LOGICAL_ASSIGNMENT = new Set<ts.SyntaxKind>([
 
 
 // The function's name when present, else its first line: a squiggle over a whole body is noise
-function anchorOf(node: FunctionLike, sf: ts.SourceFile): SourceLocation {
+const anchorOf = (node: FunctionLike, sf: ts.SourceFile): SourceLocation => {
     if ('name' in node && node.name) {
         return locationOf(node.name, sf);
     }
@@ -51,7 +51,7 @@ function anchorOf(node: FunctionLike, sf: ts.SourceFile): SourceLocation {
         newline = sf.text.indexOf('\n', location.pos);
 
     return { ...location, end: newline === -1 ? location.end : Math.min(location.end, newline) };
-}
+};
 
 function bump(frame: Frame | undefined, cognitive: number, cyclomatic: number): void {
     if (!frame) {
@@ -160,7 +160,7 @@ function logical(node: ts.BinaryExpression, frame: Frame | undefined): void {
 }
 
 // Every function in the project's own files, each with its own cognitive and cyclomatic score
-function measure(program: ts.Program): Measure[] {
+const measure = (program: ts.Program): Measure[] => {
     let files = getEntrySourceFiles(program),
         out: Measure[] = [];
 
@@ -169,15 +169,15 @@ function measure(program: ts.Program): Measure[] {
     }
 
     return out;
-}
+};
 
-function measureFile(sf: ts.SourceFile): Measure[] {
+const measureFile = (sf: ts.SourceFile): Measure[] => {
     let walk: Walk = { out: [], sf };
 
     children(walk, sf, 0, undefined);
 
     return walk.out;
-}
+};
 
 // Structures that nest what they guard; false when `node` is none of them
 function nest(walk: Walk, node: ts.Node, nesting: number, frame: Frame | undefined): boolean {
