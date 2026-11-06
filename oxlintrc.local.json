@@ -3,6 +3,10 @@
     "extends": [
         "./oxlintrc.json"
     ],
+    "ignorePatterns": [
+        "src/lint/anti-slop/**",
+        "test/lint/anti-slop/**"
+    ],
     "overrides": [
         {
             "files": [

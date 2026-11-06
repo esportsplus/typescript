@@ -3,12 +3,29 @@
     "categories": {
         "correctness": "error"
     },
+    "jsPlugins": [
+        "./build/lint/index.js",
+        "eslint-plugin-prefer-let",
+        "@stylistic/eslint-plugin"
+    ],
     "plugins": [
         "oxc",
         "typescript",
         "unicorn"
     ],
     "rules": {
+        "@stylistic/brace-style": [
+            "error",
+            "stroustrup"
+        ],
+        "@stylistic/padding-line-between-statements": [
+            "error",
+            {
+                "blankLine": "always",
+                "next": "*",
+                "prev": "block-like"
+            }
+        ],
         "complexity": [
             "error",
             {
@@ -43,6 +60,8 @@
             }
         ],
         "no-unused-vars": "error",
+        "prefer-const": "off",
+        "prefer-let/prefer-let": "error",
         "sort-imports": [
             "error",
             {
@@ -57,6 +76,29 @@
                 "caseSensitive": false
             }
         ],
+        "standards/cached-length": "error",
+        "standards/error-prefix": "error",
+        "standards/file-order": "error",
+        "standards/function-style": "error",
+        "standards/let-style": "error",
+        "standards/named-barrels": "error",
+        "standards/no-chained-type-assertions": "error",
+        "standards/no-conditional-empty-object-spread": "error",
+        "standards/no-existence-only-assertion": "error",
+        "standards/no-fixed-sleep": "error",
+        "standards/no-known-value-widening": "error",
+        "standards/no-module-mocking": "error",
+        "standards/no-nested-functions": "error",
+        "standards/no-object-parameters": "error",
+        "standards/no-param-destructuring": "error",
+        "standards/no-reflect-apply": "error",
+        "standards/no-reflect-get": "error",
+        "standards/no-runtime-typeof": "error",
+        "standards/no-shape-in-symbol-names": "error",
+        "standards/no-unknown-type-aliases": "error",
+        "standards/no-unsafe-dictionary-type": "error",
+        "standards/no-widen-then-assert": "error",
+        "standards/regex-at-module-level": "error",
         "typescript/await-thenable": "error",
         "typescript/no-explicit-any": "error",
         "typescript/no-floating-promises": [
