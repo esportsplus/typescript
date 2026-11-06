@@ -9,35 +9,6 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" }
 const error = { messageId: "unsafeDictionary" };
 
 tester.run("anti-slop/no-unsafe-dictionary-type", noUnsafeDictionaryTypeRule, {
-	valid: [
-		"type Commands = Record<string, Command>;",
-		"type Metadata = Record<PropertyKey, JsonValue>;",
-		"type PermissionLevels = Record<Permission, number>;",
-		"type Indexed = { [key: string]: Command };",
-		"type CompatibleIndexes = { [index: number]: Command; [key: string]: Command | OtherCommand };",
-		"type Exhaustive = { [K in Permission]: number };",
-		"type Allowed = Record<string, { payload: unknown }>;",
-		"type AlsoAllowed = Record<string, Result<Data, unknown>>;",
-		"type Index<T> = Record<string, T>; type EntityIndex<T extends Entity> = Record<string, T>;",
-		"type Safe = Index<Command>; type Index<T> = Record<string, T>;",
-		"type A = Map<string, unknown>; type B = ReadonlyMap<string, unknown>; type C = WeakMap<object, unknown>;",
-		"import { Record } from './local'; type A = Record<string, unknown>;",
-		"type Record<K, V> = { key: K; value: V }; type A = Record<string, unknown>;",
-		"type Readonly<T> = { value: T }; type A = Record<string, Readonly<unknown>>;",
-		"type NonNullable<T> = { value: T }; type A = Record<string, NonNullable<unknown>>;",
-		"type Value<T> = T; type Index<T = Command, U = Value<T>> = Record<string, U>; type A = Index;",
-		"interface Owner { readonly id: string } type A = Record<string, unknown & Owner>;",
-		"interface Owner { readonly id: string } interface Child extends Owner {} type A = Record<string, Child>;",
-		"interface Owner { readonly id: string } interface Child extends Owner { readonly __brand?: never } type A = Record<string, Child>;",
-		"interface Escape {} interface Escape { readonly id: string } type A = Record<string, Escape>;",
-		"interface Escape { readonly id: string } interface Escape {} type A = Record<string, Escape>;",
-		"interface Owner { readonly id: string } type A = Record<string, object & Owner>;",
-		"type Wrap<T> = { readonly wrapped: T }; type Inner<T, U> = { readonly value: T } & Wrap<U>; type Outer<T, U> = Record<string, Inner<T, U>>; declare function f<T, U>(): Outer<T, U>;",
-		"type WithSchema<T extends Record<string, unknown>> = (schema: T) => void;",
-		"function run<T extends Record<string, unknown>>(input: T): T { return input; }",
-		"declare class Store<T extends Record<string, unknown>> { read(): T }",
-		"type Deep<T extends Readonly<Record<string, unknown>>> = T;",
-	],
 	invalid: [
 		{ code: "type A = Record<string, unknown>;", errors: [error] },
 		{ code: "type A = { [key: string]: any };", errors: [error] },
@@ -114,11 +85,40 @@ tester.run("anti-slop/no-unsafe-dictionary-type", noUnsafeDictionaryTypeRule, {
 			errors: 1,
 		},
 	],
+	valid: [
+		"type Commands = Record<string, Command>;",
+		"type Metadata = Record<PropertyKey, JsonValue>;",
+		"type PermissionLevels = Record<Permission, number>;",
+		"type Indexed = { [key: string]: Command };",
+		"type CompatibleIndexes = { [index: number]: Command; [key: string]: Command | OtherCommand };",
+		"type Exhaustive = { [K in Permission]: number };",
+		"type Allowed = Record<string, { payload: unknown }>;",
+		"type AlsoAllowed = Record<string, Result<Data, unknown>>;",
+		"type Index<T> = Record<string, T>; type EntityIndex<T extends Entity> = Record<string, T>;",
+		"type Safe = Index<Command>; type Index<T> = Record<string, T>;",
+		"type A = Map<string, unknown>; type B = ReadonlyMap<string, unknown>; type C = WeakMap<object, unknown>;",
+		"import { Record } from './local'; type A = Record<string, unknown>;",
+		"type Record<K, V> = { key: K; value: V }; type A = Record<string, unknown>;",
+		"type Readonly<T> = { value: T }; type A = Record<string, Readonly<unknown>>;",
+		"type NonNullable<T> = { value: T }; type A = Record<string, NonNullable<unknown>>;",
+		"type Value<T> = T; type Index<T = Command, U = Value<T>> = Record<string, U>; type A = Index;",
+		"interface Owner { readonly id: string } type A = Record<string, unknown & Owner>;",
+		"interface Owner { readonly id: string } interface Child extends Owner {} type A = Record<string, Child>;",
+		"interface Owner { readonly id: string } interface Child extends Owner { readonly __brand?: never } type A = Record<string, Child>;",
+		"interface Escape {} interface Escape { readonly id: string } type A = Record<string, Escape>;",
+		"interface Escape { readonly id: string } interface Escape {} type A = Record<string, Escape>;",
+		"interface Owner { readonly id: string } type A = Record<string, object & Owner>;",
+		"type Wrap<T> = { readonly wrapped: T }; type Inner<T, U> = { readonly value: T } & Wrap<U>; type Outer<T, U> = Record<string, Inner<T, U>>; declare function f<T, U>(): Outer<T, U>;",
+		"type WithSchema<T extends Record<string, unknown>> = (schema: T) => void;",
+		"function run<T extends Record<string, unknown>>(input: T): T { return input; }",
+		"declare class Store<T extends Record<string, unknown>> { read(): T }",
+		"type Deep<T extends Readonly<Record<string, unknown>>> = T;",
+	],
 });
 
 tester.run("anti-slop/no-unsafe-dictionary-type (branches)", noUnsafeDictionaryTypeRule, {
-  valid: ["interface Scores { [name: string]: number }", "let value: Types.Dictionary;"],
   invalid: [],
+  valid: ["interface Scores { [name: string]: number }", "let value: Types.Dictionary;"],
 });
 
 const dictionaryCases = [
@@ -162,6 +162,6 @@ const dictionaryReported = [
 ];
 
 tester.run("anti-slop/no-unsafe-dictionary-type (dictionary types)", noUnsafeDictionaryTypeRule, {
-  valid: dictionaryCases,
   invalid: dictionaryReported.map((code) => ({ code: code, errors: 1 })),
+  valid: dictionaryCases,
 });

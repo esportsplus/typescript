@@ -39,27 +39,6 @@ function isExistenceProbe(node: ESTree.UnaryExpression): boolean {
 
 /** Disallow runtime typeof checks that narrow unparsed values instead of decoding them. */
 export const noRuntimeTypeofRule = defineRule({
-	meta: {
-		type: "problem",
-		docs: {
-			description:
-				"Disallow runtime typeof checks; external values must be decoded into meaningful types at their I/O boundary.",
-		},
-		messages: {
-			runtimeTypeof:
-				"A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
-		},
-		schema: [
-			{
-				type: "object",
-				properties: {
-					allowInTypeGuards: { type: "boolean" },
-				},
-				additionalProperties: false,
-			},
-		],
-		defaultOptions: [{ allowInTypeGuards: false }],
-	},
 	createOnce(context) {
 		return {
 			UnaryExpression(node) {
@@ -74,9 +53,30 @@ export const noRuntimeTypeofRule = defineRule({
 					!isExistenceProbe(node) &&
 					(!allowInTypeGuards || !isInsideTypeGuard(node))
 				) {
-					context.report({ node, messageId: "runtimeTypeof" });
+					context.report({ messageId: "runtimeTypeof", node });
 				}
 			},
 		};
+	},
+	meta: {
+		defaultOptions: [{ allowInTypeGuards: false }],
+		docs: {
+			description:
+				"Disallow runtime typeof checks; external values must be decoded into meaningful types at their I/O boundary.",
+		},
+		messages: {
+			runtimeTypeof:
+				"A `typeof` check narrows a representation without establishing its contract. Parse input at its I/O boundary, then branch on the domain value.",
+		},
+		schema: [
+			{
+				additionalProperties: false,
+				properties: {
+					allowInTypeGuards: { type: "boolean" },
+				},
+				type: "object",
+			},
+		],
+		type: "problem",
 	},
 });

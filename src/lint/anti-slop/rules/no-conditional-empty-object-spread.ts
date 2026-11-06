@@ -17,8 +17,18 @@ function isConditionalEmptyObjectSpread(conditional: ESTree.Expression): boolean
 
 /** Ban conditional empty-object spreads without changing their omission semantics. */
 export const noConditionalEmptyObjectSpreadRule = defineRule({
+  createOnce(context) {
+    return {
+      SpreadElement(node) {
+        if (node.parent.type !== "ObjectExpression") return;
+
+        if (isConditionalEmptyObjectSpread(node.argument)) {
+          context.report({ messageId: "avoid", node });
+        }
+      },
+    };
+  },
   meta: {
-    type: "suggestion",
     docs: {
       description:
         "Disallow object spreads that conditionally spread an empty object to omit fields.",
@@ -27,16 +37,6 @@ export const noConditionalEmptyObjectSpreadRule = defineRule({
       avoid:
         "This conditional spread hides property omission behind an empty object. Build the object in separate statements and add the property only when present.",
     },
-  },
-  createOnce(context) {
-    return {
-      SpreadElement(node) {
-        if (node.parent.type !== "ObjectExpression") return;
-
-        if (isConditionalEmptyObjectSpread(node.argument)) {
-          context.report({ node, messageId: "avoid" });
-        }
-      },
-    };
+    type: "suggestion",
   },
 });

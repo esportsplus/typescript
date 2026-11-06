@@ -9,12 +9,6 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" }
 const error = { messageId: "unknownAlias" };
 
 tester.run("anti-slop/no-unknown-type-aliases", noUnknownTypeAliasesRule, {
-	valid: [
-		"type User = { readonly id: string };",
-		"type Alias = string; type UserId = Alias;",
-		"type Payload = string | number;",
-		"type Box<T> = { readonly value: T }; type Payload = Box<unknown>;",
-	],
 	invalid: [
 		{ code: "type Alias = unknown;", errors: [error] },
 		{ code: "type Current = unknown;", errors: [error] },
@@ -37,16 +31,22 @@ tester.run("anti-slop/no-unknown-type-aliases", noUnknownTypeAliasesRule, {
 			errors: [error],
 		},
 	],
+	valid: [
+		"type User = { readonly id: string };",
+		"type Alias = string; type UserId = Alias;",
+		"type Payload = string | number;",
+		"type Box<T> = { readonly value: T }; type Payload = Box<unknown>;",
+	],
 });
 
 tester.run("anti-slop/no-unknown-type-aliases (branches)", noUnknownTypeAliasesRule, {
+  invalid: [
+    { code: "type Box<T = unknown> = T; type Value = Box;", errors: 1, name: "defaulted parameter" },
+    { code: "type Box<T> = T; type Value = Box<unknown>;", errors: 1, name: "explicit argument" },
+  ],
   valid: [
     "type Missing<T> = T; type Value = Missing;",
     "type Value = Types.Unknown;",
     "const Local = class {}; const [, second] = pair; type Value = string;",
-  ],
-  invalid: [
-    { name: "defaulted parameter", code: "type Box<T = unknown> = T; type Value = Box;", errors: 1 },
-    { name: "explicit argument", code: "type Box<T> = T; type Value = Box<unknown>;", errors: 1 },
   ],
 });

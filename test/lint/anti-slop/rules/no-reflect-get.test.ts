@@ -9,6 +9,10 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" }
 const error = { messageId: "reflectGet" };
 
 tester.run("anti-slop/no-reflect-get", noReflectGetRule, {
+  invalid: [
+    { code: "const value = Reflect.get(owner, key);", errors: [error], name: "static access" },
+    { code: "const value = Reflect['get'](owner, key);", errors: [error], name: "computed access" },
+  ],
   valid: [
     "const value = owner.property;",
     "const value = owner[key];",
@@ -16,13 +20,17 @@ tester.run("anti-slop/no-reflect-get", noReflectGetRule, {
     "const Reflect = { get() { return 1; } }; Reflect.get();",
     "function read(Reflect: { get(): number }) { return Reflect.get(); }",
   ],
-  invalid: [
-    { name: "static access", code: "const value = Reflect.get(owner, key);", errors: [error] },
-    { name: "computed access", code: "const value = Reflect['get'](owner, key);", errors: [error] },
-  ],
 });
 
 tester.run("anti-slop/no-reflect-get (branches)", noReflectGetRule, {
+  invalid: [
+    {
+      code: "const value = Reflect.get(owner, key);",
+      errors: [error],
+      languageOptions: { globals: { Reflect: "readonly" } },
+      name: "configured global",
+    },
+  ],
   valid: [
     "class A extends B { constructor() { super(); } }",
     "get(owner, key);",
@@ -30,13 +38,5 @@ tester.run("anti-slop/no-reflect-get (branches)", noReflectGetRule, {
     "const value = Reflect[method](owner, key);",
     "const value = Reflect['other'](owner, key);",
     "const value = this.Reflect.get(owner, key);",
-  ],
-  invalid: [
-    {
-      name: "configured global",
-      code: "const value = Reflect.get(owner, key);",
-      errors: [error],
-      languageOptions: { globals: { Reflect: "readonly" } },
-    },
   ],
 });

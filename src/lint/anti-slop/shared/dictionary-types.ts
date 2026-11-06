@@ -252,7 +252,7 @@ function dictionaryValueTypes(
 	if (unwrapped.type === "TSTypeLiteral") {
 		return unwrapped.members.flatMap((member): readonly ResolvedType[] =>
 			member.type === "TSIndexSignature" && member.typeAnnotation !== null
-				? [{ type: member.typeAnnotation.typeAnnotation, substitutions }]
+				? [{ substitutions, type: member.typeAnnotation.typeAnnotation }]
 				: [],
 		);
 	}
@@ -260,7 +260,7 @@ function dictionaryValueTypes(
 	if (unwrapped.type === "TSMappedType") {
 		return unwrapped.typeAnnotation === null
 			? []
-			: [{ type: unwrapped.typeAnnotation, substitutions }];
+			: [{ substitutions, type: unwrapped.typeAnnotation }];
 	}
 
 	if (unwrapped.type !== "TSTypeReference") return [];
@@ -283,7 +283,7 @@ function dictionaryValueTypes(
 
 	if (name === "Record" && isBuiltIn(name, unwrapped, environment)) {
 		let value = unwrapped.typeArguments?.params[1] ?? null;
-		return value === null ? [] : [{ type: value, substitutions }];
+		return value === null ? [] : [{ substitutions, type: value }];
 	}
 
 	if (

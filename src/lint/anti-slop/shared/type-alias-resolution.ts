@@ -216,8 +216,8 @@ function aliasSubstitutions(
 		if (argument === null || argument === undefined) return null;
 		let argumentSubstitutions = explicitArgument === undefined ? next : base;
 		next.set(parameter.name.name, {
-			type: argument,
 			substitutions: new Map(argumentSubstitutions),
+			type: argument,
 		});
 	}
 

@@ -291,7 +291,7 @@ function widenedBinding(
       ? assertedExpression(initializerAssertion)
       : declarator.init,
       evidence = knownValueEvidence(originalExpression, scopes, boundary, new Set([variable]));
-  return evidence === null ? null : { broadKind, evidence, declaredAt: declarator.end, boundary };
+  return evidence === null ? null : { boundary, broadKind, declaredAt: declarator.end, evidence };
 }
 
 function assertionIsNarrower(
@@ -310,17 +310,6 @@ function assertionIsNarrower(
 
 /** Detect immutable local bindings that erase a known type and are later asserted back to a narrower type. */
 export const noWidenThenAssertRule = defineRule({
-  meta: {
-    type: "problem",
-    docs: {
-      description:
-        "Disallow local const flows that explicitly widen a known value before asserting the widened binding to a narrower type.",
-    },
-    messages: {
-      widenThenAssert:
-        'Binding "{{name}}" discards type evidence and later recreates it with an assertion. Keep the precise type from initialization through use; parse boundary input once.',
-    },
-  },
   createOnce(context) {
     let scopes: Parameters<typeof resolvedVariableForIdentifier>[0] = [],
         checkAssertion = (node: ESTree.TSAsExpression | ESTree.TSTypeAssertion) => {
@@ -345,9 +334,9 @@ export const noWidenThenAssertRule = defineRule({
           }
 
           context.report({
-            node,
-            messageId: "widenThenAssert",
             data: { name: expression.name },
+            messageId: "widenThenAssert",
+            node,
           });
         };
 
@@ -358,5 +347,16 @@ export const noWidenThenAssertRule = defineRule({
       TSAsExpression: checkAssertion,
       TSTypeAssertion: checkAssertion,
     };
+  },
+  meta: {
+    docs: {
+      description:
+        "Disallow local const flows that explicitly widen a known value before asserting the widened binding to a narrower type.",
+    },
+    messages: {
+      widenThenAssert:
+        'Binding "{{name}}" discards type evidence and later recreates it with an assertion. Keep the precise type from initialization through use; parse boundary input once.',
+    },
+    type: "problem",
   },
 });

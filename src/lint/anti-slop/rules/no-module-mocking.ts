@@ -61,8 +61,17 @@ function moduleMockCall(sourceCode: SourceCode, callee: ESTree.Expression): bool
 
 /** Ban test framework module mocking in favor of real dependency seams. */
 export const noModuleMockingRule = defineRule({
+  createOnce(context) {
+    return {
+      CallExpression(node) {
+        if (node.callee.type === "Super" || node.callee.type === "V8IntrinsicExpression") return;
+        if (moduleMockCall(context.sourceCode, node.callee)) {
+          context.report({ messageId: "moduleMock", node });
+        }
+      },
+    };
+  },
   meta: {
-    type: "problem",
     docs: {
       description:
         "Disallow Vitest and Jest module mocking; tests must replace dependencies through real interfaces.",
@@ -71,15 +80,6 @@ export const noModuleMockingRule = defineRule({
       moduleMock:
         "Replace module mocking with dependency injection through a real interface, service layer, or faithful test implementation.",
     },
-  },
-  createOnce(context) {
-    return {
-      CallExpression(node) {
-        if (node.callee.type === "Super" || node.callee.type === "V8IntrinsicExpression") return;
-        if (moduleMockCall(context.sourceCode, node.callee)) {
-          context.report({ node, messageId: "moduleMock" });
-        }
-      },
-    };
+    type: "problem",
   },
 });

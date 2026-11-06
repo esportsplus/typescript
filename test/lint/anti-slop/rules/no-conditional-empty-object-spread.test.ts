@@ -16,11 +16,6 @@ tester.run(
   "anti-slop/no-conditional-empty-object-spread",
   noConditionalEmptyObjectSpreadRule,
   {
-    valid: [
-      "const result = { value };",
-      "const result = { ...values };",
-      "const result = condition ? { value } : {};",
-    ],
     invalid: [
       {
         code: "const result = { ...(value !== undefined ? { value } : {}) };",
@@ -31,10 +26,15 @@ tester.run(
         errors: [error],
       },
     ],
+    valid: [
+      "const result = { value };",
+      "const result = { ...values };",
+      "const result = condition ? { value } : {};",
+    ],
   },
 );
 
 tester.run("anti-slop/no-conditional-empty-object-spread (branches)", noConditionalEmptyObjectSpreadRule, {
-  valid: ["const list = [...(enabled ? values : {})];", "call(...(enabled ? values : {}));"],
   invalid: [],
+  valid: ["const list = [...(enabled ? values : {})];", "call(...(enabled ? values : {}));"],
 });

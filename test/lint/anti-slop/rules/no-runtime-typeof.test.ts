@@ -11,6 +11,24 @@ const error = { messageId: "runtimeTypeof" };
 const allowInTypeGuards = [{ allowInTypeGuards: true }];
 
 tester.run("anti-slop/no-runtime-typeof", noRuntimeTypeofRule, {
+	invalid: [
+		{ code: 'if (typeof input === "string") use(input);', errors: [error] },
+		{ code: "if (typeof input === undefined) use(input);", errors: [error] },
+		{
+			code: 'function isString(value: unknown): value is string { return typeof value === "string"; }',
+			errors: [error],
+		},
+		{
+			code: 'function parse(value: unknown): string { if (typeof value !== "string") throw new Error(); return value; }',
+			errors: [error],
+			options: allowInTypeGuards,
+		},
+		{
+			code: 'function isString(value: unknown): value is string { const check = () => typeof value === "string"; return check(); }',
+			errors: [error],
+			options: allowInTypeGuards,
+		},
+	],
 	valid: [
 		'const isServer = typeof document === "undefined";',
 		'const hasStorage = typeof localStorage !== "undefined";',
@@ -30,31 +48,13 @@ tester.run("anti-slop/no-runtime-typeof", noRuntimeTypeofRule, {
 			options: allowInTypeGuards,
 		},
 	],
-	invalid: [
-		{ code: 'if (typeof input === "string") use(input);', errors: [error] },
-		{ code: "if (typeof input === undefined) use(input);", errors: [error] },
-		{
-			code: 'function isString(value: unknown): value is string { return typeof value === "string"; }',
-			errors: [error],
-		},
-		{
-			code: 'function parse(value: unknown): string { if (typeof value !== "string") throw new Error(); return value; }',
-			options: allowInTypeGuards,
-			errors: [error],
-		},
-		{
-			code: 'function isString(value: unknown): value is string { const check = () => typeof value === "string"; return check(); }',
-			options: allowInTypeGuards,
-			errors: [error],
-		},
-	],
 });
 
 tester.run("anti-slop/no-runtime-typeof (branches)", noRuntimeTypeofRule, {
-  valid: [],
   invalid: [
-    { name: "top level with type guards allowed", code: "const ok = typeof value === 'string';", options: [{ allowInTypeGuards: true }], errors: [error] },
-    { name: "bare typeof", code: "const kind = typeof value;", errors: [error] },
-    { name: "non-equality comparison", code: "const ok = typeof value < 'undefined';", errors: [error] },
+    { code: "const ok = typeof value === 'string';", errors: [error], name: "top level with type guards allowed", options: [{ allowInTypeGuards: true }] },
+    { code: "const kind = typeof value;", errors: [error], name: "bare typeof" },
+    { code: "const ok = typeof value < 'undefined';", errors: [error], name: "non-equality comparison" },
   ],
+  valid: [],
 });

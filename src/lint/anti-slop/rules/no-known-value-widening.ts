@@ -272,17 +272,6 @@ function hasParentAssertion(node: ESTree.Node): boolean {
 
 /** Detect sound syntactic cases where a known value is explicitly widened and loses evidence. */
 export const noKnownValueWideningRule = defineRule({
-	meta: {
-		type: "problem",
-		docs: {
-			description:
-				"Disallow syntactically established values from flowing into explicitly broad or anonymous target types that discard useful evidence.",
-		},
-		messages: {
-			widening:
-				"The explicit {{target}} type on {{subject}} discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
-		},
-	},
 	createOnce(context) {
 		let environment: TypeEnvironment | null = null,
       reportFlow = (
@@ -300,43 +289,29 @@ export const noKnownValueWideningRule = defineRule({
 
     			if (!hasKnownEvidence(context.sourceCode, expression)) return;
     			context.report({
-    				node: expression,
-    				messageId: "widening",
     				data: { subject, target: destination.kind },
+    				messageId: "widening",
+    				node: expression,
     			});
     		},
       targetFromAnnotation = (annotation: ESTree.TSTypeAnnotation | null | undefined) =>
     			annotationTarget(annotation, environment);
 
 		return {
-			Program(node) {
-				environment = createTypeEnvironment(
-					node,
-					context.sourceCode.visitorKeys,
-				);
-			},
-			VariableDeclarator(node) {
-				if (node.init === null || node.id.type !== "Identifier") return;
-				reportFlow(
-					node.init,
-					targetFromAnnotation(node.id.typeAnnotation),
-					`binding \`${node.id.name}\``,
-				);
-			},
-			PropertyDefinition(node) {
-				if (node.value === null) return;
-				reportFlow(
-					node.value,
-					targetFromAnnotation(node.typeAnnotation),
-					`property \`${sourceKeyName(context.sourceCode, node.key)}\``,
-				);
-			},
 			AccessorProperty(node) {
 				if (node.value === null) return;
 				reportFlow(
 					node.value,
 					targetFromAnnotation(node.typeAnnotation),
 					`property \`${sourceKeyName(context.sourceCode, node.key)}\``,
+				);
+			},
+			ArrowFunctionExpression(node) {
+				if (node.body.type === "BlockStatement") return;
+				reportFlow(
+					node.body,
+					targetFromAnnotation(node.returnType),
+					`return value of \`${functionName(context.sourceCode, node)}\``,
 				);
 			},
 			AssignmentExpression(node) {
@@ -382,13 +357,27 @@ export const noKnownValueWideningRule = defineRule({
 				}
 
 				context.report({
-					node: argument,
-					messageId: "widening",
 					data: {
 						subject: `argument for parameter \`${functionParameterBindingName(parameter, context.sourceCode)}\` of \`${functionName(context.sourceCode, owner)}\``,
 						target: "unknown",
 					},
+					messageId: "widening",
+					node: argument,
 				});
+			},
+			Program(node) {
+				environment = createTypeEnvironment(
+					node,
+					context.sourceCode.visitorKeys,
+				);
+			},
+			PropertyDefinition(node) {
+				if (node.value === null) return;
+				reportFlow(
+					node.value,
+					targetFromAnnotation(node.typeAnnotation),
+					`property \`${sourceKeyName(context.sourceCode, node.key)}\``,
+				);
 			},
 			ReturnStatement(node) {
 				// A return statement always sits inside a function
@@ -398,14 +387,6 @@ export const noKnownValueWideningRule = defineRule({
 					node.argument,
 					targetFromAnnotation(owner.returnType),
 					`return value of \`${functionName(context.sourceCode, owner)}\``,
-				);
-			},
-			ArrowFunctionExpression(node) {
-				if (node.body.type === "BlockStatement") return;
-				reportFlow(
-					node.body,
-					targetFromAnnotation(node.returnType),
-					`return value of \`${functionName(context.sourceCode, node)}\``,
 				);
 			},
 			TSAsExpression(node) {
@@ -424,6 +405,25 @@ export const noKnownValueWideningRule = defineRule({
 					"assertion",
 				);
 			},
+			VariableDeclarator(node) {
+				if (node.init === null || node.id.type !== "Identifier") return;
+				reportFlow(
+					node.init,
+					targetFromAnnotation(node.id.typeAnnotation),
+					`binding \`${node.id.name}\``,
+				);
+			},
 		};
+	},
+	meta: {
+		docs: {
+			description:
+				"Disallow syntactically established values from flowing into explicitly broad or anonymous target types that discard useful evidence.",
+		},
+		messages: {
+			widening:
+				"The explicit {{target}} type on {{subject}} discards known type evidence. Keep inference, validate with `satisfies`, or use a named owner contract.",
+		},
+		type: "problem",
 	},
 });

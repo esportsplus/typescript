@@ -41,8 +41,18 @@ function isForbiddenAssertionChain(node: TypeAssertionExpression): boolean {
 
 /** Disallow nested TypeScript type assertions, while permitting chains made only of const assertions. */
 export const noChainedTypeAssertionsRule = defineRule({
+  createOnce(context) {
+    let checkTypeAssertion = (node: TypeAssertionExpression) => {
+      if (!isOutermostAssertionInChain(node) || !isForbiddenAssertionChain(node)) return;
+      context.report({ messageId: "chained", node });
+    };
+
+    return {
+      TSAsExpression: checkTypeAssertion,
+      TSTypeAssertion: checkTypeAssertion,
+    };
+  },
   meta: {
-    type: "problem",
     docs: {
       description:
         "Disallow chained TypeScript as and angle-bracket assertions, including parenthesized chains.",
@@ -51,16 +61,6 @@ export const noChainedTypeAssertionsRule = defineRule({
       chained:
         "This assertion chain discards type evidence. Keep the original precise type, or parse untrusted input at its boundary before narrowing it.",
     },
-  },
-  createOnce(context) {
-    let checkTypeAssertion = (node: TypeAssertionExpression) => {
-      if (!isOutermostAssertionInChain(node) || !isForbiddenAssertionChain(node)) return;
-      context.report({ node, messageId: "chained" });
-    };
-
-    return {
-      TSAsExpression: checkTypeAssertion,
-      TSTypeAssertion: checkTypeAssertion,
-    };
+    type: "problem",
   },
 });

@@ -9,13 +9,6 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" }
 const error = { messageId: "moduleMock" };
 
 tester.run("anti-slop/no-module-mocking", noModuleMockingRule, {
-  valid: [
-    "const store = new InMemoryUserStore();",
-    "vi.spyOn(store, 'save');",
-    "const vi = { mock() {} }; vi.mock();",
-    "function test(jest: { mock(): void }) { jest.mock(); }",
-    "import { vi as localVi } from './helpers'; localVi.mock('./module');",
-  ],
   invalid: [
     { code: "vi.mock('./user-store');", errors: [error] },
     { code: "jest.mock('./user-store');", errors: [error] },
@@ -28,9 +21,23 @@ tester.run("anti-slop/no-module-mocking", noModuleMockingRule, {
       errors: [error],
     },
   ],
+  valid: [
+    "const store = new InMemoryUserStore();",
+    "vi.spyOn(store, 'save');",
+    "const vi = { mock() {} }; vi.mock();",
+    "function test(jest: { mock(): void }) { jest.mock(); }",
+    "import { vi as localVi } from './helpers'; localVi.mock('./module');",
+  ],
 });
 
 tester.run("anti-slop/no-module-mocking (branches)", noModuleMockingRule, {
+  invalid: [
+    { code: "vi.mock('./module');", errors: [error], languageOptions: { globals: { vi: "readonly" } }, name: "configured global" },
+    { code: "vi['doMock']('./module');", errors: [error], name: "computed doMock" },
+    { code: "jest['mock']('./module');", errors: [error], name: "computed mock" },
+    { code: "vi['unstable_mockModule']('./module');", errors: [error], name: "computed unstable_mockModule" },
+    { code: "import { 'vi' as v } from 'vitest'; v.mock('./module');", errors: [error], name: "string-named import" },
+  ],
   valid: [
     "class A extends B { constructor() { super(); } }",
     "mock('./module');",
@@ -41,12 +48,5 @@ tester.run("anti-slop/no-module-mocking (branches)", noModuleMockingRule, {
     "vi['spyOn']('./module');",
     "vi.spyOn(owner, 'method');",
     "import { vi } from 'vitest'; class A { #mock() {} m() { vi.#mock(); } }",
-  ],
-  invalid: [
-    { name: "configured global", code: "vi.mock('./module');", errors: [error], languageOptions: { globals: { vi: "readonly" } } },
-    { name: "computed doMock", code: "vi['doMock']('./module');", errors: [error] },
-    { name: "computed mock", code: "jest['mock']('./module');", errors: [error] },
-    { name: "computed unstable_mockModule", code: "vi['unstable_mockModule']('./module');", errors: [error] },
-    { name: "string-named import", code: "import { 'vi' as v } from 'vitest'; v.mock('./module');", errors: [error] },
   ],
 });

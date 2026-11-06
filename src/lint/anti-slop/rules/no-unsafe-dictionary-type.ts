@@ -109,21 +109,10 @@ function shouldReportType(node: ESTree.TSType, environment: TypeEnvironment): bo
 
 /** Disallow object-dictionary contracts whose direct value type is an unsafe escape hatch. */
 export const noUnsafeDictionaryTypeRule = defineRule({
-	meta: {
-		type: "problem",
-		docs: {
-			description:
-				"Disallow object-dictionary contracts whose direct value type is unknown, any, object, {}, or a union/alias containing one of those escape hatches.",
-		},
-		messages: {
-			unsafeDictionary:
-				"This dictionary's {{value}} value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
-		},
-	},
 	createOnce(context) {
 		let environment: TypeEnvironment | null = null,
       report = (node: ESTree.Node, value: string) => {
-    			context.report({ node, messageId: "unsafeDictionary", data: { value } });
+    			context.report({ data: { value }, messageId: "unsafeDictionary", node });
     		},
       reportIfUnsafe = (node: ESTree.TSType) => {
     			if (environment === null || !shouldReportType(node, environment)) return;
@@ -138,9 +127,6 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 					context.sourceCode.visitorKeys,
 				);
 			},
-			TSTypeReference: reportIfUnsafe,
-			TSTypeLiteral: reportIfUnsafe,
-			TSMappedType: reportIfUnsafe,
 			TSIndexSignature(node) {
 				if (
 					environment === null ||
@@ -154,6 +140,20 @@ export const noUnsafeDictionaryTypeRule = defineRule({
 				);
 				if (unsafe !== null) report(node, unsafe.unsafeValue);
 			},
+			TSMappedType: reportIfUnsafe,
+			TSTypeLiteral: reportIfUnsafe,
+			TSTypeReference: reportIfUnsafe,
 		};
+	},
+	meta: {
+		docs: {
+			description:
+				"Disallow object-dictionary contracts whose direct value type is unknown, any, object, {}, or a union/alias containing one of those escape hatches.",
+		},
+		messages: {
+			unsafeDictionary:
+				"This dictionary's {{value}} value type gives callers no concrete value contract. Use an owner/schema-derived value type; parse external payloads before insertion.",
+		},
+		type: "problem",
 	},
 });

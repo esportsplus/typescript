@@ -9,15 +9,15 @@ const tester = new RuleTester({ languageOptions: { parserOptions: { lang: "ts" }
 const error = { messageId: "widenThenAssert" };
 
 tester.run("anti-slop/no-widen-then-assert", noWidenThenAssertRule, {
-	valid: [
-		"const source = { id: 'first' }; const widened: unknown = source;",
-		"declare const input: unknown; const parsed = input as { readonly id: string };",
-	],
 	invalid: [
 		{
 			code: "const source = { id: 'second' }; const widened: unknown = source; const parsed = widened as { readonly id: string };",
 			errors: [error],
 		},
+	],
+	valid: [
+		"const source = { id: 'first' }; const widened: unknown = source;",
+		"declare const input: unknown; const parsed = input as { readonly id: string };",
 	],
 });
 
@@ -26,6 +26,43 @@ function widen(declared: string, asserted: string, init = "{ a: 1 }") {
 }
 
 tester.run("anti-slop/no-widen-then-assert (branches)", noWidenThenAssertRule, {
+  invalid: [
+    ...[
+      "{ a: number }",
+      "number[]",
+      "new () => User",
+      "() => void",
+      "{ [K in Keys]: number }",
+      "[number]",
+      "{ a: number } & { b: number }",
+      "readonly number[]",
+    ].map((asserted) => ({ code: widen("object", asserted), errors: [error], name: `object to ${asserted}` })),
+    ...[
+      "{ a: number }",
+      "Record<string, number>",
+      "Readonly<Record<string, number>>",
+    ].map((asserted) => ({ code: widen("Record<string, unknown>", asserted), errors: [error], name: `record to ${asserted}` })),
+    ...[
+      "Readonly<Record<string, unknown>>",
+      "{ [key: string]: unknown }",
+      "Record<PropertyKey, any>",
+      "Record<string | number, unknown>",
+      "Record<symbol, unknown>",
+      "Record<number, unknown>",
+    ].map((declared) => ({ code: widen(declared, "{ a: number }"), errors: [error], name: `declared ${declared}` })),
+    { code: "const source: { a: number } = load(); const value: Record<string, unknown> = source; const narrowed = value as {a: number};", errors: [error], name: "same syntax as evidence" },
+    { code: "const source = { a: 1 }; const value: unknown = source; const narrowed = value as User;", errors: [error], name: "evidence through a const" },
+    { code: "const value: unknown = load() as User; const narrowed = value as User;", errors: [error], name: "evidence from an assertion" },
+    { code: "const value = { a: 1 } as unknown; const narrowed = value as User;", errors: [error], name: "broad initializer assertion" },
+    { code: "const value = <unknown>{ a: 1 }; const narrowed = <User>value;", errors: [error], name: "angle-bracket initializer" },
+    ...["`a`", "[1]", "() => 1", "class {}", "function () {}", "new Thing()"].map((init) => ({
+      code: widen("unknown", "User", init),
+      errors: [error],
+      name: `known ${init}`,
+    })),
+    { code: "function f(source: User) { const value: unknown = source; return value as User; }", errors: [error], name: "annotated parameter evidence" },
+    { code: "function f() { const value: unknown = { a: 1 }; return value as User; }", errors: [error], name: "inside a function" },
+  ],
   valid: [
     widen("object", "object"),
     widen("object", "{}"),
@@ -70,42 +107,5 @@ tester.run("anti-slop/no-widen-then-assert (branches)", noWidenThenAssertRule, {
     "function value() {} const narrowed = value as User;",
     "function g() { return value as User; } const value: unknown = { a: 1 };",
     "const value: unknown = { a: 1 }; function f() { return value as User; }",
-  ],
-  invalid: [
-    ...[
-      "{ a: number }",
-      "number[]",
-      "new () => User",
-      "() => void",
-      "{ [K in Keys]: number }",
-      "[number]",
-      "{ a: number } & { b: number }",
-      "readonly number[]",
-    ].map((asserted) => ({ name: `object to ${asserted}`, code: widen("object", asserted), errors: [error] })),
-    ...[
-      "{ a: number }",
-      "Record<string, number>",
-      "Readonly<Record<string, number>>",
-    ].map((asserted) => ({ name: `record to ${asserted}`, code: widen("Record<string, unknown>", asserted), errors: [error] })),
-    ...[
-      "Readonly<Record<string, unknown>>",
-      "{ [key: string]: unknown }",
-      "Record<PropertyKey, any>",
-      "Record<string | number, unknown>",
-      "Record<symbol, unknown>",
-      "Record<number, unknown>",
-    ].map((declared) => ({ name: `declared ${declared}`, code: widen(declared, "{ a: number }"), errors: [error] })),
-    { name: "same syntax as evidence", code: "const source: { a: number } = load(); const value: Record<string, unknown> = source; const narrowed = value as {a: number};", errors: [error] },
-    { name: "evidence through a const", code: "const source = { a: 1 }; const value: unknown = source; const narrowed = value as User;", errors: [error] },
-    { name: "evidence from an assertion", code: "const value: unknown = load() as User; const narrowed = value as User;", errors: [error] },
-    { name: "broad initializer assertion", code: "const value = { a: 1 } as unknown; const narrowed = value as User;", errors: [error] },
-    { name: "angle-bracket initializer", code: "const value = <unknown>{ a: 1 }; const narrowed = <User>value;", errors: [error] },
-    ...["`a`", "[1]", "() => 1", "class {}", "function () {}", "new Thing()"].map((init) => ({
-      name: `known ${init}`,
-      code: widen("unknown", "User", init),
-      errors: [error],
-    })),
-    { name: "annotated parameter evidence", code: "function f(source: User) { const value: unknown = source; return value as User; }", errors: [error] },
-    { name: "inside a function", code: "function f() { const value: unknown = { a: 1 }; return value as User; }", errors: [error] },
   ],
 });
