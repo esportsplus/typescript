@@ -36,6 +36,8 @@ describe("kernel config — severity defaults", () => {
         expect(config.channels["resources"]!.severity).toBe("off");
         expect(config.channels["async"]!.severity).toBe("off");
         expect(config.channels["loc"]!.severity).toBe("off");
+        expect(config.channels["complexity"]!.severity).toBe("off");
+        expect(config.channels["crap"]!.severity).toBe("off");
     });
 
     it("defaults a present channel with no severity to error", () => {

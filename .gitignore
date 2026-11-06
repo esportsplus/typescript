@@ -2,6 +2,7 @@
 .vscode
 .idea
 build
+coverage
 node_modules
 # Derive-scan test fixtures live under a real node_modules/ so createRequire can
 # resolve them; keep them tracked.

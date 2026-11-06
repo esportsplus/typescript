@@ -102,12 +102,14 @@ Source maps are not rewritten (only specifier lengths change, within their line)
 - **`resources`** — acquired resources (timers, event listeners, file handles, sockets, `Disposable`s, …) that can leak: not released, transferred, or `using`-bound on every path — including throwing paths, which it derives from the `exceptions` channel's summaries.
 - **`async`** — unbounded `Promise.all(…)`-style fan-out, orphaned promises whose rejections go unhandled, and awaited cancellable calls that drop an `AbortSignal` the function holds.
 - **`loc`** — file length. The target is 500 LOC or less per file: a file of 800–999 lines gets a warning (800 LOC is a soft limit, refactoring recommended); a file of 1000 lines or more gets an error. LOC is physical lines, as the editor numbers them.
+- **`complexity`** — cognitive complexity per function, following the [SonarSource specification](https://www.sonarsource.com/docs/CognitiveComplexity.pdf). A function scores +1 for each `if`, `else if`, `else`, ternary, `switch` (not per `case`), loop, `catch`, labelled `break`/`continue`, each run of like logical operators (`a && b && c || d` is +2; `!` and calls end a run), and each direct recursive call (a call to the function's own name, or `this.<name>(…)` in a method; matched by name, so a shadowing binding can miscount). `if`, ternaries, `switch`, loops and `catch` also add their nesting depth; `else if`, `else` and `try`/`finally` do not nest. A function is reported when its score is above `cognitive` (default `21`, so 22 and over). **Each function is scored separately, as `cccc` and ESLint's code-path rules do**: a nested function or callback is its own function, never added to its parent's score, but it starts one nesting level below the structure it sits in, so its branches cost what the specification says they cost — they are just charged to the function that holds them.
+- **`crap`** — the C.R.A.P. score per function, `complexity² × (1 − coverage)³ + complexity`, from the Istanbul `coverage-final.json` your test run writes (Vitest: `coverage.provider: "v8"` with the `json` reporter). `complexity` is McCabe's cyclomatic complexity as ESLint/oxlint's classic `complexity` rule counts it: 1, plus each `if`, ternary, loop, `catch`, non-default `case`, `&&`/`||`/`??`, logical assignment, `?.`, and default value (parameter or destructuring). `coverage` is the function's statement coverage: each statement counts toward the innermost function holding its start, so a callback's statements are its own; a function with no statements counts as covered when it ran. A function is reported when its score is above `max` (default `24`, so 25 and over: an untested function with complexity 5, or a 50%-covered one with complexity 9). A file the report does not list is outside the coverage scope and is not scored, so give the coverage run an `include` that lists every source (`coverage.include: ["src/**"]`) to score untested files at 0%. When the report is missing or unreadable, the channel emits one finding on the tsconfig — CRAP was not checked, with the path — instead of passing silently. Run the tests with coverage before `tsc`; a report older than the sources maps statements to the wrong functions. It is its own channel rather than a `complexity` option because it needs a coverage run that the cognitive check does not, and so can be enabled, and gated, on its own.
 
 Only channels you configure run; a channel is otherwise off. It rides the `tsc` passthrough (build/CI), and ships an LSP server so editors can render the same findings.
 
 ### Enable
 
-Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes (ignoring excludes). Its only root keys are the channel names — `exceptions`, `resources`, `async`, and `loc` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
+Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes (ignoring excludes). Its only root keys are the channel names — `exceptions`, `resources`, `async`, `loc`, `complexity`, and `crap` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
 
 The `.dev` presets deliberately analyze `test/**` and `bench/**` along with `src/**`: analyze is cheap enough that a leak or orphaned promise in a fixture is worth reporting, so tests are not excluded.
 
@@ -128,18 +130,23 @@ Unlike `compilerOptions.plugins` — which `extends` **replaces** wholesale — 
         },
         "resources": { "severity": "error" },
         "async":     { "severity": "warn" },
-        "loc":       {}                      // warns at 800 LOC, errors at 1000
+        "loc":       {},                     // warns at 800 LOC, errors at 1000
+        "complexity": { "cognitive": 21 },   // reports functions scoring above 21
+        "crap": {
+            "max": 24,                       // reports functions scoring above 24
+            "coverage": "coverage/coverage-final.json"   // relative to this tsconfig
+        }
     }
 }
 ```
 
-Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `error` reports and fails the build; `warn`/`info` report without gating (a `warn` squiggle vs a subtler `info` one in the editor); `off` skips the channel. A finding can carry its own lower level, and the channel's `severity` caps it: `loc`'s 800–999 warning stays a warning under `"error"`, and `"loc": { "severity": "warn" }` turns the 1000-line error into a warning too. The only remaining channel option is `exceptions.report` (`"consumers"` | `"cross-module"` | `"all"`, default `"consumers"`). Everything else is inferred from the code and unconditional: the exceptions channel traces third-party throws from the installed `.js` and flags the catch-`{ cause }` smell; the resources channel infers ownership by tracing releases/transfers and reports any resource that escapes somewhere untrackable; the async channel flags orphaned promises, dropped `AbortSignal`s, and `Promise.all`/`race`/… over a **dynamically-sized** input (a statically-sized array literal or fixed tuple is always fine).
+Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `error` reports and fails the build; `warn`/`info` report without gating (a `warn` squiggle vs a subtler `info` one in the editor); `off` skips the channel. A finding can carry its own lower level, and the channel's `severity` caps it: `loc`'s 800–999 warning stays a warning under `"error"`, and `"loc": { "severity": "warn" }` turns the 1000-line error into a warning too. The remaining channel options are `exceptions.report` (`"consumers"` | `"cross-module"` | `"all"`, default `"consumers"`), `complexity.cognitive` (a non-negative integer, default `21`), and `crap.max` (a non-negative number, default `24`) with `crap.coverage` (a path relative to the tsconfig, default `"coverage/coverage-final.json"`). Everything else is inferred from the code and unconditional: the exceptions channel traces third-party throws from the installed `.js` and flags the catch-`{ cause }` smell; the resources channel infers ownership by tracing releases/transfers and reports any resource that escapes somewhere untrackable; the async channel flags orphaned promises, dropped `AbortSignal`s, and `Promise.all`/`race`/… over a **dynamically-sized** input (a statically-sized array literal or fixed tuple is always fine).
 
 ### CLI / build
 
 The `tsc` wrapper checks each project once: it opens one API program, runs analyze and gathers the compiler's diagnostics from it, then emits with `tsc.js --noCheck` (a project with transformer plugins first transforms its files and checks the transformed program). `tsc.js` checks on its own only when the invocation is something the API program cannot honor: no tsconfig, informational flags, `--watch`, or compiler flags on the command line. Findings print to stderr.
 
-Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, the guard config, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
+Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, the guard config, the `crap` channel's coverage report, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
 
 The wrapper exits non-zero (`1`) when any finding is at error level (its own level, capped by its channel's `severity`); `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`.
 
@@ -285,5 +292,6 @@ This package targets `typescript@^7`, shipped as a regular `dependencies` entry.
 ```bash
 pnpm build       # tsc -p tsconfig.package.json
 pnpm test        # vitest run
+pnpm coverage    # vitest run --coverage; writes coverage/coverage-final.json for the crap channel
 pnpm bench:run   # vitest bench --run
 ```

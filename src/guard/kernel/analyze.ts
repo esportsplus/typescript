@@ -7,7 +7,10 @@ import { createThrowIndex, disposeThrowIndex } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
+import complexity from '../complexity/check';
+import crap from '../crap/check';
 import loc from '../loc/check';
+import measure from '../complexity/measure';
 import timing from '../../timing';
 
 import type {
@@ -111,6 +114,21 @@ function runAnalysis(
         const counted = timing('analyze: loc');
         diagnostics.push(...loc.check(program));
         counted();
+    }
+
+    if (enabled.has('complexity') || enabled.has('crap')) {
+        let measured = timing('analyze: complexity'),
+            functions = measure.measure(program);
+
+        if (enabled.has('complexity')) {
+            diagnostics.push(...complexity.check(functions, config.channels['complexity']!.options));
+        }
+
+        if (enabled.has('crap')) {
+            diagnostics.push(...crap.check(functions, config));
+        }
+
+        measured(`${functions.length} functions`);
     }
 
     if (runnable.size === 0) {
