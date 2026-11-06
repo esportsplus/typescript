@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { configFromObject, loadConfigFromTsconfig, parseConfig } from "~/guard/kernel/config";
+import { configFromObject, loadConfigFromTsconfig, parseConfig, severityOf } from "~/guard/kernel/config";
 import { stripJsonc } from '~/jsonc';
 
 let ROOT = "/project";
@@ -40,6 +40,16 @@ describe("kernel config — severity defaults", () => {
         expect(config.channels["complexity"]!.severity).toBe("off");
         expect(config.channels["crap"]!.severity).toBe("off");
         expect(config.channels["duplicates"]!.severity).toBe("off");
+    });
+
+    it("reads an absent tsc-guard object as {}", () => {
+        expect(configFromObject(undefined, ROOT).channels).toEqual(configFromObject({}, ROOT).channels);
+    });
+
+    it("treats a finding from an unknown channel as error-level", () => {
+        let location = { column: 1, end: 0, fileName: "/a.ts", line: 1, pos: 0 };
+
+        expect(severityOf({ channel: "unknown", location, message: "", related: [] }, configFromObject({}, ROOT))).toBe("error");
     });
 
     it("defaults a present channel with no severity to error", () => {
