@@ -1,4 +1,7 @@
 {
+    "exclude": [
+        "test/**/fixtures/**"
+    ],
     "extends": "./tsconfig.package.dev.json",
     "include": [
         "*.config.ts",
