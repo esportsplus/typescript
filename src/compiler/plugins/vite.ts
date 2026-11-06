@@ -1,58 +1,20 @@
+import type { Compiled, Group, Host, Registry } from './vite/state';
 import type { CoordinatorResult } from '../coordinator';
-import type { Plugin, SharedContext, Warning } from '../types';
+import type { Plugin } from '../types';
 import type { ResolvedConfig } from 'vite';
 import type { SourceMapV3 } from '../sourcemap';
 import type { Store } from './cache';
-import { hash } from 'node:crypto';
+import { compiled, emit, EMITTED_REGEX, key, normalize, observe, release, state } from './vite/state';
 import { dirname } from 'node:path';
+import { hash } from 'node:crypto';
+import { partition, take } from './vite/groups';
+import { report } from './vite/report';
 
 import cache from './cache';
 import coordinator from '../coordinator';
 import languageService from '../language-service';
-import shared from '../../shared';
 import sourcemap from '../sourcemap';
 
-
-// A build-mode transform result, valid while the module's text (and what it relied on) is unchanged
-type Cached = {
-    dependencies: string[];
-    hash: string;
-    modules: [string, string][];
-    output: Output | null;
-    warnings: Warning[];
-};
-
-// A compile's output (null: unchanged) and the warnings it reports
-type Compiled = {
-    output: Output | null;
-    warnings: Warning[];
-};
-
-// Hosts compiled as one: each file is compiled once, by `executor`, with the plugins of every member
-// that would have compiled it, in plugin order, against one program
-type Group = {
-    // Files members before the executor left to it, by key: the hash of the code each was given and
-    // the members that deferred it
-    deferred: Map<string, { hash: string; hosts: Set<Host> }[]>;
-    executor: Host;
-    // Files the executor compiled for the members after it: the hash of the code it passed on
-    handled: Map<string, string[]>;
-    members: Host[];
-    name: string;
-};
-
-type Host = {
-    // The plugin Vite runs for this host: the host itself, or a wrapper delegating to it
-    entry: object | null;
-    index: number;
-    name: string;
-    plugins: Plugin[];
-    root: string;
-    tsconfig: string | null;
-    // Whether a wrapper replaced the host's transform: it may do work around each compile, which
-    // must then happen in its own call
-    wrapped: boolean;
-};
 
 // The part of Vite's HmrContext this plugin reads, declared structurally so hosts' emitted
 // declarations never have to name Vite's types; generic so it stays assignable to the real hook
@@ -69,23 +31,10 @@ type HotUpdate<M> = {
     timestamp: number;
 };
 
-// Declared here, not imported: hosts' emitted declarations inline it rather than name a module
-// outside the package's exports
+// Declared here, not imported: hosts' emitted declarations inline it rather than name a module outside the package's exports
 type Output = {
     code: string;
     map: SourceMapV3;
-};
-
-// The hosts of one build (one resolved config), and the groups they form once all have registered
-type Registry = {
-    groups: Map<Host, Group> | null;
-    hosts: Host[];
-    plugins: readonly { name?: string; transform?: unknown }[];
-};
-
-// The part of Rollup's transform context used here; any other `this` (the hook called directly) reports nothing
-type Reporter = {
-    warn?(log: { id: string; loc?: { column: number; file: string; line: number }; message: string }): void;
 };
 
 type VitePlugin = {
@@ -117,16 +66,11 @@ type VitePluginOptions = {
     name: string;
     onWatchChange?: () => void;
     plugins: Plugin[];
-    // Text only a compile-only runtime stub contains (the tail of the error it throws). Compiled
-    // output never calls the stub, so a bundle drops it; a chunk that still holds one means some
-    // module reached the API without being compiled (e.g. a dependency shipping uncompiled code).
+    // Text only a compile-only runtime stub contains: compiled output never calls the stub, so a
+    // chunk that still holds one has a module that reached the API without being compiled
     uncompiled?: string[];
 };
 
-
-const DIRECTORY_SEPARATOR_REGEX = /\\/g;
-
-const EMITTED_REGEX = /^virtual:/;
 
 const FILE_REGEX = /\.[cm]?[tj]sx?$/;
 
@@ -135,231 +79,6 @@ const LOADED_REGEX = /^\0virtual:/;
 const NODE_MODULES_REGEX = /node_modules/;
 
 const VIRTUAL_REGEX = /^\0/;
-
-
-// Process-wide, like the language service whose entries it releases: a nested build (a worker
-// bundle) runs fresh host instances, often from a fresh factory, that transform most of the outer
-// build's modules again and must not dispose what the outer build is still using
-// Shared with every copy of this package in the process, whose hosts can be in one build
-let state = shared('vite', () => ({
-        active: 0,
-        builds: new WeakMap<object, Registry>(),
-        contexts: new Map<string, SharedContext>(),
-        // Virtual modules plugins emitted, by id, and the ids each compiled module (by identity) emitted
-        emitted: new Map<string, string>(),
-        emitters: new Map<string, string[]>(),
-        // Build-mode compiles in flight, by identity: a concurrent compile of the same text awaits it
-        pending: new Map<string, { hash: string; result: Promise<Compiled> }>(),
-        results: new Map<string, Cached>(),
-        roots: new Set<string>(),
-        // Build results kept on disk across builds, per group name and root (null: no cache directory)
-        stores: new Map<string, Store | null>()
-    }));
-
-
-// Records a compiled module's virtual modules, replacing the ones its previous compile emitted
-function emit(identity: string, modules: Iterable<[string, string]>): void {
-    retract(identity);
-
-    let ids: string[] = [];
-
-    for (let [id, code] of modules) {
-        if (!EMITTED_REGEX.test(id)) {
-            throw new Error(`${identity.split('\0')[0]}: emitted virtual module '${id}' must have an id starting with 'virtual:'`);
-        }
-
-        state.emitted.set(id, code);
-        ids.push(id);
-    }
-
-    state.emitters.set(identity, ids);
-}
-
-// Whether a foreign plugin transforms modules between two hosts, so the second is given code the
-// first did not produce and the two must compile separately
-function interposed(registry: Registry, from: number, to: number, entries: Set<object | null>): boolean {
-    for (let i = from + 1; i < to; i++) {
-        let plugin = registry.plugins[i];
-
-        if (!entries.has(plugin) && plugin.transform) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-// Case-folded on Windows: program file names and Vite ids disagree on drive-letter casing
-function key(fileName: string): string {
-    let id = normalize(fileName);
-
-    return process.platform === 'win32' ? id.toLowerCase() : id;
-}
-
-function normalize(fileName: string): string {
-    return fileName.replace(DIRECTORY_SEPARATOR_REGEX, '/');
-}
-
-// The shared context as plugins see it, reporting any use: a compile that read or wrote it depends
-// on other modules' compiles, which no file hash captures, so its result is not kept across builds
-function observe(context: SharedContext, used: () => void): SharedContext {
-    return new Proxy(context, {
-        get(target, property) {
-            let value = Reflect.get(target, property, target);
-
-            used();
-
-            return typeof value === 'function' ? value.bind(target) : value;
-        }
-    });
-}
-
-// Runs of adjacent hosts of one project with no foreign transform between them. A wrapped host ends
-// its run and compiles for it, so its wrapper's work wraps the compile; otherwise the first does.
-function partition(registry: Registry): Map<Host, Group> {
-    let entries = new Set(registry.hosts.map((host) => host.entry)),
-        groups = new Map<Host, Group>(),
-        hosts = [...registry.hosts].sort((a, b) => a.index - b.index),
-        run: Host[] = [];
-
-    let close = () => {
-        if (run.length === 0) {
-            return;
-        }
-
-        let last = run[run.length - 1],
-            group: Group = {
-                deferred: new Map(),
-                executor: last.wrapped ? last : run[0],
-                handled: new Map(),
-                members: run,
-                name: run.map((host) => host.name).join('+')
-            };
-
-        for (let i = 0, n = run.length; i < n; i++) {
-            groups.set(run[i], group);
-        }
-
-        run = [];
-    };
-
-    for (let i = 0, n = hosts.length; i < n; i++) {
-        let host = hosts[i],
-            previous = run[run.length - 1];
-
-        if (
-            previous &&
-            (previous.wrapped || previous.root !== host.root || previous.tsconfig !== host.tsconfig || interposed(registry, previous.index, host.index, entries))
-        ) {
-            close();
-        }
-
-        run.push(host);
-    }
-
-    close();
-
-    return groups;
-}
-
-// Writes and tsgo shutdowns are left to finish after the build's state is released. Every tsgo
-// client closes, the parse client too: one left open keeps the process from exiting
-function release(): Promise<void> {
-    let writes: Promise<void>[] = [languageService.dispose()];
-
-    for (let root of state.roots) {
-        state.contexts.delete(root);
-    }
-
-    for (let store of state.stores.values()) {
-        if (store) {
-            writes.push(cache.flush(store));
-        }
-    }
-
-    state.emitted.clear();
-    state.emitters.clear();
-    state.pending.clear();
-    state.results.clear();
-    state.roots.clear();
-    state.stores.clear();
-
-    return Promise.all(writes).then(() => undefined);
-}
-
-// Reports a compile's warnings, at their line and column in the code the host was given (columns
-// 1-based in the message, which is all Vite's build log prints, 0-based in `loc` as Rollup's are)
-function report(context: unknown, code: string, id: string, warnings: Warning[]): void {
-    let reporter = (context ?? {}) as Reporter;
-
-    if (warnings.length === 0 || typeof reporter.warn !== 'function') {
-        return;
-    }
-
-    let file = normalize(id);
-
-    for (let i = 0, n = warnings.length; i < n; i++) {
-        let { message, position } = warnings[i];
-
-        if (position === undefined) {
-            reporter.warn({ id: file, message });
-            continue;
-        }
-
-        let line = 1,
-            start = 0;
-
-        for (let at = code.indexOf('\n'); at !== -1 && at < position; at = code.indexOf('\n', at + 1)) {
-            line++;
-            start = at + 1;
-        }
-
-        reporter.warn({
-            id: file,
-            loc: { column: position - start, file, line },
-            message: `${file}:${line}:${position - start + 1} ${message}`
-        });
-    }
-}
-
-function retract(identity: string): void {
-    let ids = state.emitters.get(identity);
-
-    if (!ids) {
-        return;
-    }
-
-    for (let i = 0, n = ids.length; i < n; i++) {
-        state.emitted.delete(ids[i]);
-    }
-
-    state.emitters.delete(identity);
-}
-
-// Removes and returns the first queued entry matching `hash`
-function take<T extends { hash: string } | string>(queue: Map<string, T[]>, file: string, digest: string): T | undefined {
-    let entries = queue.get(file);
-
-    if (!entries) {
-        return undefined;
-    }
-
-    for (let i = 0, n = entries.length; i < n; i++) {
-        let entry = entries[i];
-
-        if ((typeof entry === 'string' ? entry : entry.hash) === digest) {
-            entries.splice(i, 1);
-
-            if (entries.length === 0) {
-                queue.delete(file);
-            }
-
-            return entry;
-        }
-    }
-
-    return undefined;
-}
 
 
 export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOptions) => {
@@ -452,26 +171,24 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             // Hosts compiling alike share results, whichever factory created them
             let identity = `${names.join('+')}\0${root || ''}\0${key(id)}`;
 
-            if (building) {
-                let found = state.results.get(identity),
-                    flight = state.pending.get(identity);
-
-                // A failed compile in flight leaves nothing behind, and this one compiles anew
-                if (!found && flight?.hash === digest) {
-                    await flight.result.catch(() => undefined);
-                    found = state.results.get(identity);
-                }
-
-                if (found && found.hash === digest) {
-                    emit(identity, found.modules);
-                    track(id, found.dependencies);
-
-                    return { output: found.output && { ...found.output }, warnings: found.warnings };
-                }
-            }
-
             if (!building) {
                 return run(code, id, applied, names, identity, digest, members);
+            }
+
+            let found = state.results.get(identity),
+                inflight = state.pending.get(identity);
+
+            // A failed compile in flight leaves nothing behind, and this one compiles anew
+            if (!found && inflight?.hash === digest) {
+                await inflight.result.catch(() => undefined);
+                found = state.results.get(identity);
+            }
+
+            if (found?.hash === digest) {
+                emit(identity, found.modules);
+                track(id, found.dependencies);
+
+                return compiled(found.output, found.warnings);
             }
 
             let flight = { hash: digest, result: run(code, id, applied, names, identity, digest, members) };
@@ -496,7 +213,6 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 entry = `${names.join('+')}\0${key(id)}`,
                 kept = store && cache.lookup(store, entry, digest);
 
-            // A compile kept from an earlier build whose text and dependencies are unchanged
             if (kept) {
                 let dependencies = kept.dependencies.map(([file]) => file);
 
@@ -505,7 +221,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 state.results.set(identity, { dependencies, hash: digest, modules: kept.modules, output: kept.output, warnings: kept.warnings });
                 track(id, dependencies);
 
-                return { output: kept.output && { ...kept.output }, warnings: kept.warnings };
+                return compiled(kept.output, kept.warnings);
             }
 
             // Dependencies linked from outside node_modules (link:, workspaces) are not project files
@@ -558,7 +274,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 cache.record(store, entry, digest, result.dependencies, output, result.modules, result.warnings);
             }
 
-            return { output: output && { ...output }, warnings: result.warnings };
+            return compiled(output, result.warnings);
         };
 
         let transform: VitePlugin['transform'] = {
@@ -701,15 +417,21 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 registry.hosts.push(self);
             },
             enforce: 'pre',
-            // A module's compile can depend on declarations in other modules (a reactive binding it
-            // reads, a barrel it imports a compiled API through); Vite only re-transforms the file
-            // that changed, so every module compiled against it is invalidated alongside, with the
-            // virtual modules it emitted
+            // A compile can depend on declarations in other modules (a reactive binding it reads, a barrel
+            // it imports a compiled API through), but Vite only re-transforms the file that changed
             handleHotUpdate<M>({ file, modules, server, timestamp }: HotUpdate<M>) {
                 let ids = dependents.get(key(file)),
                     result = [...modules],
                     seen = new Set(modules),
                     suffix = `\0${root || ''}\0${key(file)}`;
+
+                let invalidate = (module: M | undefined) => {
+                    if (module && !seen.has(module)) {
+                        seen.add(module);
+                        server.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
+                        result.push(module);
+                    }
+                };
 
                 for (let [identity, emittedIds] of state.emitters) {
                     if (!identity.endsWith(suffix)) {
@@ -717,31 +439,13 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                     }
 
                     for (let i = 0, n = emittedIds.length; i < n; i++) {
-                        let module = server.moduleGraph.getModuleById?.(`\0${emittedIds[i]}`);
-
-                        if (module && !seen.has(module)) {
-                            seen.add(module);
-                            server.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
-                            result.push(module);
-                        }
+                        invalidate(server.moduleGraph.getModuleById?.(`\0${emittedIds[i]}`));
                     }
                 }
 
                 for (let id of ids ?? []) {
-                    let found = server.moduleGraph.getModulesByFile(id);
-
-                    if (!found) {
-                        continue;
-                    }
-
-                    for (let module of found) {
-                        if (seen.has(module)) {
-                            continue;
-                        }
-
-                        seen.add(module);
-                        server.moduleGraph.invalidateModule(module, new Set(), timestamp, true);
-                        result.push(module);
+                    for (let module of server.moduleGraph.getModulesByFile(id) ?? []) {
+                        invalidate(module);
                     }
                 }
 

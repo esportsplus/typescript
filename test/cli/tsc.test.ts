@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { API, type Diagnostic, DiagnosticCategory } from 'typescript/sync';
 import { build, classifyFlags, isPlugin, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze } from '~/cli/tsc';
 import { flatten, format } from '~/cli/diagnostics';
-import { createFixtureDir } from './fixtures';
+import { createFixtureDir, MARKER_PLUGIN } from './fixtures';
 import checkers from '~/guard/checker';
 import languageService from '~/compiler/language-service';
 import sourcemap from '~/compiler/sourcemap';
@@ -12,10 +12,13 @@ import os from 'os';
 import path from 'path';
 
 
-// SGR color codes the formatter wraps its output in
 const ANSI_REGEX = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
 
 const BACKSLASH_REGEX = /\\/g;
+
+const NO_FLAGS = { forwarded: false, informational: false, noEmit: false, watch: false };
+
+const VALUE_SOURCE = 'export const value = 1;\n';
 
 
 // Live async tsgo API clients this process spawned: the language service's, not the sync `api`
@@ -32,6 +35,40 @@ function asyncClients(): number {
     }
 
     return count;
+}
+
+function captureErrors(): string[] {
+    let errors: string[] = [];
+
+    vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
+
+    return errors;
+}
+
+function hasPrefixedError(errors: string[], needle: string): boolean {
+    return errors.some((line) => line.includes('@esportsplus/typescript') && line.includes(needle));
+}
+
+function mockExit(exits: number[], label: string): void {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
+        exits.push(code ?? 0);
+
+        throw new Error(`${label}: process.exit(${code ?? 0})`);
+    }) as typeof process.exit);
+}
+
+function useTmpDir(prefix: string): () => string {
+    let dir = '';
+
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    });
+
+    afterEach(() => {
+        fs.rmSync(dir, { force: true, recursive: true });
+    });
+
+    return () => dir;
 }
 
 
@@ -69,26 +106,16 @@ describe('normalizePath', () => {
     });
 
     it('resolves to absolute path', () => {
-        let result = normalizePath('relative/file.ts');
-
-        expect(path.isAbsolute(result)).toBe(true);
+        expect(path.isAbsolute(normalizePath('relative/file.ts'))).toBe(true);
     });
 });
 
 
 describe('projectPath', () => {
-    let tmpDir: string;
-
-    beforeEach(() => {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-project-'));
-    });
-
-    afterEach(() => {
-        fs.rmSync(tmpDir, { force: true, recursive: true });
-    });
+    let tmpDir = useTmpDir('tsc-project-');
 
     it('uses the config named by -p, including a project directory', () => {
-        let other = path.join(tmpDir, 'other');
+        let other = path.join(tmpDir(), 'other');
 
         fs.mkdirSync(other);
         fs.writeFileSync(path.join(other, 'tsconfig.json'), '{}');
@@ -102,8 +129,8 @@ describe('projectPath', () => {
     });
 
     it('selects the explicit plugin project instead of the default config', () => {
-        let defaultConfig = path.join(tmpDir, 'tsconfig.json'),
-            otherConfig = path.join(tmpDir, 'other.json');
+        let defaultConfig = path.join(tmpDir(), 'tsconfig.json'),
+            otherConfig = path.join(tmpDir(), 'other.json');
 
         fs.writeFileSync(defaultConfig, JSON.stringify({ compilerOptions: {} }));
         fs.writeFileSync(otherConfig, JSON.stringify({
@@ -117,97 +144,66 @@ describe('projectPath', () => {
 
 
 describe('loadPlugins', () => {
-    let tmpDir: string;
+    let tmpDir = useTmpDir('tsc-test-');
 
-    beforeEach(() => {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-test-'));
-    });
+    function load(file: string, content: string): ReturnType<typeof loadPlugins> {
+        fs.writeFileSync(path.join(tmpDir(), file), content);
 
-    afterEach(() => {
-        fs.rmSync(tmpDir, { force: true, recursive: true });
-    });
+        return loadPlugins([{ transform: './' + file }], tmpDir());
+    }
 
     it('loads a valid plugin with transform export', async () => {
-        let pluginFile = 'plugin.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default { transform: () => ({}) };');
-
-        let plugins = await loadPlugins([{ transform: './' + pluginFile }], tmpDir);
+        let plugins = await load('plugin.mjs', 'export default { transform: () => ({}) };');
 
         expect(plugins).toHaveLength(1);
         expect(typeof plugins[0].transform).toBe('function');
     });
 
     it('loads a factory function that returns a plugin', async () => {
-        let pluginFile = 'factory.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default function() { return { transform: () => ({}) }; };');
-
-        let plugins = await loadPlugins([{ transform: './' + pluginFile }], tmpDir);
+        let plugins = await load('factory.mjs', 'export default function() { return { transform: () => ({}) }; };');
 
         expect(plugins).toHaveLength(1);
         expect(typeof plugins[0].transform).toBe('function');
     });
 
     it('loads array of plugins', async () => {
-        let pluginFile = 'array.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default [{ transform: () => ({}) }, { transform: () => ({}) }];');
-
-        let plugins = await loadPlugins([{ transform: './' + pluginFile }], tmpDir);
-
-        expect(plugins).toHaveLength(2);
+        expect(await load('array.mjs', 'export default [{ transform: () => ({}) }, { transform: () => ({}) }];')).toHaveLength(2);
     });
 
     it('rejects an invalid plugin format instead of silently skipping', async () => {
-        let pluginFile = 'invalid.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default { notTransform: true };');
-
-        await expect(loadPlugins([{ transform: './' + pluginFile }], tmpDir)).rejects.toThrow(/invalid plugin format/);
+        await expect(load('invalid.mjs', 'export default { notTransform: true };')).rejects.toThrow(/invalid plugin format/);
     });
 
     it('rejects an invalid array element instead of silently dropping it', async () => {
-        let pluginFile = 'mixed.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default [{ transform: () => ({}) }, { bad: true }];');
-
-        await expect(loadPlugins([{ transform: './' + pluginFile }], tmpDir)).rejects.toThrow(/\[1\]/);
+        await expect(load('mixed.mjs', 'export default [{ transform: () => ({}) }, { bad: true }];')).rejects.toThrow(/\[1\]/);
     });
 
     it('resolves relative paths from root', async () => {
-        let pluginFile = 'relative.mjs';
-
-        fs.writeFileSync(path.join(tmpDir, pluginFile), 'export default { transform: () => ({}) };');
-
-        let plugins = await loadPlugins([{ transform: './' + pluginFile }], tmpDir);
-
-        expect(plugins).toHaveLength(1);
+        expect(await load('relative.mjs', 'export default { transform: () => ({}) };')).toHaveLength(1);
     });
 });
-
 
 
 describe('classifyFlags', () => {
     it('flags every informational spelling as informational', () => {
         for (let arg of ['--help', '-h', '--version', '-v', '--init', '--showConfig']) {
-            expect(classifyFlags([arg])).toEqual({ forwarded: false, informational: true, noEmit: false, watch: false });
+            expect(classifyFlags([arg])).toEqual({ ...NO_FLAGS, informational: true });
         }
     });
 
     it('flags both --noEmit spellings as noEmit', () => {
-        expect(classifyFlags(['--noEmit'])).toEqual({ forwarded: false, informational: false, noEmit: true, watch: false });
-        expect(classifyFlags(['-noEmit'])).toEqual({ forwarded: false, informational: false, noEmit: true, watch: false });
+        expect(classifyFlags(['--noEmit'])).toEqual({ ...NO_FLAGS, noEmit: true });
+        expect(classifyFlags(['-noEmit'])).toEqual({ ...NO_FLAGS, noEmit: true });
     });
 
     it('flags both watch spellings as watch', () => {
-        expect(classifyFlags(['--watch'])).toEqual({ forwarded: false, informational: false, noEmit: false, watch: true });
-        expect(classifyFlags(['-w'])).toEqual({ forwarded: false, informational: false, noEmit: false, watch: true });
+        expect(classifyFlags(['--watch'])).toEqual({ ...NO_FLAGS, watch: true });
+        expect(classifyFlags(['-w'])).toEqual({ ...NO_FLAGS, watch: true });
     });
 
     it('leaves an ordinary build argv unflagged', () => {
-        expect(classifyFlags(['-p', 'tsconfig.json'])).toEqual({ forwarded: false, informational: false, noEmit: false, watch: false });
-        expect(classifyFlags([])).toEqual({ forwarded: false, informational: false, noEmit: false, watch: false });
+        expect(classifyFlags(['-p', 'tsconfig.json'])).toEqual(NO_FLAGS);
+        expect(classifyFlags([])).toEqual(NO_FLAGS);
         expect(classifyFlags(['--project=tsconfig.json', '--noEmit']).forwarded).toBe(false);
     });
 
@@ -220,12 +216,36 @@ describe('classifyFlags', () => {
 
 
 describe('build', () => {
+    const COMPILER_OPTIONS = { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' };
+
     let api: API,
         exits: number[],
         originalArgv: string[],
-        tmpDir: string;
+        tmpDir = useTmpDir('tsc-build-');
 
-    let markerPlugin = 'export default { transform: () => ({ prepend: ["export const __TRANSFORMED__ = 42;"] }) };';
+    function expectTransformed(): void {
+        let emitted = path.join(tmpDir(), 'out', 'index.js');
+
+        expect(fs.existsSync(emitted)).toBe(true);
+        expect(fs.readFileSync(emitted, 'utf8')).toContain('__TRANSFORMED__');
+    }
+
+    function writeProject(source: string, plugin?: string, declaration = false): string {
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
+
+        fs.writeFileSync(path.join(tmpDir(), 'index.ts'), source);
+
+        if (plugin !== undefined) {
+            fs.writeFileSync(path.join(tmpDir(), 'plugin.mjs'), plugin);
+        }
+
+        fs.writeFileSync(tsconfigPath, JSON.stringify({
+            compilerOptions: declaration ? { declaration: true, ...COMPILER_OPTIONS } : COMPILER_OPTIONS,
+            files: ['./index.ts']
+        }));
+
+        return tsconfigPath;
+    }
 
     beforeAll(() => {
         api = new API({ cwd: os.tmpdir() });
@@ -239,56 +259,28 @@ describe('build', () => {
         exits = [];
         originalArgv = process.argv;
         process.argv = [process.execPath, 'esportsplus-tsc', '--noEmit'];
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-build-'));
-
-        vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
-            exits.push(code ?? 0);
-
-            throw new Error(`build-test: process.exit(${code ?? 0})`);
-        }) as typeof process.exit);
+        mockExit(exits, 'build-test');
     });
 
     afterEach(() => {
         process.argv = originalArgv;
         vi.restoreAllMocks();
-        fs.rmSync(tmpDir, { force: true, recursive: true });
     });
 
     it('emits transformed sources to outDir and leaves originals untouched', async () => {
-        let source = 'export const value = 1;\n',
-            sourcePath = path.join(tmpDir, 'index.ts'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(sourcePath, source);
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { declaration: true, module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let tsconfigPath = writeProject(VALUE_SOURCE, MARKER_PLUGIN, true);
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
 
-        let emitted = path.join(tmpDir, 'out', 'index.js');
-
-        expect(fs.existsSync(emitted)).toBe(true);
-        expect(fs.readFileSync(emitted, 'utf8')).toContain('__TRANSFORMED__');
-        expect(fs.readFileSync(sourcePath, 'utf8')).toBe(source);
+        expectTransformed();
+        expect(fs.readFileSync(path.join(tmpDir(), 'index.ts'), 'utf8')).toBe(VALUE_SOURCE);
         expect(exits).toContain(0);
     });
 
     it('never writes the real source file at any point during a transformed emit', async () => {
-        let source = 'export const value = 1;\n',
-            sourcePath = path.join(tmpDir, 'index.ts'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(sourcePath, source);
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { declaration: true, module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
-
-        let normalizedSource = path.resolve(sourcePath).replace(BACKSLASH_REGEX, '/'),
+        let tsconfigPath = writeProject(VALUE_SOURCE, MARKER_PLUGIN, true),
+            sourcePath = path.join(tmpDir(), 'index.ts'),
+            normalizedSource = path.resolve(sourcePath).replace(BACKSLASH_REGEX, '/'),
             original = fs.writeFileSync,
             writes: string[] = [];
 
@@ -306,20 +298,15 @@ describe('build', () => {
 
         expect(writes.length).toBeGreaterThan(0);
         expect(writes).not.toContain(normalizedSource);
-        expect(fs.readFileSync(sourcePath, 'utf8')).toBe(source);
-
-        let emitted = path.join(tmpDir, 'out', 'index.js');
-
-        expect(fs.existsSync(emitted)).toBe(true);
-        expect(fs.readFileSync(emitted, 'utf8')).toContain('__TRANSFORMED__');
+        expect(fs.readFileSync(sourcePath, 'utf8')).toBe(VALUE_SOURCE);
+        expectTransformed();
     });
 
     it('consumes a JSONC tsconfig (comments + trailing commas) and applies its plugin', async () => {
-        let sourcePath = path.join(tmpDir, 'index.ts'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
 
-        fs.writeFileSync(sourcePath, 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
+        fs.writeFileSync(path.join(tmpDir(), 'index.ts'), VALUE_SOURCE);
+        fs.writeFileSync(path.join(tmpDir(), 'plugin.mjs'), MARKER_PLUGIN);
         fs.writeFileSync(tsconfigPath, [
             '{',
             '    // project options',
@@ -339,37 +326,22 @@ describe('build', () => {
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
 
-        let emitted = path.join(tmpDir, 'out', 'index.js');
-
-        expect(fs.existsSync(emitted)).toBe(true);
-        expect(fs.readFileSync(emitted, 'utf8')).toContain('__TRANSFORMED__');
+        expectTransformed();
     });
 
     it('gates a type error with a nonzero exit before emit', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const broken: number = "not a number";\n');
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let tsconfigPath = writeProject('export const broken: number = "not a number";\n');
 
         await expect(build(tsconfigPath, [], api)).rejects.toThrow(/process\.exit/);
 
         expect(exits).toContain(1);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 
     // Unattached, every analyzer query would be a round-trip of its own
     it('analyzes through the program its own requests are batched against', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json'),
-            attach = vi.spyOn(checkers, 'attach');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const value = 1;\n');
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let attach = vi.spyOn(checkers, 'attach'),
+            tsconfigPath = writeProject(VALUE_SOURCE);
 
         await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(/process\.exit/);
 
@@ -379,17 +351,11 @@ describe('build', () => {
 
     // The edit reaches the first statement, so the transform re-parses through the parse client
     it('closes every async tsgo client its transform started, the parse client included', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json'),
-            parse = vi.spyOn(languageService, 'parse');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'),
-            'export default { transform: ({ sourceFile }) => ({ prepend: ["const P = 1;"], replacements: [{ generate: () => "export const value = 2;", node: sourceFile.statements[0] }] }) };'
-        );
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let parse = vi.spyOn(languageService, 'parse'),
+            tsconfigPath = writeProject(
+                VALUE_SOURCE,
+                'export default { transform: ({ sourceFile }) => ({ prepend: ["const P = 1;"], replacements: [{ generate: () => "export const value = 2;", node: sourceFile.statements[0] }] }) };'
+            );
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
         await new Promise((resolve) => {
@@ -402,88 +368,52 @@ describe('build', () => {
     });
 
     it('--noEmit runs the transform + typecheck gate but writes no artifacts', async () => {
-        let sourcePath = path.join(tmpDir, 'index.ts'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(sourcePath, 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { declaration: true, module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let tsconfigPath = writeProject(VALUE_SOURCE, MARKER_PLUGIN, true);
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api, true)).rejects.toThrow(/process\.exit/);
 
         expect(exits).toContain(0);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 
     it('--noEmit still gates a type error with exit 1 and writes no artifacts', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const broken: number = "not a number";\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
+        let tsconfigPath = writeProject('export const broken: number = "not a number";\n', MARKER_PLUGIN);
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api, true)).rejects.toThrow(/process\.exit/);
 
         expect(exits).toContain(1);
         expect(exits).not.toContain(0);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 
     it('a plugin that fails isPlugin is a hard failure: exit 1, prefixed error, no output', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), 'export default {};');
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
-
-        let errors: string[] = [];
-
-        vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
+        let tsconfigPath = writeProject(VALUE_SOURCE, 'export default {};'),
+            errors = captureErrors();
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
 
         expect(exits).toContain(1);
-        expect(errors.some((line) => line.includes('@esportsplus/typescript') && line.includes('invalid plugin format'))).toBe(true);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(hasPrefixedError(errors, 'invalid plugin format')).toBe(true);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 
     it('an invalid array element aborts the whole build: exit 1, indexed error, no output', async () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
-
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), 'export default [{ transform: () => ({}) }, { bad: true }];');
-        fs.writeFileSync(tsconfigPath, JSON.stringify({
-            compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', skipLibCheck: true, target: 'esnext' },
-            files: ['./index.ts']
-        }));
-
-        let errors: string[] = [];
-
-        vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
+        let tsconfigPath = writeProject(VALUE_SOURCE, 'export default [{ transform: () => ({}) }, { bad: true }];'),
+            errors = captureErrors();
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
 
         expect(exits).toContain(1);
-        expect(errors.some((line) => line.includes('@esportsplus/typescript') && line.includes('[1]'))).toBe(true);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(hasPrefixedError(errors, '[1]')).toBe(true);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 
     it('resolves a plugin declared in an extended base config and runs the transform', async () => {
-        let sourcePath = path.join(tmpDir, 'index.ts'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
 
-        fs.writeFileSync(sourcePath, 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), markerPlugin);
-        fs.writeFileSync(path.join(tmpDir, 'base.json'), JSON.stringify({
+        fs.writeFileSync(path.join(tmpDir(), 'index.ts'), VALUE_SOURCE);
+        fs.writeFileSync(path.join(tmpDir(), 'plugin.mjs'), MARKER_PLUGIN);
+        fs.writeFileSync(path.join(tmpDir(), 'base.json'), JSON.stringify({
             compilerOptions: { declaration: true, module: 'esnext', moduleResolution: 'bundler', outDir: './out', plugins: [{ transform: './plugin.mjs' }], skipLibCheck: true, target: 'esnext' }
         }));
         fs.writeFileSync(tsconfigPath, JSON.stringify({
@@ -497,29 +427,18 @@ describe('build', () => {
 
         await expect(build(tsconfigPath, configs, api)).rejects.toThrow(/process\.exit/);
 
-        let emitted = path.join(tmpDir, 'out', 'index.js');
-
         expect(exits).toContain(0);
-        expect(fs.existsSync(emitted)).toBe(true);
-        expect(fs.readFileSync(emitted, 'utf8')).toContain('__TRANSFORMED__');
+        expectTransformed();
     });
 });
 
 
 describe('resolvePluginConfigs extends resolution', () => {
-    let tmpDir: string;
-
-    beforeEach(() => {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-extends-'));
-    });
-
-    afterEach(() => {
-        fs.rmSync(tmpDir, { force: true, recursive: true });
-    });
+    let tmpDir = useTmpDir('tsc-extends-');
 
     it('resolves a plugin from a package-specifier extends via require.resolve', () => {
-        let pkgDir = path.join(tmpDir, 'node_modules', 'shared-config'),
-            tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+        let pkgDir = path.join(tmpDir(), 'node_modules', 'shared-config'),
+            tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
 
         fs.mkdirSync(pkgDir, { recursive: true });
         fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'shared-config', version: '1.0.0' }));
@@ -535,10 +454,10 @@ describe('resolvePluginConfigs extends resolution', () => {
     });
 
     it('merges plugins across an array of extends, the later base winning', () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
 
-        fs.writeFileSync(path.join(tmpDir, 'a.json'), JSON.stringify({ compilerOptions: { strict: true } }));
-        fs.writeFileSync(path.join(tmpDir, 'b.json'), JSON.stringify({ compilerOptions: { plugins: [{ transform: './plugin.mjs' }] } }));
+        fs.writeFileSync(path.join(tmpDir(), 'a.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+        fs.writeFileSync(path.join(tmpDir(), 'b.json'), JSON.stringify({ compilerOptions: { plugins: [{ transform: './plugin.mjs' }] } }));
         fs.writeFileSync(tsconfigPath, JSON.stringify({
             extends: ['./a.json', './b.json'],
             files: ['./index.ts']
@@ -548,9 +467,9 @@ describe('resolvePluginConfigs extends resolution', () => {
     });
 
     it('returns no configs when no config in the chain declares plugins', () => {
-        let tsconfigPath = path.join(tmpDir, 'tsconfig.json');
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
 
-        fs.writeFileSync(path.join(tmpDir, 'base.json'), JSON.stringify({ compilerOptions: { strict: true } }));
+        fs.writeFileSync(path.join(tmpDir(), 'base.json'), JSON.stringify({ compilerOptions: { strict: true } }));
         fs.writeFileSync(tsconfigPath, JSON.stringify({
             extends: './base.json',
             files: ['./index.ts']
@@ -564,57 +483,51 @@ describe('resolvePluginConfigs extends resolution', () => {
 describe('main flag gating', () => {
     let exits: number[],
         originalArgv: string[],
-        tmpDir: string;
+        tmpDir = useTmpDir('tsc-main-');
 
     beforeEach(() => {
         exits = [];
         originalArgv = process.argv;
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-main-'));
-
-        vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
-            exits.push(code ?? 0);
-
-            throw new Error(`main-test: process.exit(${code ?? 0})`);
-        }) as typeof process.exit);
+        mockExit(exits, 'main-test');
     });
 
     afterEach(() => {
         process.argv = originalArgv;
         vi.restoreAllMocks();
-        fs.rmSync(tmpDir, { force: true, recursive: true });
     });
 
     it('--watch on a plugin project exits 1 with a prefixed error and never builds', () => {
-        fs.writeFileSync(path.join(tmpDir, 'index.ts'), 'export const value = 1;\n');
-        fs.writeFileSync(path.join(tmpDir, 'tsconfig.json'), JSON.stringify({
+        fs.writeFileSync(path.join(tmpDir(), 'index.ts'), VALUE_SOURCE);
+        fs.writeFileSync(path.join(tmpDir(), 'tsconfig.json'), JSON.stringify({
             compilerOptions: { module: 'esnext', moduleResolution: 'bundler', outDir: './out', plugins: [{ transform: './plugin.mjs' }], skipLibCheck: true, target: 'esnext' },
             files: ['./index.ts']
         }));
 
-        let errors: string[] = [];
+        let errors = captureErrors();
 
-        vi.spyOn(process, 'cwd').mockReturnValue(tmpDir);
-        vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
+        vi.spyOn(process, 'cwd').mockReturnValue(tmpDir());
         vi.spyOn(console, 'log').mockImplementation(() => {});
 
         process.argv = [process.execPath, 'esportsplus-tsc', '--watch'];
 
         expect(() => main()).toThrow(/process\.exit/);
         expect(exits).toContain(1);
-        expect(errors.some((line) => line.includes('@esportsplus/typescript') && line.includes('--watch'))).toBe(true);
-        expect(fs.existsSync(path.join(tmpDir, 'out'))).toBe(false);
+        expect(hasPrefixedError(errors, '--watch')).toBe(true);
+        expect(fs.existsSync(path.join(tmpDir(), 'out'))).toBe(false);
     });
 });
 
 
 describe('runAnalyze', () => {
-    let exits: number[],
-        fixtureDir: string;
-
     const TSCONFIG = {
         compilerOptions: { lib: ['esnext'], module: 'esnext', moduleResolution: 'bundler', noEmit: true, skipLibCheck: true, strict: true, target: 'esnext', types: [] as string[] },
-        include: ['src'],
+        include: ['src']
     };
+
+    const JSON_PARSE_SOURCE = 'export function b(x: string): unknown { return JSON.parse(x); }\n';
+
+    let exits: number[],
+        fixtureDir: string;
 
     function writeProject(guard: Record<string, unknown> | undefined, source: string): string {
         fixtureDir = createFixtureDir('.fixture-analyze-');
@@ -635,11 +548,7 @@ describe('runAnalyze', () => {
     beforeEach(() => {
         exits = [];
         vi.spyOn(console, 'error').mockImplementation(() => {});
-        vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
-            exits.push(code ?? 0);
-
-            throw new Error(`analyze-test: process.exit(${code ?? 0})`);
-        }) as typeof process.exit);
+        mockExit(exits, 'analyze-test');
     });
 
     afterEach(() => {
@@ -658,23 +567,32 @@ describe('runAnalyze', () => {
     });
 
     it('exits 1 when a finding belongs to an error-severity channel', () => {
-        let tsconfig = writeProject(
-            { exceptions: { report: 'all', severity: 'error' } },
-            'export function b(x: string): unknown { return JSON.parse(x); }\n',
-        );
+        let tsconfig = writeProject({ exceptions: { report: 'all', severity: 'error' } }, JSON_PARSE_SOURCE);
 
         expect(() => runAnalyze(tsconfig)).toThrow(/process\.exit/);
         expect(exits).toContain(1);
     });
 
     it('does not exit when the only findings are in a warn-severity channel', () => {
-        let tsconfig = writeProject(
-            { exceptions: { report: 'all', severity: 'warn' } },
-            'export function b(x: string): unknown { return JSON.parse(x); }\n',
-        );
+        let tsconfig = writeProject({ exceptions: { report: 'all', severity: 'warn' } }, JSON_PARSE_SOURCE);
 
         expect(() => runAnalyze(tsconfig)).not.toThrow();
         expect(exits).toEqual([]);
+    });
+
+    it('exits 1 on a file of 1000 LOC or more', () => {
+        let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n'.repeat(1000));
+
+        expect(() => runAnalyze(tsconfig)).toThrow(/process\.exit/);
+        expect(exits).toContain(1);
+    });
+
+    it('warns without exiting on a file of 800 to 999 LOC', () => {
+        let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n'.repeat(800));
+
+        expect(() => runAnalyze(tsconfig)).not.toThrow();
+        expect(exits).toEqual([]);
+        expect(vi.mocked(console.error).mock.calls.some(([line]) => String(line).includes('800 LOC is a soft limit'))).toBe(true);
     });
 
     it('stays inert (no exit) when the tsconfig declares no tsc-guard config', () => {
@@ -687,15 +605,7 @@ describe('runAnalyze', () => {
 
 
 describe('diagnostics', () => {
-    let tmpDir: string;
-
-    beforeEach(() => {
-        tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tsc-diag-'));
-    });
-
-    afterEach(() => {
-        fs.rmSync(tmpDir, { force: true, recursive: true });
-    });
+    let tmpDir = useTmpDir('tsc-diag-');
 
     it('flatten concatenates a nested messageChain with indentation', () => {
         let diagnostic: Diagnostic = {
@@ -734,7 +644,7 @@ describe('diagnostics', () => {
             text: 'Global failure.'
         };
 
-        let clean = format([diagnostic], tmpDir).replace(ANSI_REGEX, '');
+        let clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
 
         expect(clean).toContain('error TS1234: Global failure.');
         expect(clean).not.toContain(':1:1');
@@ -742,7 +652,7 @@ describe('diagnostics', () => {
 
     it('format places a caret underline under the offending source range', () => {
         let source = 'const a = 1;\nconst bad = 2;\n',
-            sourcePath = path.join(tmpDir, 'source.ts'),
+            sourcePath = path.join(tmpDir(), 'source.ts'),
             pos = source.indexOf('bad');
 
         fs.writeFileSync(sourcePath, source);
@@ -756,7 +666,7 @@ describe('diagnostics', () => {
             text: 'Cannot redeclare block-scoped variable.'
         };
 
-        let clean = format([diagnostic], tmpDir).replace(ANSI_REGEX, '');
+        let clean = format([diagnostic], tmpDir()).replace(ANSI_REGEX, '');
 
         expect(clean).toContain('source.ts:2:7');
         expect(clean).toContain('const bad = 2;');
@@ -766,7 +676,7 @@ describe('diagnostics', () => {
     it('maps a transformed diagnostic back to the original source location', () => {
         let source = 'const value: string = 1;\n',
             prefix = 'const generatedA = 1;\nconst generatedB = 2;\n',
-            sourcePath = path.join(tmpDir, 'source.ts'),
+            sourcePath = path.join(tmpDir(), 'source.ts'),
             pos = prefix.length + source.indexOf('1'),
             mapping = sourcemap.buildGeneration(source, [{ end: 0, newText: prefix, start: 0 }]),
             diagnostic: Diagnostic = {
@@ -780,8 +690,8 @@ describe('diagnostics', () => {
 
         fs.writeFileSync(sourcePath, source);
 
-        let transformed = new Map([[sourcePath.replace(/\\/g, '/'), { code: prefix + source, mapping: { generations: [mapping] } }]]),
-            clean = format([diagnostic], tmpDir, transformed).replace(ANSI_REGEX, '');
+        let transformed = new Map([[sourcePath.replace(BACKSLASH_REGEX, '/'), { code: prefix + source, mapping: { generations: [mapping] } }]]),
+            clean = format([diagnostic], tmpDir(), transformed).replace(ANSI_REGEX, '');
 
         expect(clean).toContain('source.ts:1:23');
         expect(clean).toContain('const value: string = 1;');
