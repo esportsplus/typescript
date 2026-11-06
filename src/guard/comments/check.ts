@@ -4,6 +4,8 @@ import { getEntrySourceFiles, SyntaxKind } from '../adapter';
 import type * as ts from '../adapter';
 import type { Diagnostic } from '../kernel/types';
 
+import location from '../kernel/location';
+
 
 type Comment = {
     end: number;
@@ -102,24 +104,6 @@ function group(comments: Comment[], options: Options): Group[] {
     return groups;
 }
 
-function lineOf(starts: number[], pos: number): number {
-    let high = starts.length - 1,
-        low = 0;
-
-    while (low < high) {
-        let mid = (low + high + 1) >> 1;
-
-        if (starts[mid]! <= pos) {
-            low = mid;
-        }
-        else {
-            high = mid - 1;
-        }
-    }
-
-    return low;
-}
-
 // Start -> end of every literal token, so the scanner skips what it cannot disambiguate alone (regex, template, JSX text)
 function literals(sf: ts.SourceFile): Map<number, number> {
     let out = new Map<number, number>(),
@@ -179,14 +163,14 @@ function scan(sf: ts.SourceFile, starts: number[]): Comment[] {
             continue;
         }
 
-        let first = lineOf(starts, pos);
+        let first = location.lineOf(starts, pos);
 
         comments.push({
             end,
             first,
             jsdoc: kind === SyntaxKind.MultiLineCommentTrivia && text.charCodeAt(pos + 2) === 42 && end - pos > 4,
             kind,
-            last: lineOf(starts, end - 1),
+            last: location.lineOf(starts, end - 1),
             pos,
             trailing: text.slice(starts[first], pos).trim() !== '',
         });

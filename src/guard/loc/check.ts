@@ -6,7 +6,7 @@ import type { Limits } from './files';
 
 import discover from './discover';
 import files from './files';
-import fs from 'fs';
+import reader from './reader';
 
 
 type Checked = {
@@ -93,26 +93,8 @@ function check(program: ts.Program, options: unknown, projectRoot: string): Chec
         return { diagnostics, inputs: [] };
     }
 
-    let texts = new Map<string, string | undefined>();
-
-    let read = (file: string): string | undefined => {
-        if (!texts.has(file)) {
-            let text: string | undefined;
-
-            try {
-                text = fs.readFileSync(file, 'utf8');
-            }
-            catch {
-                text = undefined;
-            }
-
-            texts.set(file, text);
-        }
-
-        return texts.get(file);
-    };
-
-    let { assets, reads } = discover(program, sources, read);
+    let read = reader(),
+        { assets, reads } = discover(program, sources, read);
 
     for (let i = 0, n = assets.length; i < n; i++) {
         let file = assets[i]!,
