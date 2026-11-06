@@ -3,16 +3,12 @@ import { PACKAGE_NAME } from '../constants';
 import { spawn } from 'child_process';
 
 import fs from 'fs';
+import oxlint from '../oxlint';
 import path from 'path';
 import timing from '../timing';
-import { stripJsonc } from '../jsonc';
 
 
 const BACKSLASH_REGEX = /\\/g;
-
-// Checked in this order: the repo-only overrides file first, so a project that also holds a published
-// `oxlintrc.json` (as this package does) lints with its overrides
-const CONFIGS = ['oxlintrc.local.json', '.oxlintrc.json', 'oxlintrc.json'];
 
 const SHARED_CONFIG = fs.realpathSync(path.resolve(import.meta.dirname, '../../oxlintrc.json'));
 
@@ -21,29 +17,20 @@ let require = createRequire(import.meta.url);
 
 
 function configFor(root: string): string {
-    for (let i = 0, n = CONFIGS.length; i < n; i++) {
-        let file = path.join(root, CONFIGS[i]);
+    let file = oxlint.find(root);
 
-        if (!fs.existsSync(file)) {
-            continue;
-        }
-
-        if (!extendsShared(file, new Set())) {
-            console.error(
-                `${PACKAGE_NAME}: ${slashed(file)} does not extend ${slashed(SHARED_CONFIG)}; `
-                + 'extend it so the shared lint rules apply'
-            );
-        }
-
-        return file;
+    if (file === undefined) {
+        return SHARED_CONFIG;
     }
 
-    return SHARED_CONFIG;
-}
+    if (!extendsShared(file)) {
+        console.error(
+            `${PACKAGE_NAME}: ${slashed(file)} does not extend ${slashed(SHARED_CONFIG)}; `
+            + 'extend it so the shared lint rules apply'
+        );
+    }
 
-function isPath(value: unknown): value is string {
-    // oxlint-disable-next-line standards/no-runtime-typeof -- decodes a parsed config at its I/O boundary
-    return typeof value === 'string';
+    return file;
 }
 
 function slashed(file: string): string {
@@ -60,32 +47,7 @@ function tsgolint(): string {
 
 
 // Whether the oxlint config at `file` is, or extends through any chain of `extends`, the shared config
-const extendsShared = (file: string, seen: Set<string>): boolean => {
-    if (!fs.existsSync(file)) {
-        return false;
-    }
-
-    let real = fs.realpathSync(file);
-
-    if (real === SHARED_CONFIG) {
-        return true;
-    }
-
-    if (seen.has(real)) {
-        return false;
-    }
-
-    seen.add(real);
-
-    let config: unknown = JSON.parse(stripJsonc(fs.readFileSync(real, 'utf8'))),
-        bases: unknown = config instanceof Object
-            ? Object.getOwnPropertyDescriptor(config, 'extends')?.value
-            : undefined;
-
-    return [bases ?? []].flat()
-        .filter(isPath)
-        .some((base) => extendsShared(path.resolve(path.dirname(real), base), seen));
-};
+const extendsShared = (file: string): boolean => oxlint.chain(file, () => true).has(SHARED_CONFIG);
 
 // Relative to the project root, where oxlint runs. An outDir at or above the root is not ignored, as
 // its pattern would ignore the sources too

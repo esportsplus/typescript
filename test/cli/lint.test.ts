@@ -232,25 +232,15 @@ describe('extendsShared', () => {
 
         let local = writeConfig(tmpDir(), 'local.json', { extends: './base.json' });
 
-        expect(lint.extendsShared(local, new Set())).toBe(true);
+        expect(lint.extendsShared(local)).toBe(true);
     });
 
-    it('is false past a missing base and a cycle', () => {
-        writeConfig(tmpDir(), 'b.json', { extends: ['./a.json', './missing.json'] });
+    it('is false for a config whose chain never reaches it', () => {
+        writeConfig(tmpDir(), 'base.json', { rules: {} });
 
-        expect(lint.extendsShared(writeConfig(tmpDir(), 'a.json', { extends: ['./b.json'] }), new Set())).toBe(false);
-    });
+        let local = writeConfig(tmpDir(), 'local.json', { extends: ['./base.json'] });
 
-    it('is false for a config without extends, that is not an object, or whose extends are not paths', () => {
-        let none = path.join(tmpDir(), 'null.json'),
-            numeric = path.join(tmpDir(), 'numeric.json');
-
-        fs.writeFileSync(none, 'null');
-        fs.writeFileSync(numeric, '{ "extends": [42] }');
-
-        expect(lint.extendsShared(writeConfig(tmpDir(), 'plain.json', { rules: {} }), new Set())).toBe(false);
-        expect(lint.extendsShared(none, new Set())).toBe(false);
-        expect(lint.extendsShared(numeric, new Set())).toBe(false);
+        expect(lint.extendsShared(local)).toBe(false);
     });
 });
 

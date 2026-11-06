@@ -13,12 +13,19 @@ type Fixture = {
 };
 
 
+const DEPENDENCY_FINDING = /^package\.json:\d+ \w+\.(.+)$/;
+
 const MANIFEST = {
     exports: { '.': { default: './build/index.js', types: './build/index.d.ts' } },
     name: 'fixture',
     type: 'module'
 };
 
+
+// The dependency names among `run`'s findings
+function names(findings: string[]): string[] {
+    return findings.map((finding) => DEPENDENCY_FINDING.exec(finding)?.[1] ?? finding);
+}
 
 // Each finding as `file#name`, `file (file)` or `package.json <field>.<name>`
 function run(sources: Record<string, string>, { compilerOptions = {}, files = {}, include = ['src', 'test'], manifest = MANIFEST, options = {} }: Fixture = {}): string[] {
@@ -257,5 +264,64 @@ describe('deadcode — dependencies', () => {
                 scripts: { a: 'CI=1 multi-a --flag', b: 'npx -y single', c: 'pnpm exec runner', d: 'npx' }
             })
         })).toEqual(['package.json:16 dependencies.silent']);
+    });
+
+    it('counts packages a project file locates through require.resolve, import.meta.resolve and createRequire', () => {
+        let source = [
+            'import { createRequire } from \'module\';',
+            'import module from \'module\';',
+            'declare let require: { resolve(specifier: string): string };',
+            'declare let name: string;',
+            'require.resolve(\'located/package.json\');',
+            'import.meta.resolve(\'@s/meta\');',
+            'createRequire(import.meta.url).resolve(\'factory/sub\');',
+            'module.createRequire(import.meta.url).resolve(`member`);',
+            'require.resolve(\'./relative\');',
+            'require.resolve(name);',
+            'require.resolve();',
+            'other.resolve(\'not-require\');',
+            'make().resolve(\'not-factory\');',
+            'make()().resolve(\'nested-call\');',
+            'export function f(): void { void new.target.resolve(\'not-meta\'); }',
+            ''
+        ].join('\n');
+
+        expect(names(run({ 'index.ts': source }, {
+            manifest: manifest({
+                dependencies: {
+                    '@s/meta': '1', factory: '1', located: '1', member: '1',
+                    'nested-call': '1', 'not-factory': '1', 'not-meta': '1', 'not-require': '1'
+                }
+            })
+        }))).toEqual(['nested-call', 'not-factory', 'not-meta', 'not-require']);
+    });
+
+    it('counts the JS plugins of the root oxlint config and the configs it extends inside the project', () => {
+        expect(names(run({ 'index.ts': 'export {};\n' }, {
+            files: {
+                'lint/base.json': JSON.stringify({
+                    extends: ['../node_modules/shared/oxlintrc.json'],
+                    jsPlugins: ['from-base']
+                }),
+                'node_modules/shared/oxlintrc.json': JSON.stringify({ jsPlugins: ['from-dependency'] }),
+                'oxlintrc.json': JSON.stringify({
+                    extends: ['./lint/base.json'],
+                    jsPlugins: ['from-string/plugin', { name: 'object', specifier: '@s/from-object' }, './local.js']
+                })
+            },
+            manifest: manifest({
+                dependencies: { '@s/from-object': '1', 'from-base': '1', 'from-dependency': '1', 'from-string': '1' }
+            })
+        }))).toEqual(['from-dependency']);
+    });
+
+    it('counts the JS plugins of the config the lint picks and of the root .oxlintrc.json', () => {
+        expect(names(run({ 'index.ts': 'export {};\n' }, {
+            files: {
+                '.oxlintrc.json': JSON.stringify({ jsPlugins: ['from-dot'] }),
+                'oxlintrc.local.json': JSON.stringify({ jsPlugins: ['from-local'] })
+            },
+            manifest: manifest({ dependencies: { 'from-dot': '1', 'from-local': '1', unused: '1' } })
+        }))).toEqual(['unused']);
     });
 });

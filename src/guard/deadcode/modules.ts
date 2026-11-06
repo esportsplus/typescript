@@ -1,6 +1,7 @@
 import {
     forEachChild,
     isBindingElement,
+    isCallExpression,
     isClassDeclaration,
     isEnumDeclaration,
     isExportAssignment,
@@ -9,6 +10,7 @@ import {
     isIdentifier,
     isImportDeclaration,
     isInterfaceDeclaration,
+    isMetaProperty,
     isModuleDeclaration,
     isNamedImports,
     isNamespaceExport,
@@ -44,7 +46,8 @@ type Module = {
 
 type Modules = {
     readonly modules: Map<string, Module>;
-    // Specifiers no project file answers: packages, built-ins, `/// <reference types>`
+    // Specifiers no project file answers: packages, built-ins, `/// <reference types>`, and what `require.resolve`
+    // and its kin locate
     readonly specifiers: Set<string>;
 };
 
@@ -139,6 +142,49 @@ function imported(node: ts.ImportDeclaration, target: string | undefined, module
     for (let name of names ?? [ALL, DEFAULT]) {
         module.uses.push({ file: target, name });
     }
+}
+
+// `require.resolve`, `import.meta.resolve`, or the `resolve` of a `createRequire(…)` / `module.createRequire(…)` result
+function isLocator(callee: ts.Expression): boolean {
+    if (!isPropertyAccessExpression(callee) || callee.name.text !== 'resolve') {
+        return false;
+    }
+
+    let target = callee.expression;
+
+    if (isCallExpression(target)) {
+        let factory = isPropertyAccessExpression(target.expression) ? target.expression.name : target.expression;
+
+        return isIdentifier(factory) && factory.text === 'createRequire';
+    }
+
+    return (isIdentifier(target) && target.text === 'require')
+        || (isMetaProperty(target) && target.name.text === 'meta');
+}
+
+// The string-literal specifiers a file locates without importing them, through a call `isLocator` accepts
+function located(sf: ts.SourceFile): string[] {
+    let out: string[] = [];
+
+    if (!sf.text.includes('resolve')) {
+        return out;
+    }
+
+    let visit = (node: ts.Node): void => {
+        if (isCallExpression(node) && isLocator(node.expression)) {
+            let specifier = node.arguments[0];
+
+            if (specifier !== undefined && (isStringLiteral(specifier) || isNoSubstitutionTemplateLiteral(specifier))) {
+                out.push(specifier.text);
+            }
+        }
+
+        forEachChild(node, visit);
+    };
+
+    forEachChild(sf, visit);
+
+    return out;
 }
 
 // The names `local.x` / `local.X` reads off a namespace import, or undefined when the namespace escapes whole
@@ -279,8 +325,10 @@ const collect = (program: ts.Program, sources: ReadonlyArray<ts.SourceFile>): Mo
             }
         }
 
-        for (let reference of source.typeReferenceDirectives) {
-            specifiers.add(reference.fileName);
+        let references = source.typeReferenceDirectives.map((reference) => reference.fileName);
+
+        for (let specifier of [...references, ...located(source)]) {
+            specifiers.add(specifier);
         }
 
         statements(module, targets);

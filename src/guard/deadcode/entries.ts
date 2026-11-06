@@ -2,6 +2,7 @@ import { isBuiltin } from 'module';
 
 import fs from 'fs';
 import manifests from '../package/manifest';
+import oxlint from '../../oxlint';
 import path from 'path';
 
 
@@ -22,7 +23,7 @@ type Entries = {
     readonly files: Set<string>;
     // Files read outside the program: scripts the targets name, dependency manifests
     readonly inputs: Set<string>;
-    // Bare specifiers the scripts a target names import
+    // Specifiers the scripts a target names import, and the JS plugins the project's oxlint configs load
     readonly packages: Set<string>;
 };
 
@@ -32,6 +33,9 @@ type Options = {
     readonly rootDir?: string;
 };
 
+
+// A package specifier: not relative, absolute, a `#` import, or a URL or drive path (`file:`, `C:`)
+const BARE = /^(?![./#]|[a-z][a-z\d+.-]*:)/i;
 
 // Flags of `node` whose argument is code, not a file to run
 const EVAL = new Set(['--eval', '--print', '-e', '-p']);
@@ -184,6 +188,28 @@ function nodeTarget(words: ReadonlyArray<string>, from: number): string | undefi
     return undefined;
 }
 
+// The JS plugins the project's oxlint configs load: the config the lint picks, the root `oxlintrc.json` and
+// `.oxlintrc.json`, and the configs they extend inside the project (outside node_modules)
+function plugins(context: Context): string[] {
+    let root = context.root,
+        starts = [oxlint.find(root), path.join(root, 'oxlintrc.json'), path.join(root, '.oxlintrc.json')],
+        within = (base: string): boolean => inside(root, slash(base)) && !slash(base).includes('/node_modules/'),
+        out: string[] = [];
+
+    for (let file of oxlint.candidates(root)) {
+        context.inputs.add(slash(file));
+    }
+
+    for (let start of starts.filter((file) => file !== undefined)) {
+        for (let [file, config] of oxlint.chain(start, within)) {
+            context.inputs.add(slash(file));
+            out.push(...oxlint.plugins(config));
+        }
+    }
+
+    return out;
+}
+
 // Relative imports follow one level, back into the program; bare ones are packages it uses
 function script(context: Context, file: string): string[] {
     let files: string[] = [];
@@ -264,17 +290,25 @@ const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root
         }
     }
 
+    for (let specifier of plugins(context)) {
+        context.packages.add(specifier);
+    }
+
     return { commands, files, inputs: context.inputs, packages: context.packages };
 };
 
-// The dependencies (`dependencies`, `peerDependencies`) nothing uses. A package is used when a project file or a
-// script a target names imports it or references its types; an `@types/x` package when `x` is used, `@types/node`
-// by any Node built-in, and a name in `compilerOptions.types`; any package when a script runs one of its `bin` commands
+// The dependencies (`dependencies`, `peerDependencies`) nothing uses: `specifiers` and `entries.packages` name the
+// used packages, `@types/x` follows `x`, `@types/node` any Node built-in, `compilerOptions.types` its names, and a
+// package is also used when a script runs one of its `bin` commands
 const unused = (data: Readonly<Record<string, unknown>>, root: string, specifiers: Iterable<string>, types: ReadonlyArray<string>, entries: Entries): [string, string][] => {
     let names = new Set<string>(),
         out: [string, string][] = [];
 
     for (let specifier of [...specifiers, ...entries.packages, ...types]) {
+        if (!isBuiltin(specifier) && !BARE.test(specifier)) {
+            continue;
+        }
+
         let name = isBuiltin(specifier) ? 'node' : packageOf(specifier);
 
         names.add(name);
