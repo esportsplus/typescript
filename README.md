@@ -273,7 +273,14 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 
 ### Lint
 
-`oxlintrc.json` is the shared [oxlint](https://oxc.rs/docs/guide/usage/linter) config: the correctness category plus the house rules (`sort-imports` for members within braces, `sort-keys`) and type-aware TypeScript rules (`no-floating-promises`, `no-misused-promises`, `await-thenable`; tsgo-backed through `oxlint-tsgolint`). `no-unused-vars` is off: `noUnusedLocals`/`noUnusedParameters` already gate it. Install `oxlint` and `oxlint-tsgolint` and extend it:
+`oxlintrc.json` is the shared [oxlint](https://oxc.rs/docs/guide/usage/linter) config. Every rule is an error, so `--deny-warnings` is not needed to gate on it:
+
+- **Correctness**: the whole correctness category, plus `no-unused-vars`, which also catches unused `catch` bindings and variables that are written but never read, both of which `noUnusedLocals`/`noUnusedParameters` miss.
+- **House style**: `sort-imports` (members within braces) and `sort-keys`.
+- **Size limits**: `complexity` (21, classic cyclomatic), `max-depth` (4), `max-params` (5), `max-nested-callbacks` (4) and `max-lines-per-function` (100, blank lines and comments not counted).
+- **Type-aware TypeScript** (tsgo-backed through `oxlint-tsgolint`): `await-thenable`, `no-floating-promises` (thenables included, via `checkThenables`), `no-misused-promises`, `no-explicit-any` and the `no-unsafe-*` family (`argument`, `assignment`, `call`, `declaration-merging`, `enum-assignment`, `enum-comparison`, `function-type`, `member-access`, `return`, `type-assertion`, `unary-minus`).
+
+It carries no file-specific overrides. This repo lints with `oxlintrc.local.json`, which is not published: it extends the shared config and turns rules off for the files that predate them. Install `oxlint` and `oxlint-tsgolint` and extend it:
 
 ```jsonc
 // oxlintrc.json
