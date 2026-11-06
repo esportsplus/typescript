@@ -12,12 +12,13 @@ import type {
 
 // The known channel names. `tsc-guard`'s keys are exactly these; any other key
 // is rejected so a typo fails loudly instead of silently disabling a check.
-const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc'] as const;
+const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'duplicates'] as const;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
 const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
     async: [],
+    duplicates: ['min'],
     exceptions: ['report'],
     loc: [],
     resources: [],
@@ -62,6 +63,9 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
         }
         if (!OPTION_KEYS[name]!.includes(key)) {
             fail(`${name}.${key} is not a supported option`);
+        }
+        if (name === 'duplicates' && !(Number.isInteger(raw[key]) && (raw[key] as number) > 0)) {
+            fail(`duplicates.${key} must be a positive integer`);
         }
         options[key] = raw[key];
     }

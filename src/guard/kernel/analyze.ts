@@ -7,6 +7,7 @@ import { createThrowIndex, disposeThrowIndex } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
+import duplicates from '../duplicates/check';
 import loc from '../loc/check';
 import timing from '../../timing';
 
@@ -111,6 +112,11 @@ function runAnalysis(
         const counted = timing('analyze: loc');
         diagnostics.push(...loc.check(program));
         counted();
+    }
+    if (enabled.has('duplicates')) {
+        const hashed = timing('analyze: duplicates');
+        diagnostics.push(...duplicates.check(program, config.channels['duplicates']!.options));
+        hashed();
     }
 
     if (runnable.size === 0) {
