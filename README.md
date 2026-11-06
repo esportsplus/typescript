@@ -122,6 +122,19 @@ Source maps are not rewritten (only specifier lengths change, within their line)
 - **`complexity`** — cognitive complexity per function, following the [SonarSource specification](https://www.sonarsource.com/docs/CognitiveComplexity.pdf). A function scores +1 for each `if`, `else if`, `else`, ternary, `switch` (not per `case`), loop, `catch`, labelled `break`/`continue`, each run of like logical operators (`a && b && c || d` is +2; `!` and calls end a run), and each direct recursive call (a call to the function's own name, or `this.<name>(…)` in a method; matched by name, so a shadowing binding can miscount). `if`, ternaries, `switch`, loops and `catch` also add their nesting depth; `else if`, `else` and `try`/`finally` do not nest. A function is reported when its score is above `cognitive` (default `21`, so 22 and over). **Each function is scored separately, as `cccc` and ESLint's code-path rules do**: a nested function or callback is its own function, never added to its parent's score, but it starts one nesting level below the structure it sits in, so its branches cost what the specification says they cost — they are just charged to the function that holds them.
 - **`crap`** — the C.R.A.P. score per function, `complexity² × (1 − coverage)³ + complexity`, from the Istanbul `coverage-final.json` your test run writes (Vitest: `coverage.provider: "v8"` with the `json` reporter). `complexity` is McCabe's cyclomatic complexity as ESLint/oxlint's classic `complexity` rule counts it: 1, plus each `if`, ternary, loop, `catch`, non-default `case`, `&&`/`||`/`??`, logical assignment, `?.`, and default value (parameter or destructuring). `coverage` is the function's statement coverage: each statement counts toward the innermost function holding its start, so a callback's statements are its own; a function with no statements counts as covered when it ran. A function is reported when its score is above `max` (default `24`, so 25 and over: an untested function with complexity 5, or a 50%-covered one with complexity 9). A file the report does not list is outside the coverage scope and is not scored, so give the coverage run an `include` that lists every source (`coverage.include: ["src/**"]`) to score untested files at 0%. When the report is missing or unreadable, the channel emits one finding on the tsconfig — CRAP was not checked, with the path — instead of passing silently. Run the tests with coverage before `tsc`; a report older than the sources maps statements to the wrong functions. It is its own channel rather than a `complexity` option because it needs a coverage run that the cognitive check does not, and so can be enabled, and gated, on its own.
 - **`duplicates`** — redundant code. Every function body, and every other block, of at least `min` statements (counted recursively; default 6) is fingerprinted by hashing its syntax tree with identifiers numbered by first appearance and literals reduced to their kind, so a renamed copy with different values still matches while `a + a` and `a + b` do not. Comments are ignored. Each clone group is reported once, at its first copy (by file, then position), with every other copy as related information; blocks inside a reported copy are not reported again. The default skips getters, guards and one-liners, and the two-to-five-statement arrange/act/assert shapes that test cases differing only in their inputs collapse to.
+- **`deadcode`** — dead code, from the project's own import graph (it replaces knip). Entry points are the `package.json` `exports` (every condition and subpath; a `*` pattern takes every source under the directory before its `*`), `main`, `types`/`typings` and `bin` targets, plus the files package.json scripts run with `node <file>` (`-e`/`-p` evaluate code instead and are skipped). A target under `outDir` or `declarationDir` maps back to the source at the same path under `rootDir` (TypeScript's default: the tsconfig's directory); when the tsconfig's `rootDir` is wider than the build's (a `.dev` config that also takes in `test/`), the shallowest non-test source ending in the same relative path stands in. A target outside the program (a `bin/` script) is read, and its relative `import`/`import()`/`require()` specifiers are followed one level, as targets themselves. Tests are consumers: files under a top-level `test/`, `tests/`, `bench/`, `benchmark(s)/` directory or any `__tests__/`, `*.test.*`/`*.spec.*`/`*.bench.*` files, and root `*.config.*` files (vitest, vite). Their imports count; they are never reported. It reports:
+  - **unused exports** — an export no other reached file imports. Imports are followed through `export { x } from`, `export * from` (by name, never `default`) and `export * as ns from`; a namespace import counts only the members it reads (`ns.x`, `ns.T`) unless the namespace escapes as a value; `import()`, `require()`, `import x = require()` and `import('…')` types take every export. Entry points export everything. List a deliberate one as `"file#export"` (relative to the tsconfig) in `ignore`: `"deadcode": { "ignore": ["src/guard/adapter.ts#ModifierFlags"] }` (an explicit re-export that settles an `export *` name collision is one).
+  - **unused files** — a non-test source reachable from no entry point or test. Its own imports count for nothing, and its exports are not reported separately.
+  - **unused dependencies** — a `dependencies` or `peerDependencies` entry nothing uses, anchored at its key. A package is used when a project file, or a script a target names, imports it (`pkg`, `pkg/sub`, `@scope/pkg`) or `/// <reference types>` names it; `@types/x` when `x` is used (`@types/scope__pkg` for `@scope/pkg`), `@types/node` by any Node built-in, and any name in `compilerOptions.types`. A script uses a dependency by running one of the commands its installed `package.json` `bin` declares, as the first word of a command (after `VAR=value` assignments, `npx`/`pnpx`/`bunx` and `pnpm`/`yarn`/`npm`/`bun` `exec`/`dlx`/`x`). `devDependencies` are not checked.
+
+  Without a readable `package.json` beside the tsconfig there are no entry points, and the channel reports nothing.
+- **`package`** — the project's `package.json` against the packaging standard, each finding at the offending key: `"type": "module"`; no CommonJS `main` (`.cjs`); with a `build` script, `prepare` runs it (`pnpm build`, `npm run build`, … as one of its commands); each object entry of `exports` (or the map itself, when its keys are conditions) has `types` and `default` (or `import`); at most `maxDependencies` runtime `dependencies` (default `1`). Without a `package.json` it reports nothing.
+- **`styles`** — CSS performance rules over the stylesheets the project imports (`.css`, `.scss`, `.sass`, `.less`; discovered as `loc.files` discovers them, through `@import`/`@use`/`@forward`). Comments, strings and `url()` bodies are ignored; Sass/Less `//` comments, `#{…}`/`@{…}` interpolation and the indented `.sass` syntax are understood. It reports, at the offending token:
+  - `transition`/`transition-property` (prefixed too) naming `top`, `left`, `right`, `bottom`, `width` or `height`, and those properties inside `@keyframes`: animate `transform`/`opacity` instead;
+  - `will-change` other than `transform`, `opacity` or `auto`;
+  - `backdrop-filter` on a rule with no `position: fixed` or `sticky` (its own, or the rule's it is nested in through `&:hover`/`&.x` or `@media`/`@supports`/`@container`/`@layer`);
+  - `100vh`: use `100dvh`;
+  - with `zIndex: number[]` set, a literal `z-index` integer not on that scale (variables and custom properties are how a scale is named, and are not checked).
 
 Only channels you configure run; a channel is otherwise off. It rides the `tsc` passthrough (build/CI), and ships an LSP server so editors can render the same findings.
 
@@ -155,7 +168,10 @@ Unlike `compilerOptions.plugins` — which `extends` **replaces** wholesale — 
             "max": 24,                       // reports functions scoring above 24
             "coverage": "coverage/coverage-final.json"   // relative to this tsconfig
         },
-        "duplicates": { "min": 6 }           // clones of 6+ statements; a positive integer
+        "duplicates": { "min": 6 },          // clones of 6+ statements; a positive integer
+        "deadcode": { "ignore": ["src/a.ts#reExported"] },   // "file#export" pairs to keep
+        "package": { "maxDependencies": 1 },  // the default
+        "styles": { "zIndex": [0, 10, 100, 1000] }     // optional; without it z-index is not checked
     }
 }
 ```
@@ -166,7 +182,7 @@ Each channel's `severity` is `"error"`, `"warn"`, `"info"`, or `"off"` — `erro
 
 The `tsc` wrapper checks each project once: it opens one API program, runs analyze and gathers the compiler's diagnostics from it, then emits with `tsc.js --noCheck` (a project with transformer plugins first transforms its files and checks the transformed program). `tsc.js` checks on its own only when the invocation is something the API program cannot honor: no tsconfig, informational flags, `--watch`, or compiler flags on the command line. Findings print to stderr.
 
-Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, every path `loc.files` discovery probed (so editing, adding or deleting an imported stylesheet or shader re-runs it), the guard config, the `crap` channel's coverage report, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
+Analyze's findings are cached under `node_modules/.cache/@esportsplus/typescript/guard/`, one entry per tsconfig, keyed by every file the program reads, every path `loc.files` and `styles` discovery probed (so editing, adding or deleting an imported stylesheet or shader re-runs it), the `package.json`, `bin` scripts and installed dependency manifests `deadcode` and `package` read, the guard config, the `crap` channel's coverage report, the lockfile and this package's own build; any change re-runs the whole analysis, an unchanged project costs a hash. `ESPORTSPLUS_ANALYZE_CACHE=0` disables the cache; `ESPORTSPLUS_TIMINGS=1` prints how long each phase took (open, analyze per channel, transform, diagnostics, emit).
 
 The wrapper exits non-zero (`1`) when any finding is at error level (its own level, capped by its channel's `severity`); `warn` channels never fail the build. A rejected or removed config key is a hard error and also exits `1`.
 
@@ -304,7 +320,7 @@ It carries no file-specific overrides. This repo lints with `oxlintrc.local.json
 { "scripts": { "lint": "oxlint -c oxlintrc.json --type-aware --deny-warnings" } }
 ```
 
-The shared publish workflow runs `pnpm run lint` (when defined) before `verify`. No formatter is shipped: oxfmt's Prettier-compatible output conflicts with the double blank lines between file sections.
+The shared publish workflow runs `pnpm run precommit`, which includes `lint`. No formatter is shipped: oxfmt's Prettier-compatible output conflicts with the double blank lines between file sections.
 
 ## TypeScript 7 migration
 
@@ -318,12 +334,18 @@ This package targets `typescript@^7`, shipped as a regular `dependencies` entry.
 ## Scripts
 
 ```bash
-pnpm build       # tsc -p tsconfig.package.json
+pnpm build       # compile: tsc -p tsconfig.package.json, the specifier rewrite, and the overlay copy
 pnpm test        # vitest run
-pnpm coverage    # vitest run --coverage; writes coverage/coverage-final.json for the crap channel
+pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up; writes coverage/coverage-final.json for the crap channel
+pnpm lint        # oxlint, type-aware
+pnpm precommit   # coverage, build, the guard (node bin/tsc --noEmit), lint: in order, stopping at the first failure
 pnpm bench:run   # vitest bench --run
-pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up
-pnpm deadcode    # knip: unused files, exports and dependencies
 ```
 
 `pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per `src/` file below 100%, raised in place (`thresholds.autoUpdate`) whenever a full run beats it, so coverage cannot drop without failing the run; every file without an entry, a new one included, must be fully covered. Commit the rewritten config with the change that raised it, and delete a file's entry once it reaches 100%.
+
+`pnpm precommit` is the full check, and what the publish workflow runs. Coverage runs first so the `crap` channel scores fresh data; the guard runs after the build because the `tsc` wrapper (`bin/tsc`) loads `build/`. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding.
+
+### Pre-commit hook
+
+`.githooks/pre-commit` runs `pnpm precommit` before every commit. `prepare` (run by `pnpm install`) builds, then `scripts/hooks.js` points git at the directory (`git config core.hooksPath .githooks`). It acts only when the working directory is the git root of this repository, so installing the package as a dependency (no `.git` of its own, or inside another repository) changes nothing. No hook manager is installed. To run it by hand: `pnpm precommit`; to skip it once, `git commit --no-verify`.
