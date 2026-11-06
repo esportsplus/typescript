@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { API, type Diagnostic, DiagnosticCategory } from 'typescript/sync';
 import { build, classifyFlags, isPlugin, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze } from '~/cli/tsc';
 import { flatten, format } from '~/cli/diagnostics';
-import { createFixtureDir, MARKER_PLUGIN } from './fixtures';
+import { captureErrors, createFixtureDir, hasPrefixedError, MARKER_PLUGIN, mockExit, useTmpDir } from './fixtures';
 import checkers from '~/guard/checker';
 import languageService from '~/compiler/language-service';
 import sourcemap from '~/compiler/sourcemap';
@@ -35,40 +35,6 @@ function asyncClients(): number {
     }
 
     return count;
-}
-
-function captureErrors(): string[] {
-    let errors: string[] = [];
-
-    vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
-
-    return errors;
-}
-
-function hasPrefixedError(errors: string[], needle: string): boolean {
-    return errors.some((line) => line.includes('@esportsplus/typescript') && line.includes(needle));
-}
-
-function mockExit(exits: number[], label: string): void {
-    vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
-        exits.push(code ?? 0);
-
-        throw new Error(`${label}: process.exit(${code ?? 0})`);
-    }) as typeof process.exit);
-}
-
-function useTmpDir(prefix: string): () => string {
-    let dir = '';
-
-    beforeEach(() => {
-        dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-    });
-
-    afterEach(() => {
-        fs.rmSync(dir, { force: true, recursive: true });
-    });
-
-    return () => dir;
 }
 
 

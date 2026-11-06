@@ -1,4 +1,7 @@
+import { afterEach, beforeEach, vi } from 'vitest';
+
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 
@@ -32,6 +35,14 @@ function collect(dir: string, base: string, results: string[]): void {
     }
 }
 
+
+const captureErrors = (): string[] => {
+    let errors: string[] = [];
+
+    vi.spyOn(console, 'error').mockImplementation((msg?: unknown) => { errors.push(String(msg)); });
+
+    return errors;
+};
 
 const createFixture = (dir: string, options: FixtureOptions = {}): string => {
     fs.mkdirSync(dir, { recursive: true });
@@ -67,6 +78,18 @@ const createFixtureDir = (prefix: string): string => {
     return fs.mkdtempSync(path.join(storage, prefix));
 };
 
+const hasPrefixedError = (errors: string[], needle: string): boolean => {
+    return errors.some((line) => line.includes('@esportsplus/typescript') && line.includes(needle));
+};
+
+const mockExit = (exits: number[], label: string): void => {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
+        exits.push(code ?? 0);
+
+        throw new Error(`@esportsplus/typescript: ${label}: process.exit(${code ?? 0})`);
+    }) as typeof process.exit);
+};
+
 const snapshotTree = (dir: string): string[] => {
     let results: string[] = [];
 
@@ -75,5 +98,29 @@ const snapshotTree = (dir: string): string[] => {
     return results.sort();
 };
 
+// A fresh directory under the OS temp dir for each test of the calling suite
+const useTmpDir = (prefix: string): () => string => {
+    let dir = '';
 
-export { createFixture, createFixtureDir, MARKER_PLUGIN, snapshotTree };
+    beforeEach(() => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    });
+
+    afterEach(() => {
+        fs.rmSync(dir, { force: true, recursive: true });
+    });
+
+    return () => dir;
+};
+
+
+export {
+    captureErrors,
+    createFixture,
+    createFixtureDir,
+    hasPrefixedError,
+    MARKER_PLUGIN,
+    mockExit,
+    snapshotTree,
+    useTmpDir
+};
