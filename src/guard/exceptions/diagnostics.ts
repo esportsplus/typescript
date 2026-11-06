@@ -264,4 +264,4 @@ function calleeDisplay(res: CalleeResolution, call: CallLike): string | undefine
     return ts.isIdentifier(callee) ? callee.text : undefined;
 }
 
-export { checkErrorCause, reportMode, walkDiagnostics };
+export { calleeDisplay, checkErrorCause, reportMode, walkDiagnostics };

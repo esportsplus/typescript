@@ -15,6 +15,7 @@ import {
 } from './env';
 import { escapeOf } from './escape';
 import { declaredExceptions } from './jsdoc';
+import { checkSwallow } from './swallow';
 import { bottom, equals, type ExceptionsValue, isEmpty, originsOf, render, subtract, widen } from './value';
 
 import type { Channel, DiagnoseContext, Diagnostic, Summary, TransferContext } from '../kernel/types';
@@ -134,6 +135,7 @@ function createExceptionsChannel(throwIndex: ThrowIndex): Channel<ExceptionsValu
             }
             if (body) {
                 checkErrorCause(body, out);
+                checkSwallow(env, body, out);
                 walkDiagnostics(env, ctx, body, undefined, undefined, out);
             }
             return out;

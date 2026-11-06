@@ -3,6 +3,131 @@
         {
             "channel": "exceptions",
             "location": {
+                "column": 9,
+                "end": 2486,
+                "fileName": "src/compiler/manifest.ts",
+                "line": 83,
+                "pos": 2481
+            },
+            "message": "Empty catch swallows Error | SyntaxError — handle or rethrow it, or name the error `_…` to ignore it on purpose",
+            "related": [
+                {
+                    "location": {
+                        "column": 24,
+                        "end": 2273,
+                        "fileName": "src/compiler/manifest.ts",
+                        "line": 76,
+                        "pos": 2209
+                    },
+                    "message": "may throw SyntaxError (from JSON.parse)"
+                },
+                {
+                    "location": {
+                        "column": 35,
+                        "end": 2272,
+                        "fileName": "src/compiler/manifest.ts",
+                        "line": 76,
+                        "pos": 2220
+                    },
+                    "message": "may throw Error (from readFileSync)"
+                }
+            ]
+        },
+        {
+            "channel": "exceptions",
+            "location": {
+                "column": 5,
+                "end": 5888,
+                "fileName": "src/compiler/language-service.ts",
+                "line": 214,
+                "pos": 5883
+            },
+            "message": "Catch turns Error into `undefined` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
+            "related": [
+                {
+                    "location": {
+                        "column": 20,
+                        "end": 5764,
+                        "fileName": "src/compiler/language-service.ts",
+                        "line": 208,
+                        "pos": 5737
+                    },
+                    "message": "may throw Error (from readFileSync)"
+                }
+            ]
+        },
+        {
+            "channel": "exceptions",
+            "location": {
+                "column": 5,
+                "end": 1431,
+                "fileName": "src/guard/kernel/cache.ts",
+                "line": 53,
+                "pos": 1426
+            },
+            "message": "Catch turns Error into `null` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
+            "related": [
+                {
+                    "location": {
+                        "column": 16,
+                        "end": 1412,
+                        "fileName": "src/guard/kernel/cache.ts",
+                        "line": 51,
+                        "pos": 1391
+                    },
+                    "message": "may throw Error (from readFileSync)"
+                }
+            ]
+        },
+        {
+            "channel": "exceptions",
+            "location": {
+                "column": 9,
+                "end": 3380,
+                "fileName": "src/guard/kernel/cache.ts",
+                "line": 104,
+                "pos": 3375
+            },
+            "message": "Empty catch swallows SyntaxError — handle or rethrow it, or name the error `_…` to ignore it on purpose",
+            "related": [
+                {
+                    "location": {
+                        "column": 25,
+                        "end": 3246,
+                        "fileName": "src/guard/kernel/cache.ts",
+                        "line": 98,
+                        "pos": 3211
+                    },
+                    "message": "may throw SyntaxError (from JSON.parse)"
+                }
+            ]
+        },
+        {
+            "channel": "exceptions",
+            "location": {
+                "column": 5,
+                "end": 18698,
+                "fileName": "src/cli/tsc.ts",
+                "line": 543,
+                "pos": 18693
+            },
+            "message": "Catch turns Error | TypeError into `undefined` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
+            "related": [
+                {
+                    "location": {
+                        "column": 15,
+                        "end": 18650,
+                        "fileName": "src/cli/tsc.ts",
+                        "line": 540,
+                        "pos": 18635
+                    },
+                    "message": "may throw Error | TypeError (from analyze)"
+                }
+            ]
+        },
+        {
+            "channel": "exceptions",
+            "location": {
                 "column": 18,
                 "end": 9158,
                 "fileName": "src/lsp/server.ts",
