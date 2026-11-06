@@ -5,10 +5,12 @@
         "src/cli/tsc.ts",
         "src/compiler/index.ts",
         "src/index.ts",
+        "src/lint/index.ts",
         "src/lsp/bin.ts",
         "src/lsp/index.ts"
     ],
     "ignore": [
+        "src/lint/anti-slop/**",
         "test/**/fixtures/**"
     ],
     "project": [
