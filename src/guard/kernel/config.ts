@@ -16,42 +16,28 @@ const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'c
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
-const OPTION_KEYS: Readonly<Record<string, ReadonlyArray<string>>> = {
-    async: [],
-    comments: ['exclude', 'max'],
-    complexity: ['cognitive'],
-    crap: ['coverage', 'max'],
-    duplicates: ['min'],
-    exceptions: ['report'],
-    loc: ['files'],
-    resources: [],
-};
-
-const LIMITS = ['error', 'warn'] as const;
-
-// Option validators by `channel.option`; each returns what the value must be, or undefined when it is valid.
-const OPTION_VALUES: Readonly<Record<string, (value: unknown) => string | undefined>> = {
-    'complexity.cognitive': (value) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : 'must be a non-negative integer'),
-    'crap.coverage': (value) => (typeof value === 'string' && value !== '' ? undefined : 'must be a non-empty path'),
-    'crap.max': (value) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : 'must be a non-negative number'),
-    'duplicates.min': (value) => (Number.isInteger(value) && (value as number) > 0 ? undefined : 'must be a positive integer'),
-};
+const LOC_ENTRY_KEYS = ['error', 'warn'] as const;
 
 const RANK: Readonly<Record<Severity, number>> = { error: 3, info: 1, off: 0, warn: 2 };
 
 type RawConfig = Record<string, unknown>;
 
-function checkComments(options: Record<string, unknown>): void {
-    let { exclude, max } = options;
+// Returns the error message for `value` at config path `at`, or undefined when it is valid
+type Validator = (value: unknown, at: string) => string | undefined;
 
-    if (max !== undefined && !(Number.isInteger(max) && (max as number) >= 1)) {
-        fail('comments.max must be a positive integer');
-    }
+// Keyed by `channel.option`, which also makes the option supported; a bare `channel` key checks the
+// channel's options together, after each one passed its own validator
+const VALIDATORS: Readonly<Record<string, Validator>> = {
+    'comments.exclude': (value, at) => (Array.isArray(value) && value.every((e) => e === 'jsdoc') ? undefined : `${at} must be an array of "jsdoc"`),
+    'comments.max': positive,
+    'complexity.cognitive': (value, at) => (Number.isInteger(value) && (value as number) >= 0 ? undefined : `${at} must be a non-negative integer`),
+    'crap.coverage': (value, at) => (typeof value === 'string' && value !== '' ? undefined : `${at} must be a non-empty path`),
+    'crap.max': (value, at) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : `${at} must be a non-negative number`),
+    'duplicates.min': positive,
+    'exceptions.report': () => undefined,
+    'loc.files': locFiles,
+};
 
-    if (exclude !== undefined && !(Array.isArray(exclude) && exclude.every((e) => e === 'jsdoc'))) {
-        fail('comments.exclude must be an array of "jsdoc"');
-    }
-}
 
 function fail(message: string): never {
     throw new Error(`analyze config: ${message}`);
@@ -65,6 +51,59 @@ function absent(value: unknown): boolean {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// One `loc.files` value: `{ warn, error }`, two positive integers with warn below error
+function locEntry(limits: unknown, at: string): string | undefined {
+    if (!isPlainObject(limits)) {
+        return `${at} must be an object { "warn": number, "error": number }`;
+    }
+
+    for (let key of Object.keys(limits)) {
+        if (!(LOC_ENTRY_KEYS as ReadonlyArray<string>).includes(key)) {
+            return `${at}.${key} is not a supported option (expected "warn" and "error")`;
+        }
+    }
+
+    for (let key of LOC_ENTRY_KEYS) {
+        let invalid = positive(limits[key], `${at}.${key}`);
+
+        if (invalid) {
+            return invalid;
+        }
+    }
+
+    let error = limits['error'] as number,
+        warn = limits['warn'] as number;
+
+    return warn < error ? undefined : `${at}.warn (${warn}) must be less than ${at}.error (${error})`;
+}
+
+// `loc.files`: file pattern -> limits; a `null` value deletes an inherited pattern
+function locFiles(files: unknown, at: string): string | undefined {
+    if (!isPlainObject(files)) {
+        return `${at} must be an object mapping a file pattern to { "warn": number, "error": number }`;
+    }
+
+    for (let pattern of Object.keys(files)) {
+        if (absent(files[pattern])) {
+            continue;
+        }
+
+        let invalid = pattern.trim() === ''
+            ? `${at} keys must be non-empty file patterns`
+            : locEntry(files[pattern], `${at}["${pattern}"]`);
+
+        if (invalid) {
+            return invalid;
+        }
+    }
+
+    return undefined;
+}
+
+function positive(value: unknown, at: string): string | undefined {
+    return Number.isInteger(value) && (value as number) >= 1 ? undefined : `${at} must be a positive integer`;
 }
 
 function parseSeverity(value: unknown, channel: string): Severity {
@@ -86,70 +125,25 @@ function parseChannel(name: string, raw: unknown): ChannelConfig {
         if (key === 'severity' || absent(raw[key])) {
             continue;
         }
-        if (!OPTION_KEYS[name]!.includes(key)) {
-            fail(`${name}.${key} is not a supported option`);
-        }
 
-        let invalid = OPTION_VALUES[`${name}.${key}`]?.(raw[key]);
+        let at = `${name}.${key}`,
+            validate = Object.hasOwn(VALIDATORS, at) ? VALIDATORS[at]! : fail(`${at} is not a supported option`),
+            invalid = validate(raw[key], at);
 
         if (invalid) {
-            fail(`${name}.${key} ${invalid}`);
+            fail(invalid);
         }
 
         options[key] = raw[key];
     }
-    if (name === 'comments') {
-        checkComments(options);
+
+    let invalid = VALIDATORS[name]?.(options, name);
+
+    if (invalid) {
+        fail(invalid);
     }
-    if (name === 'loc' && options['files'] !== undefined) {
-        validateLocFiles(options['files']);
-    }
+
     return { options, severity: parseSeverity(raw['severity'], name) };
-}
-
-// `loc.files`: file pattern -> `{ warn, error }`, two positive integers with warn below error.
-function validateLocFiles(files: unknown): void {
-    if (!isPlainObject(files)) {
-        fail(`loc.files must be an object mapping a file pattern to { "warn": number, "error": number }`);
-    }
-
-    for (let pattern of Object.keys(files)) {
-        let at = `loc.files["${pattern}"]`,
-            limits = files[pattern];
-
-        if (absent(limits)) {
-            continue;
-        }
-
-        if (pattern.trim() === '') {
-            fail(`loc.files keys must be non-empty file patterns`);
-        }
-
-        if (!isPlainObject(limits)) {
-            fail(`${at} must be an object { "warn": number, "error": number }`);
-        }
-
-        for (let key of Object.keys(limits)) {
-            if (!(LIMITS as ReadonlyArray<string>).includes(key)) {
-                fail(`${at}.${key} is not a supported option (expected "warn" and "error")`);
-            }
-        }
-
-        for (let key of LIMITS) {
-            let value = limits[key];
-
-            if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-                fail(`${at}.${key} must be a positive integer`);
-            }
-        }
-
-        let error = limits['error'] as number,
-            warn = limits['warn'] as number;
-
-        if (warn >= error) {
-            fail(`${at}.warn (${warn}) must be less than ${at}.error (${error})`);
-        }
-    }
 }
 
 // Turn the raw parsed `tsc-guard` object into a validated, defaulted config.
