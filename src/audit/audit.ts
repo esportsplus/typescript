@@ -8,6 +8,12 @@ import cache from '../cache';
 import path from 'path';
 
 
+type Io = {
+    cwd: string;
+    stderr: { write(text: string): unknown };
+    stdout: { write(text: string): unknown };
+};
+
 type Result = {
     code: number;
     output: string;
@@ -89,5 +95,21 @@ const run = async (argv: string[], cwd = process.cwd()): Promise<Result> => {
     };
 };
 
+// The bin: prints the report and returns the exit code, 2 for bad arguments or any other error
+const main = async (argv: string[], io: Io): Promise<number> => {
+    try {
+        let { code, output } = await run(argv, io.cwd);
 
-export { run };
+        io.stdout.write(output);
+
+        return code;
+    }
+    catch (error) {
+        io.stderr.write(`${String(error)}\n`);
+
+        return 2;
+    }
+};
+
+
+export { main, run };

@@ -44,7 +44,7 @@ const EXTENSION = path.extname(fileURLToPath(import.meta.url));
 const SETUP = fileURLToPath(new URL(`./setup${EXTENSION}`, import.meta.url));
 
 // What shapes the collected ranges; analysis reruns every time, so it stays out of the key
-const COLLECTOR = [SETUP, fileURLToPath(new URL(`./v8${EXTENSION}`, import.meta.url))];
+const COLLECTOR = [SETUP, ...['collector', 'v8'].map((name) => fileURLToPath(new URL(`./${name}${EXTENSION}`, import.meta.url)))];
 
 
 function absorb(output: string, root: string, results: Map<string, Executed>): void {
@@ -53,12 +53,12 @@ function absorb(output: string, root: string, results: Map<string, Executed>): v
             continue;
         }
 
+        // Every line is the collector's, for a test the reporter has seen; the last is empty
         for (let line of fs.readFileSync(path.join(output, name), 'utf8').split('\n')) {
-            let record: unknown = line ? JSON.parse(line) : null,
-                test = isRecord(record) ? results.get(record.id) : undefined;
+            let record: unknown = line ? JSON.parse(line) : null;
 
-            if (test && isRecord(record)) {
-                merge(test.scripts, record.scripts);
+            if (isRecord(record)) {
+                merge(results.get(record.id)!.scripts, record.scripts);
             }
         }
     }
@@ -73,12 +73,20 @@ function absorb(output: string, root: string, results: Map<string, Executed>): v
         }
 
         for (let name of fs.readdirSync(dir)) {
-            let parsed: unknown = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
-
-            if (isChildCoverage(parsed)) {
-                merge(test.scripts, flatten(parsed.result, root, CHILD_PREFIX));
-            }
+            merge(test.scripts, flatten(childCoverage(fs.readFileSync(path.join(dir, name), 'utf8')), root, CHILD_PREFIX));
         }
+    }
+}
+
+// A subprocess killed while exiting leaves its coverage file cut short; it adds nothing rather than failing the audit
+function childCoverage(text: string): ScriptCoverage[] {
+    try {
+        let parsed: unknown = JSON.parse(text);
+
+        return isChildCoverage(parsed) ? parsed.result : [];
+    }
+    catch {
+        return [];
     }
 }
 
@@ -99,7 +107,7 @@ function hashSource(script: string, hashes: Map<string, string | null>): string 
         return known;
     }
 
-    let content = url.startsWith('file:') ? cache.read(fileURLToPath(url)) : null,
+    let content = cache.read(fileURLToPath(url)),
         value = content && hash(content);
 
     hashes.set(url, value);
@@ -133,13 +141,7 @@ function isRecord(value: unknown): value is { id: string; scripts: Coverage } {
 }
 
 function keyOf(file: string, root: string): string {
-    let parts: (Buffer | string)[] = [cache.read(file) ?? '', cache.read(cache.lockfile(root)) ?? ''];
-
-    for (let i = 0, n = COLLECTOR.length; i < n; i++) {
-        parts.push(cache.read(COLLECTOR[i]!) ?? '');
-    }
-
-    return hash(parts.map((part) => hash(part)).join('\0'));
+    return hash([file, cache.lockfile(root), ...COLLECTOR].map((name) => hash(String(cache.read(name)))).join('\0'));
 }
 
 // The file's tests from the last run, while neither it nor any script its tests ran has changed since
@@ -189,7 +191,7 @@ function reporter(results: Map<string, Executed>): Reporter {
                 duration: test.diagnostic()?.duration ?? 0,
                 file: test.module.moduleId,
                 id: test.id,
-                line: test.location?.line ?? 0,
+                line: test.location!.line,
                 name: test.fullName,
                 scripts: {},
                 state: test.result().state
@@ -203,11 +205,8 @@ function save(dir: string, root: string, file: string, tests: Executed[], hashes
 
     for (let i = 0, n = tests.length; i < n; i++) {
         for (let script of Object.keys(tests[i]!.scripts)) {
-            let value = hashSource(script, hashes);
-
-            if (value !== null) {
-                sources[script] = value;
-            }
+            // Every script left after the run's prune still exists, so it hashes
+            sources[script] = hashSource(script, hashes)!;
         }
     }
 

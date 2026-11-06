@@ -3,14 +3,14 @@ import {
     isIdentifier, isImportDeclaration, isNoSubstitutionTemplateLiteral, isPropertyAccessExpression, isStringLiteral,
     isVariableDeclaration
 } from '../guard/adapter';
-import { features, readsSource } from './smells';
+import { features, isMock, readsSource } from './smells';
 
 import duplicates from '../guard/duplicates/check';
 import fs from 'fs';
 import path from 'path';
 
 import type * as ts from '../guard/adapter';
-import type { Features, Scope } from './smells';
+import type { Scope } from './smells';
 import type { Reason, StaticCase } from './types';
 
 
@@ -45,7 +45,11 @@ function analyzeFile(api: API, file: string, cases: StaticCase[], prints: Map<st
         collectFunctions(sf, functions);
         collectSites(sf, sf, extended(sf), false, sites);
 
-        let hoisted = fileMocks(features(sf, scope), sites);
+        let mocks: ts.CallExpression[] = [];
+
+        collectMocks(sf, mocks);
+
+        let hoisted = fileMocks(mocks, sites);
 
         for (let i = 0, n = sites.length; i < n; i++) {
             let entry = sites[i]!,
@@ -103,10 +107,22 @@ function collectFunctions(node: ts.Node, out: Map<string, ts.Node>): void {
     });
 }
 
+function collectMocks(node: ts.Node, out: ts.CallExpression[]): void {
+    if (isCallExpression(node) && isMock(node)) {
+        out.push(node);
+    }
+
+    forEachChild(node, (child) => {
+        collectMocks(child, out);
+
+        return undefined;
+    });
+}
+
 function collectSites(node: ts.Node, sf: ts.SourceFile, tests: Set<string>, skipped: boolean, out: Site[]): void {
     let names = isCallExpression(node) ? chain(node.expression) : null;
 
-    if (names && isCallExpression(node) && !names.includes('extend')) {
+    if (names && isCallExpression(node) && node.arguments.length > 0 && !names.includes('extend')) {
         let root = names[0]!,
             skip = skipped || root.startsWith('x') || names.includes('skip');
 
@@ -154,11 +170,11 @@ function extended(sf: ts.SourceFile): Set<string> {
 }
 
 // `vi.mock` hoists to the whole file; a `vi.doMock` outside every test (a hook, the module body) does too
-function fileMocks(found: Features, sites: Site[]): string[] {
+function fileMocks(mocks: ts.CallExpression[], sites: Site[]): string[] {
     let owned: string[] = [];
 
-    for (let i = 0, n = found.mocks.length; i < n; i++) {
-        let call = found.mocks[i]!;
+    for (let i = 0, n = mocks.length; i < n; i++) {
+        let call = mocks[i]!;
 
         if (isPropertyAccessExpression(call.expression) && call.expression.name.text === 'doMock' && sites.some((s) => s.body && call.pos >= s.body.pos && call.end <= s.body.end)) {
             continue;
@@ -180,8 +196,8 @@ function literal(node: ts.Node | undefined): string | null {
 
 // `vi.mock('./x')` or `vi.mock(import('./x'))` of a module the project owns
 function own(call: ts.CallExpression, out: string[]): void {
-    let arg = call.arguments[0],
-        specifier = literal(arg) ?? (arg && isCallExpression(arg) ? literal(arg.arguments[0]) : null);
+    let arg = call.arguments[0]!,
+        specifier = literal(arg) ?? (isCallExpression(arg) ? literal(arg.arguments[0]) : null);
 
     if (specifier !== null && OWNED_REGEX.test(specifier) && !out.includes(specifier)) {
         out.push(specifier);
@@ -225,7 +241,7 @@ function reasonsOf(entry: Site, scope: Scope, hoisted: string[]): Reason[] {
         reasons.push({ code: 'no-assertions' });
     }
     else if (found.assertions.every((a) => a.kind === 'existence')) {
-        reasons.push({ code: 'existence-only', detail: `${count} existence/shape assertion${count === 1 ? '' : 's'}` });
+        reasons.push({ code: 'existence-only', detail: `existence/shape assertions: ${count}` });
     }
 
     if (found.assertions.some((a) => a.kind === 'exact-output')) {
@@ -237,7 +253,7 @@ function reasonsOf(entry: Site, scope: Scope, hoisted: string[]): Reason[] {
     }
 
     if (found.sleeps > 0) {
-        reasons.push({ code: 'sleep', detail: `${found.sleeps} fixed wait${found.sleeps === 1 ? '' : 's'}` });
+        reasons.push({ code: 'sleep', detail: `fixed waits: ${found.sleeps}` });
     }
 
     for (let i = 0, n = found.mocks.length; i < n; i++) {
@@ -268,7 +284,7 @@ function site(call: ts.CallExpression, sf: ts.SourceFile, skipped: boolean, todo
         body,
         first: lineOf(sf, call.getStart(sf)),
         last: lineOf(sf, body ? body.getStart(sf) : call.getEnd()),
-        name: literal(args[0]) ?? (args[0] ? args[0].getText(sf) : '<anonymous>'),
+        name: literal(args[0]) ?? args[0]!.getText(sf),
         skipped,
         todo: todo || !body
     };

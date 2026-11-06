@@ -46,12 +46,14 @@ const HELPER_DEPTH = 4;
 
 const LOOPS = new Set([SyntaxKind.DoStatement, SyntaxKind.ForInStatement, SyntaxKind.ForOfStatement, SyntaxKind.ForStatement, SyntaxKind.WhileStatement]);
 
-const MOCKERS = new Set(['doMock', 'mock']);
+const MOCK_OWNERS = new Set(['vi', 'vitest']);
 
-const NEWLINE_REGEX = /\n/g;
+const MOCKERS = new Set(['doMock', 'mock']);
 
 // Exact text over this many lines is a serialized rendering rather than a value
 const MULTILINE = 3;
+
+const NEWLINE_REGEX = /\n/g;
 
 const READERS = new Set(['readFile', 'readFileSync']);
 
@@ -132,13 +134,22 @@ function isFunctionLike(node: ts.Node): boolean {
     return isArrowFunction(node) || isFunctionDeclaration(node) || isFunctionExpression(node);
 }
 
+// The call's result is source text: it reads a source file, or calls a helper that does
+function markRead(call: ts.CallExpression, reads: Set<string>): void {
+    reads.add(`@${call.pos}`);
+
+    for (let node: ts.Node = call.parent; !isFunctionLike(node); node = node.parent) {
+        if (isVariableDeclaration(node) && isIdentifier(node.name)) {
+            reads.add(node.name.text);
+
+            return;
+        }
+    }
+}
+
 function merge(into: Features, from: Features): void {
     into.assertions.push(...from.assertions);
     into.sleeps += from.sleeps;
-
-    for (let name of from.reads) {
-        into.reads.add(name);
-    }
 }
 
 function multiline(node: ts.Node | undefined, sf: ts.SourceFile): boolean {
@@ -159,29 +170,11 @@ function nameOf(callee: ts.Node): string | null {
     return isPropertyAccessExpression(callee) ? callee.name.text : null;
 }
 
-// `readFileSync('src/…')` whose result lands in a variable, which an assertion then reads
-function readInto(call: ts.CallExpression, sf: ts.SourceFile, reads: Set<string>): void {
-    let arg = call.arguments[0];
+// `readFileSync('src/…')`: the project's own source, not a fixture's
+function readsSourcePath(call: ts.CallExpression, sf: ts.SourceFile): boolean {
+    let text = call.arguments.map((arg) => arg.getText(sf)).join(', ');
 
-    if (!arg) {
-        return;
-    }
-
-    let text = arg.getText(sf);
-
-    if (!SOURCE_PATH_REGEX.test(text) || FIXTURE_REGEX.test(text)) {
-        return;
-    }
-
-    reads.add(`@${call.pos}`);
-
-    for (let node: ts.Node = call.parent; node && !isFunctionLike(node); node = node.parent) {
-        if (isVariableDeclaration(node) && isIdentifier(node.name)) {
-            reads.add(node.name.text);
-
-            return;
-        }
-    }
+    return SOURCE_PATH_REGEX.test(text) && !FIXTURE_REGEX.test(text);
 }
 
 function references(node: ts.Node, reads: Set<string>, raw: Set<string>): boolean {
@@ -229,11 +222,10 @@ function visitCall(call: ts.CallExpression, scope: Scope, depth: number, loops: 
         return;
     }
 
-    if (READERS.has(name)) {
-        readInto(call, scope.sf, out.reads);
+    if (READERS.has(name) && readsSourcePath(call, scope.sf)) {
+        markRead(call, out.reads);
     }
-    else if (MOCKERS.has(name) && isPropertyAccessExpression(call.expression) && isIdentifier(call.expression.expression)
-        && (call.expression.expression.text === 'vi' || call.expression.expression.text === 'vitest')) {
+    else if (isMock(call)) {
         out.mocks.push(call);
     }
     else if (!scope.fakeTimers && loops === 0 && sleep(call, name)) {
@@ -243,7 +235,13 @@ function visitCall(call: ts.CallExpression, scope: Scope, depth: number, loops: 
     let local = isIdentifier(call.expression) ? scope.functions.get(name) : undefined;
 
     if (local && depth < HELPER_DEPTH) {
-        merge(out, features(local, scope, depth + 1));
+        let inner = features(local, scope, depth + 1);
+
+        merge(out, inner);
+
+        if (inner.reads.size > 0) {
+            markRead(call, out.reads);
+        }
     }
     else if (!found && !local && ASSERT_HELPER_REGEX.test(name)) {
         out.assertions.push({ call: null, kind: 'value' });
@@ -268,6 +266,13 @@ const features = (body: ts.Node, scope: Scope, depth = 0): Features => {
     return out;
 };
 
+// `vi.mock(…)`, `vitest.doMock(…)`
+const isMock = (call: ts.CallExpression): boolean => {
+    let callee = call.expression;
+
+    return isPropertyAccessExpression(callee) && MOCKERS.has(callee.name.text) && isIdentifier(callee.expression) && MOCK_OWNERS.has(callee.expression.text);
+};
+
 // Whether an assertion reads the subject's own source text: a `?raw` import or a source-file read
 const readsSource = (found: Features, scope: Scope): boolean => {
     if (found.reads.size === 0 && scope.raw.size === 0) {
@@ -286,5 +291,5 @@ const readsSource = (found: Features, scope: Scope): boolean => {
 };
 
 
-export { features, readsSource };
-export type { Features, Scope };
+export { features, isMock, readsSource };
+export type { Scope };

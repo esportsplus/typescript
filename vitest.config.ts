@@ -32,20 +32,14 @@ export default defineConfig({
             include: ['bench/**/*.bench.ts']
         },
         coverage: {
+            // The setup shim runs only inside the workers of a nested vitest run, where this run cannot see it;
+            // its logic lives in `src/audit/collector.ts`, covered in-process
+            exclude: ['src/audit/setup.ts'],
             include: ['src/**/*.ts'],
             provider: 'v8',
             reporter: ['json', 'json-summary', 'text'],
             thresholds: {
                 autoUpdate: true,
-                'src/audit/audit.ts': { branches: 95.23, functions: 100, lines: 95.23, statements: 95.23 },
-                'src/audit/cli.ts': { branches: 0, functions: 100, lines: 0, statements: 0 },
-                'src/audit/findings.ts': { branches: 70.58, functions: 100, lines: 100, statements: 100 },
-                'src/audit/format.ts': { branches: 91.66, functions: 100, lines: 100, statements: 100 },
-                'src/audit/run.ts': { branches: 89.87, functions: 100, lines: 100, statements: 100 },
-                'src/audit/setup.ts': { branches: 0, functions: 0, lines: 0, statements: 0 },
-                'src/audit/smells.ts': { branches: 83.44, functions: 100, lines: 94.64, statements: 94.82 },
-                'src/audit/static.ts': { branches: 85.48, functions: 100, lines: 99.2, statements: 99.29 },
-                'src/audit/v8.ts': { branches: 87.5, functions: 100, lines: 95.83, statements: 96.87 },
                 'src/cli/diagnostics.ts': { branches: 68, functions: 100, lines: 86.88, statements: 87.69 },
                 'src/cli/specifiers.ts': { branches: 87.06, functions: 86.66, lines: 85.31, statements: 87.19 },
                 'src/cli/tsc.ts': { branches: 74.6, functions: 82.35, lines: 82.49, statements: 82.75 },

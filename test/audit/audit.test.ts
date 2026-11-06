@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFixtureDir } from '../cli/fixtures';
-import { run } from '~/audit/audit';
+import { main, run } from '~/audit/audit';
 
 import fs from 'fs';
 import path from 'path';
@@ -59,6 +59,18 @@ function byName(report: Report): Record<string, string[]> {
     return out;
 }
 
+// A throwaway project holding `files`; the caller removes it
+function fixture(files: Record<string, string>): string {
+    let dir = createFixtureDir('.fixture-audit-');
+
+    for (let [file, content] of Object.entries(files)) {
+        fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+        fs.writeFileSync(path.join(dir, file), content);
+    }
+
+    return dir;
+}
+
 async function audit(...argv: string[]): Promise<Report> {
     let result = await run(['--json', ...argv], root);
 
@@ -69,12 +81,7 @@ async function audit(...argv: string[]): Promise<Report> {
 
 
 beforeAll(() => {
-    root = createFixtureDir('.fixture-audit-');
-
-    for (let [file, content] of Object.entries(PROJECT)) {
-        fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
-        fs.writeFileSync(path.join(root, file), content);
-    }
+    root = fixture(PROJECT);
 });
 
 afterAll(() => {
@@ -111,26 +118,57 @@ describe('audit — redundancy', { timeout: 120_000 }, () => {
 describe('audit — test states', { timeout: 120_000 }, () => {
     // `fails` runs what `doubles` runs; were failures counted, `doubles` would have nothing unique
     it('counts failing and skipped tests, keeping both out of the redundancy analysis', async () => {
-        let project = createFixtureDir('.fixture-audit-states-');
-
-        try {
-            fs.mkdirSync(path.join(project, 'src'));
-            fs.writeFileSync(path.join(project, 'src/twice.ts'), 'export const twice = (n: number): number => n * 2;\n');
-            fs.writeFileSync(path.join(project, 'states.spec.ts'), [
+        let project = fixture({
+            // A file whose collection yields no test at all still counts as a file
+            'empty.spec.ts': 'export {};\n',
+            'src/twice.ts': 'export const twice = (n: number): number => n * 2;\n',
+            'states.spec.ts': [
                 `import { expect, it } from 'vitest';`,
                 `import { twice } from './src/twice';`,
                 ``,
                 `it('doubles', () => { expect(twice(2)).toBe(4); });`,
                 `it('fails', () => { expect(twice(2)).toBe(5); });`,
                 `it.skip('is skipped', () => { expect(twice(3)).toBe(6); });`
-            ].join('\n'));
+            ].join('\n')
+        });
 
-            let report = JSON.parse((await run(['--json', '--no-cache'], project)).output) as Report,
-                { output } = await run(['--static'], project);
+        try {
+            let report = JSON.parse((await run(['--json', '--no-cache'], project)).output) as Report;
 
-            expect(report.summary).toMatchObject({ failed: 1, redundant: 0, skipped: 1, tests: 3 });
+            expect(report.summary).toMatchObject({ failed: 1, files: 2, redundant: 0, skipped: 1, tests: 3 });
             expect(byName(report)).toEqual({ 'is skipped': ['skipped'] });
-            expect(output.split('\n')).toContain('Tests: 3 in 1 files (static only)');
+        }
+        finally {
+            fs.rmSync(project, { force: true, recursive: true });
+        }
+    });
+
+    // Without the subprocess's own coverage the lone test would cover nothing and read as redundant
+    it('skips a subprocess coverage file cut short or foreign, keeping the intact one', async () => {
+        let project = fixture({
+            'broken.spec.ts': [
+                `import { execFileSync } from 'child_process';`,
+                `import { expect, it } from 'vitest';`,
+                ``,
+                `import fs from 'fs';`,
+                `import path from 'path';`,
+                ``,
+                `it('triples beside broken coverage', () => {`,
+                `    let dir = process.env.NODE_V8_COVERAGE!;`,
+                ``,
+                `    fs.mkdirSync(dir, { recursive: true });`,
+                `    fs.writeFileSync(path.join(dir, 'coverage-cut.json'), '{"result": [');`,
+                `    fs.writeFileSync(path.join(dir, 'coverage-other.json'), '{}');`,
+                `    expect(execFileSync(process.execPath, [path.join(import.meta.dirname, 'src/child.mjs'), '2'], { encoding: 'utf8' })).toBe('6');`,
+                `});`
+            ].join('\n'),
+            'src/child.mjs': PROJECT['src/child.mjs']!
+        });
+
+        try {
+            let report = JSON.parse((await run(['--json', '--no-cache'], project)).output) as Report;
+
+            expect(report.summary).toMatchObject({ failed: 0, redundant: 0, tests: 1 });
         }
         finally {
             fs.rmSync(project, { force: true, recursive: true });
@@ -185,7 +223,34 @@ describe('audit — cli', { timeout: 120_000 }, () => {
         expect(report.summary).toMatchObject({ dynamic: false, flagged: 0, tests: 5 });
     });
 
-    it('rejects a malformed number', async () => {
-        await expect(run(['--top', 'many'], root)).rejects.toThrow(`test-audit: --top expects a non-negative number, got 'many'`);
+    it('reports a malformed argument on stderr and exits 2', async () => {
+        let err: string[] = [],
+            out: string[] = [],
+            code = await main(['--top', 'many'], { cwd: root, stderr: { write: (t: string) => err.push(t) }, stdout: { write: (t: string) => out.push(t) } });
+
+        expect(code).toBe(2);
+        expect(err).toEqual([`Error: test-audit: --top expects a non-negative number, got 'many'\n`]);
+        expect(out).toEqual([]);
+    });
+
+    it('runs the bin entry on process.argv, printing to stdout and setting the exit code', async () => {
+        let argv = process.argv,
+            exitCode = process.exitCode,
+            written: string[] = [],
+            write = vi.spyOn(process.stdout, 'write').mockImplementation((chunk: string | Uint8Array) => written.push(String(chunk)) > 0);
+
+        process.argv = ['node', 'esportsplus-test-audit', '--help'];
+
+        try {
+            await import('~/audit/cli');
+
+            expect(process.exitCode).toBe(0);
+            expect(written.join('')).toMatch(/^Usage: esportsplus-test-audit /);
+        }
+        finally {
+            process.argv = argv;
+            process.exitCode = exitCode;
+            write.mockRestore();
+        }
     });
 });

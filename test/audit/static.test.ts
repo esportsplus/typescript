@@ -49,6 +49,8 @@ describe('audit static — assertions', () => {
                 expect(add(1, 2)).toBeDefined();
                 expect([add(1, 2)]).toHaveLength(1);
                 expect(() => add(1, 2)).not.toThrow();
+                expect(() => add()).toThrow();
+                expect({ a: add(1, 2) }).toHaveProperty('a');
             });
             it('mixes in a value', () => {
                 expect(add(1, 2)).toBeTruthy();
@@ -74,6 +76,44 @@ describe('audit static — assertions', () => {
             'calls a helper that asserts nothing': ['no-assertions']
         });
     });
+
+    it('reads node:assert: a condition or an equality pins a value, a bare ok only existence', () => {
+        let found = reasons(`
+            it('asserts a condition', () => { assert(add(1, 2) === 3); });
+            it('asserts equality', () => { assert.equal(add(1, 2), 3); });
+            it('asserts truthiness', () => { assert.ok(add(1, 2)); });
+        `);
+
+        expect(found).toEqual({ 'asserts a condition': [], 'asserts equality': [], 'asserts truthiness': ['existence-only'] });
+    });
+
+    it('treats ruling out null or undefined as existence, and ruling out a value as a value', () => {
+        let found = reasons(`
+            it('rules out nothing', () => {
+                expect(find()).not.toBe(null);
+                expect(find()).not.toBe(undefined);
+            });
+            it('rules out a literal', () => { expect(find()).not.toBe(5); });
+            it('rules out a binding', () => { expect(find()).not.toBe(previous); });
+            it('rules out an element', () => { expect(list()).not.toContain('x'); });
+        `);
+
+        expect(found).toEqual({
+            'rules out a binding': [],
+            'rules out a literal': [],
+            'rules out an element': [],
+            'rules out nothing': ['existence-only']
+        });
+    });
+
+    it('counts expect.soft as an assertion, and no other call chain', () => {
+        let found = reasons(`
+            it('asserts softly', () => { expect.soft(add(1, 2)).toBe(3); });
+            it('chains builders', () => { builder.with(1).build(); config.sub.with(2).build(); make()(3); });
+        `);
+
+        expect(found).toEqual({ 'asserts softly': [], 'chains builders': ['no-assertions'] });
+    });
 });
 
 describe('audit static — change detectors', () => {
@@ -90,9 +130,21 @@ describe('audit static — change detectors', () => {
                 let text = readFileSync('fixtures/src/input.ts', 'utf8');
                 expect(compile(text)).toBe('ok');
             });
+            it('reads its source inline', () => { expect(readFileSync('src/math.ts', 'utf8')).toContain('+'); });
+            it('reads its source through a helper', () => { expect(loadSource()).toContain('+'); });
+            function loadSource() {
+                let text = readFileSync('src/math.ts', 'utf8');
+                return text;
+            }
         `);
 
-        expect(found).toEqual({ 'imports its source raw': ['source-text'], 'reads a fixture': [], 'reads its source': ['source-text'] });
+        expect(found).toEqual({
+            'imports its source raw': ['source-text'],
+            'reads a fixture': [],
+            'reads its source': ['source-text'],
+            'reads its source inline': ['source-text'],
+            'reads its source through a helper': ['source-text']
+        });
     });
 
     it('flags snapshots and multi-line exact text, not a one-line exact value', () => {
@@ -100,9 +152,21 @@ describe('audit static — change detectors', () => {
             it('snapshots', () => { expect(render()).toMatchSnapshot(); });
             it('pins rendered lines', () => { expect(render()).toBe('a\\nb\\nc'); });
             it('pins one line', () => { expect(render()).toBe('a'); });
+            it('pins a raw block', () => { expect(render()).toBe(\`a
+b
+c\`); });
+            it('pins a template', () => { expect(render(x)).toEqual(\`a
+\${x}
+c\`); });
         `);
 
-        expect(found).toEqual({ 'pins one line': [], 'pins rendered lines': ['exact-output'], 'snapshots': ['exact-output'] });
+        expect(found).toEqual({
+            'pins a raw block': ['exact-output'],
+            'pins a template': ['exact-output'],
+            'pins one line': [],
+            'pins rendered lines': ['exact-output'],
+            'snapshots': ['exact-output']
+        });
     });
 });
 
@@ -115,13 +179,21 @@ describe('audit static — doubles, timing, status', () => {
             it('mocks inside', () => { vi.doMock('~/thing'); expect(log()).toBe(2); });
         `);
 
+        let forms = reasons(`
+            vitest.mock(import('./src/store'));
+            vi.mock(modulePath);
+            it('runs under an import-form mock', () => { expect(log()).toBe(3); });
+        `);
+
         expect(found).toEqual({ 'mocks inside': ['owned-mock'], 'runs under the hoisted mock': ['owned-mock'] });
+        expect(forms).toEqual({ 'runs under an import-form mock': ['owned-mock'] });
     });
 
     it('flags a straight-line fixed sleep, not a polling loop or fake timers', () => {
         let found = reasons(`
             function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
             it('waits a fixed time', async () => { await sleep(50); expect(ready()).toBe(true); });
+            it('awaits a promised timer', async () => { await setTimeout(20); expect(ready()).toBe(true); });
             it('polls a condition', async () => {
                 while (!ready()) { await sleep(10); }
                 expect(ready()).toBe(true);
@@ -133,7 +205,7 @@ describe('audit static — doubles, timing, status', () => {
             it('advances a fake timer', () => { setTimeout(tick, 100); expect(ticks()).toBe(0); });
         `);
 
-        expect(found).toEqual({ 'polls a condition': [], 'waits a fixed time': ['sleep'] });
+        expect(found).toEqual({ 'awaits a promised timer': ['sleep'], 'polls a condition': [], 'waits a fixed time': ['sleep'] });
         expect(faked).toEqual({ 'advances a fake timer': [] });
     });
 
@@ -154,6 +226,23 @@ describe('audit static — doubles, timing, status', () => {
             'is skipped': ['skipped'],
             'runs as an extended test': []
         });
+    });
+});
+
+describe('audit static — call sites', () => {
+    it('finds tests in plain suites under any name, option or function form, past calls that are not tests', () => {
+        let found = reasons(`
+            const shared = make();
+            table['x']('y');
+            const expectDouble = (n) => { expect(n * 2).toBe(4); };
+            describe('a suite', () => {
+                it(\`backticked\`, () => { expectDouble(2); });
+                it(caseName, function () { expect(add(8, 8)).toBe(16); });
+                it('takes options', { timeout: 5 }, () => { expect(add(9, 9)).toBe(18); });
+            });
+        `);
+
+        expect(found).toEqual({ 'backticked': [], 'caseName': [], 'takes options': [] });
     });
 });
 
