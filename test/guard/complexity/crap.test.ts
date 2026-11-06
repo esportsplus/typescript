@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { open } from './fixture';
 
 import crap from '~/guard/crap/check';
+import fs from 'node:fs';
 import path from 'node:path';
 
 
@@ -139,6 +140,23 @@ describe('crap — unusable coverage', () => {
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/CRAP was not checked: .* could not be read/);
+    });
+
+    it('names a thrown non-Error value', () => {
+        let read = fs.readFileSync;
+
+        using _spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: fs.PathOrFileDescriptor, options?: unknown) => {
+            if (String(file).endsWith('coverage-final.json')) {
+                throw 'locked';
+            }
+
+            return read(file, options as BufferEncoding);
+        }) as typeof fs.readFileSync);
+
+        let diagnostics = run({ crap: {} }, '{}');
+
+        expect(diagnostics).toHaveLength(1);
+        expect(diagnostics[0]!.message).toMatch(/CRAP was not checked: .* could not be read \(locked\)/);
     });
 
     it('emits one not-checked finding for a file that is not Istanbul coverage', () => {

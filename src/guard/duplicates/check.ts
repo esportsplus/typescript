@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { forEachChild, getEntrySourceFiles, SyntaxKind } from '../adapter';
+import { forEachChild, getEntrySourceFiles, isIdentifier, isPrivateIdentifier, SyntaxKind } from '../adapter';
 import { isFunctionLike } from '../kernel/ids';
 
 import type * as ts from '../adapter';
@@ -38,7 +38,7 @@ function check(program: ts.Program, options: unknown): Diagnostic[] {
         diagnostics: Diagnostic[] = [],
         files = getEntrySourceFiles(program),
         groups = new Map<string, Unit[]>(),
-        min = (options as { min?: number }).min ?? DEFAULT_MIN,
+        min = minOf(options),
         reported = new Map<string, Unit[]>();
 
     for (let i = 0, n = files.length; i < n; i++) {
@@ -169,8 +169,8 @@ function fingerprint(body: ts.Node): string {
     let visit = (node: ts.Node): undefined => {
         let kind = node.kind;
 
-        if (kind === SyntaxKind.Identifier || kind === SyntaxKind.PrivateIdentifier) {
-            let text = (node as ts.Identifier).text,
+        if (isIdentifier(node) || isPrivateIdentifier(node)) {
+            let text = node.text,
                 index = names.get(text);
 
             if (index === undefined) {
@@ -189,9 +189,7 @@ function fingerprint(body: ts.Node): string {
             return undefined;
         }
 
-        let operator = (node as { operator?: unknown }).operator;
-
-        parts.push(typeof operator === 'number' ? `${kind}:${operator}(` : `${kind}(`);
+        parts.push('operator' in node && typeof node.operator === 'number' ? `${kind}:${node.operator}(` : `${kind}(`);
         forEachChild(node, visit);
         parts.push(')');
 
@@ -224,6 +222,12 @@ function locate(node: ts.Node, sf: ts.SourceFile): SourceLocation {
         line: line + 1,
         pos
     };
+}
+
+function minOf(options: unknown): number {
+    return typeof options === 'object' && options !== null && 'min' in options && typeof options.min === 'number'
+        ? options.min
+        : DEFAULT_MIN;
 }
 
 function order(a: Unit, b: Unit): number {

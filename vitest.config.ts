@@ -10,10 +10,10 @@ import type { Plugin } from 'vite';
 function ratchet(): Plugin {
     return {
         config(config) {
-            let thresholds = config.test!.coverage!.thresholds as Record<string, unknown>,
+            let thresholds = config.test!.coverage!.thresholds!,
                 files = Object.keys(thresholds).filter((key) => key.startsWith('src/'));
 
-            thresholds[files.length > 1 ? `!{${files.join(',')}}` : `!${files[0]}`] = { 100: true, perFile: true };
+            Object.assign(thresholds, { [files.length > 1 ? `!{${files.join(',')}}` : `!${files[0]}`]: { 100: true, perFile: true } });
         },
         name: 'coverage-ratchet'
     };
@@ -59,12 +59,12 @@ export default defineConfig({
                 'src/guard/async/loop.ts': { branches: 87.69, functions: 100, lines: 93.15, statements: 93.24 },
                 'src/guard/async/returns.ts': { branches: 93.75, functions: 100, lines: 96.94, statements: 97.2 },
                 'src/guard/async/signal.ts': { branches: 83.33, functions: 100, lines: 95.65, statements: 96.15 },
-                'src/guard/async/timeout.ts': { branches: 92.3, functions: 100, lines: 94.84, statements: 95.19 },
+                'src/guard/async/timeout.ts': { branches: 92.56, functions: 100, lines: 94.84, statements: 95.19 },
                 'src/guard/async/value.ts': { branches: 100, functions: 75, lines: 75, statements: 75 },
                 'src/guard/checker.ts': { branches: 88.7, functions: 95.23, lines: 97.34, statements: 96.89 },
                 'src/guard/complexity/check.ts': { branches: 83.33, functions: 100, lines: 100, statements: 100 },
-                'src/guard/complexity/measure.ts': { branches: 92.55, functions: 100, lines: 93.63, statements: 93.85 },
-                'src/guard/crap/check.ts': { branches: 75, functions: 100, lines: 93.33, statements: 93.97 },
+                'src/guard/complexity/measure.ts': { branches: 93.2, functions: 100, lines: 93.96, statements: 94.16 },
+                'src/guard/crap/check.ts': { branches: 77.14, functions: 100, lines: 93.5, statements: 94.11 },
                 'src/guard/exceptions/catch.ts': { branches: 71.71, functions: 92.3, lines: 83.5, statements: 83.16 },
                 'src/guard/exceptions/channel.ts': { branches: 90.9, functions: 100, lines: 100, statements: 100 },
                 'src/guard/exceptions/derive.ts': { branches: 79.53, functions: 92.85, lines: 87.63, statements: 87.41 },
@@ -73,9 +73,8 @@ export default defineConfig({
                 'src/guard/exceptions/escape.ts': { branches: 88.23, functions: 100, lines: 98.96, statements: 98.96 },
                 'src/guard/exceptions/jsdoc.ts': { branches: 50, functions: 100, lines: 94.73, statements: 86.36 },
                 'src/guard/exceptions/resolve-js.ts': { branches: 75, functions: 100, lines: 81.81, statements: 81.81 },
-                'src/guard/exceptions/swallow.ts': { branches: 89.43, functions: 100, lines: 97.18, statements: 97.24 },
+                'src/guard/exceptions/swallow.ts': { branches: 89.58, functions: 100, lines: 97.18, statements: 97.24 },
                 'src/guard/exceptions/value.ts': { branches: 83.78, functions: 100, lines: 98.85, statements: 94.28 },
-                'src/guard/kernel/analyze.ts': { branches: 97.5, functions: 100, lines: 100, statements: 100 },
                 'src/guard/kernel/ast.ts': { branches: 92, functions: 100, lines: 100, statements: 100 },
                 'src/guard/kernel/cache.ts': { branches: 82.14, functions: 100, lines: 100, statements: 100 },
                 'src/guard/kernel/config.ts': { branches: 94.5, functions: 100, lines: 97.67, statements: 97.7 },

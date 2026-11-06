@@ -31,6 +31,46 @@ type AnalyzeResult  = {
     readonly inputs: ReadonlyArray<string>;
 };
 
+// A rule that reads the program's files directly instead of flowing through the call graph;
+// it runs when any of its channels is enabled.
+type FileRule = {
+    readonly channels: ReadonlyArray<string>;
+    readonly label: string;
+    run(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): FileRuleResult;
+};
+
+type FileRuleResult = {
+    // Appended to the rule's timing line.
+    readonly detail?: string;
+    readonly diagnostics: ReadonlyArray<Diagnostic>;
+    readonly inputs?: ReadonlyArray<string>;
+};
+
+
+const FILE_RULES: ReadonlyArray<FileRule> = [
+    {
+        channels: ['loc'],
+        label: 'loc',
+        run: (program, config) => loc.check(program, config.channels['loc']!.options, config.projectRoot),
+    },
+    {
+        channels: ['comments'],
+        label: 'comments',
+        run: (program, config) => ({ diagnostics: comments.check(program, config.channels['comments']!.options) }),
+    },
+    {
+        channels: ['complexity', 'crap'],
+        label: 'complexity',
+        run: measured,
+    },
+    {
+        channels: ['duplicates'],
+        label: 'duplicates',
+        run: (program, config) => ({ diagnostics: duplicates.check(program, config.channels['duplicates']!.options) }),
+    },
+];
+
+
 // Analyze an already-built Program — the path the language-service plugin takes,
 // reusing the editor's incrementally-updated program instead of building one.
 // `throwIndex` (the cross-module `.js` scan cache) is owned by a long-lived caller
@@ -52,6 +92,22 @@ function analyzeProgram(
             disposeThrowIndex(index);
         }
     }
+}
+
+// complexity and crap score the same functions, so one measuring pass serves both
+function measured(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): FileRuleResult {
+    let diagnostics: Diagnostic[] = [],
+        functions = measure.measure(program);
+
+    if (enabled.has('complexity')) {
+        diagnostics.push(...complexity.check(functions, config.channels['complexity']!.options));
+    }
+
+    if (enabled.has('crap')) {
+        diagnostics.push(...crap.check(functions, config));
+    }
+
+    return { detail: `${functions.length} functions`, diagnostics };
 }
 
 function runAnalysis(
@@ -113,41 +169,7 @@ function runAnalysis(
         include(name, new Set());
     }
 
-    const diagnostics: Diagnostic[] = [];
-    let inputs: ReadonlyArray<string> = [];
-    if (enabled.has('loc')) {
-        const counted = timing('analyze: loc');
-        const checked = loc.check(program, config.channels['loc']!.options, config.projectRoot);
-        diagnostics.push(...checked.diagnostics);
-        inputs = checked.inputs;
-        counted();
-    }
-    if (enabled.has('comments')) {
-        const counted = timing('analyze: comments');
-        diagnostics.push(...comments.check(program, config.channels['comments']!.options));
-        counted();
-    }
-
-    if (enabled.has('complexity') || enabled.has('crap')) {
-        let measured = timing('analyze: complexity'),
-            functions = measure.measure(program);
-
-        if (enabled.has('complexity')) {
-            diagnostics.push(...complexity.check(functions, config.channels['complexity']!.options));
-        }
-
-        if (enabled.has('crap')) {
-            diagnostics.push(...crap.check(functions, config));
-        }
-
-        measured(`${functions.length} functions`);
-    }
-
-    if (enabled.has('duplicates')) {
-        const hashed = timing('analyze: duplicates');
-        diagnostics.push(...duplicates.check(program, config.channels['duplicates']!.options));
-        hashed();
-    }
+    const { diagnostics, inputs } = runFileRules(program, config, enabled);
 
     if (runnable.size === 0) {
         total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
@@ -180,6 +202,32 @@ function runAnalysis(
     }
 
     total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
+
+    return { diagnostics, inputs };
+}
+
+function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): { diagnostics: Diagnostic[]; inputs: ReadonlyArray<string> } {
+    let diagnostics: Diagnostic[] = [],
+        inputs: ReadonlyArray<string> = [];
+
+    for (let i = 0, n = FILE_RULES.length; i < n; i++) {
+        let rule = FILE_RULES[i]!;
+
+        if (!rule.channels.some((name) => enabled.has(name))) {
+            continue;
+        }
+
+        let timed = timing(`analyze: ${rule.label}`),
+            result = rule.run(program, config, enabled);
+
+        diagnostics.push(...result.diagnostics);
+
+        if (result.inputs) {
+            inputs = result.inputs;
+        }
+
+        timed(result.detail);
+    }
 
     return { diagnostics, inputs };
 }

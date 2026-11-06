@@ -12,12 +12,19 @@ type Frame = {
     recursion: string | undefined;
 };
 
+type Loop = ts.DoStatement | ts.ForInStatement | ts.ForOfStatement | ts.ForStatement | ts.WhileStatement;
+
 type Measure = {
     cognitive: number;
     cyclomatic: number;
     name: string;
     node: FunctionLike;
     sourceFile: ts.SourceFile;
+};
+
+type Walk = {
+    out: Measure[];
+    sf: ts.SourceFile;
 };
 
 
@@ -33,21 +40,11 @@ const LOGICAL_ASSIGNMENT = new Set<ts.SyntaxKind>([
     ts.SyntaxKind.QuestionQuestionEqualsToken,
 ]);
 
-const LOOPS = new Set<ts.SyntaxKind>([
-    ts.SyntaxKind.DoStatement,
-    ts.SyntaxKind.ForInStatement,
-    ts.SyntaxKind.ForOfStatement,
-    ts.SyntaxKind.ForStatement,
-    ts.SyntaxKind.WhileStatement,
-]);
-
 
 // The function's name when present, else its first line: a squiggle over a whole body is noise
 function anchorOf(node: FunctionLike, sf: ts.SourceFile): SourceLocation {
-    let name = (node as { name?: ts.Node }).name;
-
-    if (name) {
-        return locationOf(name, sf);
+    if ('name' in node && node.name) {
+        return locationOf(node.name, sf);
     }
 
     let location = locationOf(node, sf),
@@ -65,6 +62,52 @@ function bump(frame: Frame | undefined, cognitive: number, cyclomatic: number): 
     frame.measure.cyclomatic += cyclomatic;
 }
 
+function children(walk: Walk, node: ts.Node, nesting: number, frame: Frame | undefined): void {
+    ts.forEachChild(node, (child) => {
+        visit(walk, child, nesting, frame);
+    });
+}
+
+// A nested function starts one level below the structure it sits in; its increments are its own
+function enter(walk: Walk, node: FunctionLike, nesting: number, parent: Frame | undefined): void {
+    let name = makeFunctionInfo(node, walk.sf).name,
+        frame: Frame = {
+            measure: { cognitive: 0, cyclomatic: 1, name, node, sourceFile: walk.sf },
+            method: ts.isMethodDeclaration(node),
+            recursion: name === '<anonymous>' || ts.isConstructorDeclaration(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
+                ? undefined
+                : name,
+        };
+
+    walk.out.push(frame.measure);
+    children(walk, node, parent ? nesting + 1 : 0, frame);
+}
+
+// Increments of the nodes whose children stay at the current nesting
+function increment(node: ts.Node, frame: Frame | undefined): void {
+    if (ts.isBinaryExpression(node)) {
+        logical(node, frame);
+    }
+    else if (ts.isCaseClause(node)) {
+        bump(frame, 0, 1);
+    }
+    else if ((ts.isBreakStatement(node) || ts.isContinueStatement(node)) && node.label) {
+        bump(frame, 1, 0);
+    }
+    else if ((ts.isParameterDeclaration(node) || ts.isBindingElement(node)) && node.initializer) {
+        bump(frame, 0, 1);
+    }
+    else if (ts.isShorthandPropertyAssignment(node) && node.objectAssignmentInitializer) {
+        bump(frame, 0, 1);
+    }
+    else if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+        bump(frame, 0, node.questionDotToken ? 1 : 0);
+    }
+    else if (ts.isCallExpression(node)) {
+        bump(frame, frame && isRecursive(node, frame) ? 1 : 0, node.questionDotToken ? 1 : 0);
+    }
+}
+
 // Only the outermost logical expression of a chain counts its runs
 function isChainRoot(node: ts.BinaryExpression): boolean {
     let parent = node.parent;
@@ -78,6 +121,14 @@ function isChainRoot(node: ts.BinaryExpression): boolean {
 
 function isLogical(node: ts.Node): node is ts.BinaryExpression {
     return ts.isBinaryExpression(node) && LOGICAL.has(node.operatorToken.kind);
+}
+
+function isLoop(node: ts.Node): node is Loop {
+    return ts.isDoStatement(node)
+        || ts.isForInStatement(node)
+        || ts.isForOfStatement(node)
+        || ts.isForStatement(node)
+        || ts.isWhileStatement(node);
 }
 
 function isRecursive(call: ts.CallExpression, frame: Frame): boolean {
@@ -97,6 +148,17 @@ function isRecursive(call: ts.CallExpression, frame: Frame): boolean {
     return ts.isIdentifier(callee) && callee.text === frame.recursion;
 }
 
+function logical(node: ts.BinaryExpression, frame: Frame | undefined): void {
+    let operator = node.operatorToken.kind;
+
+    if (LOGICAL.has(operator)) {
+        bump(frame, isChainRoot(node) ? runs(node) : 0, 1);
+    }
+    else if (LOGICAL_ASSIGNMENT.has(operator)) {
+        bump(frame, 0, 1);
+    }
+}
+
 // Every function in the project's own files, each with its own cognitive and cyclomatic score
 function measure(program: ts.Program): Measure[] {
     let files = getEntrySourceFiles(program),
@@ -110,133 +172,51 @@ function measure(program: ts.Program): Measure[] {
 }
 
 function measureFile(sf: ts.SourceFile): Measure[] {
-    let out: Measure[] = [];
+    let walk: Walk = { out: [], sf };
 
-    function children(node: ts.Node, nesting: number, frame: Frame | undefined): void {
-        ts.forEachChild(node, (child) => {
-            visit(child, nesting, frame);
-        });
+    children(walk, sf, 0, undefined);
+
+    return walk.out;
+}
+
+// Structures that nest what they guard; false when `node` is none of them
+function nest(walk: Walk, node: ts.Node, nesting: number, frame: Frame | undefined): boolean {
+    if (isFunctionLike(node)) {
+        enter(walk, node, nesting, frame);
+        return true;
     }
 
-    // A nested function starts one level below the structure it sits in; its increments are its own
-    function enter(node: FunctionLike, nesting: number, parent: Frame | undefined): void {
-        let name = makeFunctionInfo(node, sf).name,
-            frame: Frame = {
-                measure: { cognitive: 0, cyclomatic: 1, name, node, sourceFile: sf },
-                method: ts.isMethodDeclaration(node),
-                recursion: name === '<anonymous>' || ts.isConstructorDeclaration(node) || ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node)
-                    ? undefined
-                    : name,
-            };
-
-        out.push(frame.measure);
-        children(node, parent ? nesting + 1 : 0, frame);
+    if (isLoop(node)) {
+        visitLoop(walk, node, nesting, frame);
+        return true;
     }
 
-    function visit(node: ts.Node, nesting: number, frame: Frame | undefined): void {
-        if (isFunctionLike(node)) {
-            enter(node, nesting, frame);
-            return;
-        }
-
-        if (LOOPS.has(node.kind)) {
-            let body = (node as ts.IterationStatementBase).statement;
-
-            bump(frame, 1 + nesting, 1);
-            ts.forEachChild(node, (child) => {
-                visit(child, child === body ? nesting + 1 : nesting, frame);
-            });
-
-            return;
-        }
-
-        if (ts.isIfStatement(node)) {
-            visitIf(node, nesting, frame, false);
-            return;
-        }
-
-        if (ts.isConditionalExpression(node)) {
-            bump(frame, 1 + nesting, 1);
-            visit(node.condition, nesting, frame);
-            visit(node.whenTrue, nesting + 1, frame);
-            visit(node.whenFalse, nesting + 1, frame);
-            return;
-        }
-
-        if (ts.isSwitchStatement(node)) {
-            bump(frame, 1 + nesting, 0);
-            visit(node.expression, nesting, frame);
-            visit(node.caseBlock, nesting + 1, frame);
-            return;
-        }
-
-        if (ts.isCatchClause(node)) {
-            bump(frame, 1 + nesting, 1);
-
-            if (node.variableDeclaration) {
-                visit(node.variableDeclaration, nesting, frame);
-            }
-
-            visit(node.block, nesting + 1, frame);
-            return;
-        }
-
-        if (ts.isBinaryExpression(node)) {
-            let operator = node.operatorToken.kind;
-
-            if (LOGICAL.has(operator)) {
-                bump(frame, isChainRoot(node) ? runs(node) : 0, 1);
-            }
-            else if (LOGICAL_ASSIGNMENT.has(operator)) {
-                bump(frame, 0, 1);
-            }
-        }
-        else if (ts.isCaseClause(node)) {
-            bump(frame, 0, 1);
-        }
-        else if ((ts.isBreakStatement(node) || ts.isContinueStatement(node)) && node.label) {
-            bump(frame, 1, 0);
-        }
-        else if ((ts.isParameterDeclaration(node) || ts.isBindingElement(node)) && node.initializer) {
-            bump(frame, 0, 1);
-        }
-        else if (ts.isShorthandPropertyAssignment(node) && node.objectAssignmentInitializer) {
-            bump(frame, 0, 1);
-        }
-        else if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
-            bump(frame, 0, node.questionDotToken ? 1 : 0);
-        }
-        else if (ts.isCallExpression(node)) {
-            bump(frame, frame && isRecursive(node, frame) ? 1 : 0, node.questionDotToken ? 1 : 0);
-        }
-
-        children(node, nesting, frame);
+    if (ts.isIfStatement(node)) {
+        visitIf(walk, node, nesting, frame, false);
+        return true;
     }
 
-    // `else if` and `else` are +1 without a nesting increment; an `else if` body nests like its `if`
-    function visitIf(node: ts.IfStatement, nesting: number, frame: Frame | undefined, chained: boolean): void {
-        bump(frame, chained ? 1 : 1 + nesting, 1);
-        visit(node.expression, nesting, frame);
-        visit(node.thenStatement, nesting + 1, frame);
-
-        let other = node.elseStatement;
-
-        if (!other) {
-            return;
-        }
-
-        if (ts.isIfStatement(other)) {
-            visitIf(other, nesting, frame, true);
-            return;
-        }
-
-        bump(frame, 1, 0);
-        visit(other, nesting + 1, frame);
+    if (ts.isConditionalExpression(node)) {
+        bump(frame, 1 + nesting, 1);
+        visit(walk, node.condition, nesting, frame);
+        visit(walk, node.whenTrue, nesting + 1, frame);
+        visit(walk, node.whenFalse, nesting + 1, frame);
+        return true;
     }
 
-    children(sf, 0, undefined);
+    if (ts.isSwitchStatement(node)) {
+        bump(frame, 1 + nesting, 0);
+        visit(walk, node.expression, nesting, frame);
+        visit(walk, node.caseBlock, nesting + 1, frame);
+        return true;
+    }
 
-    return out;
+    if (ts.isCatchClause(node)) {
+        visitCatch(walk, node, nesting, frame);
+        return true;
+    }
+
+    return false;
 }
 
 // Logical operators of one expression in source order, looking through parentheses
@@ -266,6 +246,55 @@ function runs(node: ts.BinaryExpression): number {
     }
 
     return count;
+}
+
+function visit(walk: Walk, node: ts.Node, nesting: number, frame: Frame | undefined): void {
+    if (nest(walk, node, nesting, frame)) {
+        return;
+    }
+
+    increment(node, frame);
+    children(walk, node, nesting, frame);
+}
+
+function visitCatch(walk: Walk, node: ts.CatchClause, nesting: number, frame: Frame | undefined): void {
+    bump(frame, 1 + nesting, 1);
+
+    if (node.variableDeclaration) {
+        visit(walk, node.variableDeclaration, nesting, frame);
+    }
+
+    visit(walk, node.block, nesting + 1, frame);
+}
+
+// `else if` and `else` are +1 without a nesting increment; an `else if` body nests like its `if`
+function visitIf(walk: Walk, node: ts.IfStatement, nesting: number, frame: Frame | undefined, chained: boolean): void {
+    bump(frame, chained ? 1 : 1 + nesting, 1);
+    visit(walk, node.expression, nesting, frame);
+    visit(walk, node.thenStatement, nesting + 1, frame);
+
+    let other = node.elseStatement;
+
+    if (!other) {
+        return;
+    }
+
+    if (ts.isIfStatement(other)) {
+        visitIf(walk, other, nesting, frame, true);
+        return;
+    }
+
+    bump(frame, 1, 0);
+    visit(walk, other, nesting + 1, frame);
+}
+
+function visitLoop(walk: Walk, node: Loop, nesting: number, frame: Frame | undefined): void {
+    let body = node.statement;
+
+    bump(frame, 1 + nesting, 1);
+    ts.forEachChild(node, (child) => {
+        visit(walk, child, child === body ? nesting + 1 : nesting, frame);
+    });
 }
 
 

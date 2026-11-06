@@ -11,6 +11,7 @@ import type { Measure } from '../complexity/measure';
 type FileCoverage = {
     f: Record<string, number>;
     fnMap: Record<string, { loc: Range }>;
+    path?: unknown;
     s: Record<string, number>;
     statementMap: Record<string, Range>;
 };
@@ -140,6 +141,11 @@ function innermost(spans: ReadonlyArray<Range>, position: Position): number {
     return found;
 }
 
+// The maps `tally` reads are objects; their values are trusted as Istanbul writes them
+function isFileCoverage(entry: unknown): entry is FileCoverage {
+    return isObject(entry) && isObject(entry['s']) && isObject(entry['statementMap']) && isObject(entry['f']) && isObject(entry['fnMap']);
+}
+
 function isObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -159,11 +165,12 @@ function load(file: string): Map<string, FileCoverage> | string {
         parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
     }
     catch (error) {
-        let code = (error as { code?: string }).code;
+        let failure = error instanceof Error ? error : new Error(String(error)),
+            code = 'code' in failure && typeof failure.code === 'string' ? failure.code : undefined;
 
         return code === 'ENOENT'
             ? 'is missing'
-            : `could not be read (${code ?? (error as Error).message})`;
+            : `could not be read (${code ?? failure.message})`;
     }
 
     if (!isObject(parsed)) {
@@ -173,11 +180,11 @@ function load(file: string): Map<string, FileCoverage> | string {
     let coverage = new Map<string, FileCoverage>();
 
     for (let [name, entry] of Object.entries(parsed)) {
-        if (!isObject(entry) || !isObject(entry['s']) || !isObject(entry['statementMap']) || !isObject(entry['f']) || !isObject(entry['fnMap'])) {
+        if (!isFileCoverage(entry)) {
             return `could not be read (${name} is not an Istanbul file coverage entry)`;
         }
 
-        coverage.set(key(typeof entry['path'] === 'string' ? entry['path'] : name), entry as FileCoverage);
+        coverage.set(key(typeof entry.path === 'string' ? entry.path : name), entry);
     }
 
     return coverage;

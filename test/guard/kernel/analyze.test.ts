@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { analyzeFixture } from "../harness";
+import { analyzeProgram } from "~/guard/kernel/analyze";
+import { buildProgram } from "~/guard/kernel/program";
+import { configFromObject } from "~/guard/kernel/config";
+import { createFixtureDir } from "../../cli/fixtures";
+
+import fs from "node:fs";
+import path from "node:path";
 
 describe("analyze — silent peer channels", () => {
     it("runs an off dependency's transfer for its summaries but discards its diagnostics", () => {
@@ -38,5 +45,37 @@ describe("analyze — silent peer channels", () => {
         );
 
         expect(diags).toHaveLength(0);
+    });
+
+    it("runs a channel whose dependency is absent from the config without that peer", () => {
+        const dir = createFixtureDir(".fixture-guard-");
+
+        try {
+            fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify({
+                compilerOptions: { lib: ["esnext", "dom"], module: "esnext", moduleResolution: "bundler", noEmit: true, strict: true, target: "esnext" },
+                include: ["src"],
+            }));
+            fs.mkdirSync(path.join(dir, "src"));
+            fs.writeFileSync(path.join(dir, "src", "index.ts"), "export function leaks() {\n    const h = setInterval(() => {}, 1000);\n    return h === undefined;\n}\n");
+
+            const built = buildProgram(path.join(dir, "tsconfig.json"));
+
+            try {
+                const config = configFromObject({ resources: { severity: "error" } }, dir);
+                const diags = analyzeProgram(built.program, built.checker, {
+                    ...config,
+                    channels: { resources: config.channels["resources"]! },
+                }).diagnostics;
+
+                expect(diags.some((d) => d.channel === "exceptions")).toBe(false);
+                expect(diags.some((d) => d.channel === "resources" && /leak/.test(d.message))).toBe(true);
+            }
+            finally {
+                built.dispose();
+            }
+        }
+        finally {
+            fs.rmSync(dir, { force: true, recursive: true });
+        }
     });
 });

@@ -1,13 +1,13 @@
 import * as ts from '../adapter';
 
-import { bodyOf, unwrap } from '../kernel/ast';
+import { unwrap } from '../kernel/ast';
 import { isFunctionLike, locationOf } from '../kernel/ids';
 import { calleeDisplay } from './diagnostics';
 import type { CallLike, Env } from './env';
 import { callEscape } from './escape';
 import { bottom, type ExceptionsValue, isEmpty, join, ORIGIN_CAP, render } from './value';
 
-import type { Diagnostic, DiagnosticFix, DiagnosticRelated, SourceLocation } from '../kernel/types';
+import type { Diagnostic, DiagnosticFix, DiagnosticRelated, FunctionLike, SourceLocation } from '../kernel/types';
 
 // How a handler discards the error: no statements, only logger calls, or a final return of an empty value.
 type Shape =
@@ -36,12 +36,12 @@ function checkCatch(env: Env, cc: ts.CatchClause, out: Diagnostic[]): void {
     }
 
     let shape = statementsShape(cc.block.statements);
+    let tryStatement = cc.parent;
 
-    if (!shape) {
+    if (!shape || !ts.isTryStatement(tryStatement)) {
         return;
     }
 
-    let tryStatement = cc.parent as ts.TryStatement;
     let sites = guardedCalls(env, tryStatement.tryBlock);
 
     if (sites.length === 0) {
@@ -111,14 +111,14 @@ function emptyValue(expr: ts.Expression | undefined): string | undefined {
 }
 
 // A function used as a rejection handler. A `_`-named first parameter is a deliberate ignore.
-function functionShape(fn: ts.Node): Shape | undefined {
-    let param = (fn as { parameters?: ts.NodeArray<ts.ParameterDeclaration> }).parameters?.[0];
+function functionShape(fn: FunctionLike): Shape | undefined {
+    let param = fn.parameters[0];
 
     if (param && isIgnored(param.name)) {
         return undefined;
     }
 
-    let body = bodyOf(fn);
+    let body = fn.body;
 
     if (!body) {
         return undefined;
@@ -128,13 +128,13 @@ function functionShape(fn: ts.Node): Shape | undefined {
         return statementsShape(body.statements);
     }
 
-    let value = emptyValue(body as ts.Expression);
+    let value = emptyValue(body);
 
     if (value !== undefined) {
         return { kind: 'return', value };
     }
 
-    return isLogCall(body as ts.Expression) ? { kind: 'log' } : undefined;
+    return isLogCall(body) ?{ kind: 'log' } : undefined;
 }
 
 // Every guarded call site that can throw. A nested try with a catch owns its own body; that catch is

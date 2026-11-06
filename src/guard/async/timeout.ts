@@ -60,9 +60,9 @@ function argumentsBound(checker: ts.TypeChecker, call: ts.CallExpression | ts.Ne
 }
 
 function deadlineOf(lookup: OverlayLookup | undefined): Deadline | undefined {
-    let entry = lookup?.entry as { deadline?: unknown; options?: unknown } | undefined;
+    let entry = lookup?.entry;
 
-    if (!entry || !Array.isArray(entry.deadline)) {
+    if (typeof entry !== 'object' || entry === null || !('deadline' in entry) || !Array.isArray(entry.deadline)) {
         return undefined;
     }
 
@@ -82,7 +82,7 @@ function deadlineOf(lookup: OverlayLookup | undefined): Deadline | undefined {
         }
     }
 
-    return { keys, methods, options: typeof entry.options === 'number' ? entry.options : undefined };
+    return { keys, methods, options: 'options' in entry && typeof entry.options === 'number' ? entry.options : undefined };
 }
 
 // A `node:` overlay key is a bare export name (`request`, `get`, `connect`) that a third-party
