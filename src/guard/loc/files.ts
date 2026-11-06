@@ -138,4 +138,4 @@ function match(rules: ReadonlyArray<Rule>, fileName: string, projectRoot: string
 
 
 export default { compile, DEFAULTS, match };
-export type { Limits, Rule };
+export type { Limits };

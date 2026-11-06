@@ -1,3 +1,17 @@
 {
-    "extends": "./tsconfig.package.dev.json"
+    "extends": "./tsconfig.package.dev.json",
+    "include": [
+        "*.config.ts",
+        "bench/**/*",
+        "scripts/**/*",
+        "src/**/*",
+        "test/**/*"
+    ],
+    "tsc-guard": {
+        "deadcode": {
+            "ignore": [
+                "src/guard/adapter.ts#ModifierFlags"
+            ]
+        }
+    }
 }

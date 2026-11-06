@@ -13,11 +13,14 @@ import type { Diagnostic } from '~/guard/kernel/types';
 // (`{ enabled, dispatch, ...options }`), translated below to the flat per-channel
 // `tsc-guard` config (`enabled:false` -> `severity:"off"`, else `severity:"error"`).
 // `entryPoints` is ignored — analysis is always whole-project. `nodeTypes` loads `@types/node`
-// so `node:*` built-in models resolve.
+// so `node:*` built-in models resolve. `files` are written relative to the fixture root (package.json,
+// test/, bin/), which `include` then takes in beside `src`.
 type AnalyzeOptions = {
     channels: Record<string, unknown>;
     compilerOptions?: Record<string, unknown>;
     entryPoints?: ReadonlyArray<string>;
+    files?: Record<string, string>;
+    include?: ReadonlyArray<string>;
     nodeTypes?: boolean;
 };
 
@@ -55,7 +58,7 @@ let tsconfig = {
 
 function writeSources(dir: string, sources: Record<string, string>): void {
     for (let [relative, text] of Object.entries(sources)) {
-        let target = path.join(dir, 'src', relative);
+        let target = path.join(dir, relative);
 
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, text);
@@ -63,15 +66,20 @@ function writeSources(dir: string, sources: Record<string, string>): void {
 }
 
 
-let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptions, nodeTypes }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
+let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptions, files = {}, include, nodeTypes }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
     let dir = createFixtureDir('.fixture-guard-');
 
     try {
         fs.writeFileSync(
             path.join(dir, 'tsconfig.json'),
-            JSON.stringify({ ...tsconfig, compilerOptions: { ...tsconfig.compilerOptions, ...(nodeTypes ? { types: ['node'] } : {}), ...compilerOptions } })
+            JSON.stringify({
+                ...tsconfig,
+                compilerOptions: { ...tsconfig.compilerOptions, ...(nodeTypes ? { types: ['node'] } : {}), ...compilerOptions },
+                ...(include ? { include } : {})
+            })
         );
-        writeSources(dir, sources);
+        writeSources(dir, Object.fromEntries(Object.entries(sources).map(([relative, text]) => [path.join('src', relative), text])));
+        writeSources(dir, files);
 
         let built = buildProgram(path.join(dir, 'tsconfig.json'));
 

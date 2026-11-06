@@ -426,5 +426,5 @@ const toSourceMapV3 = (mapping: PositionMapping, transformedText: string, origin
 
 
 export default { buildGeneration, composeEmittedMap, decode, encode, originalPositionFor, resolveOffset, toSourceMapV3 };
-export { buildGeneration, composeEmittedMap, decode, encode, originalPositionFor, resolveOffset, toSourceMapV3 };
+export { buildGeneration, resolveOffset, toSourceMapV3 };
 export type { Edit, OffsetAnchor, PositionMapping, SourceMapV3 };

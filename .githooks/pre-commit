@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs coverage, build, guard and lint before each commit; scripts/hooks.js installs it
+exec pnpm precommit
