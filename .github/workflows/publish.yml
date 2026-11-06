@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          # Resolve the post-bump branch once; verify and publish this checkout.
+          # Resolve the post-bump branch once; check and publish this checkout.
           ref: ${{ github.event_name == 'workflow_run' && github.event.repository.default_branch || github.sha }}
           persist-credentials: false
       - name: Record release commit
@@ -84,18 +84,15 @@ jobs:
           restore-keys: |
             analyze-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
             analyze-${{ runner.os }}-
-      - name: Lint package
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm --if-present run lint
-      - name: Verify package
+      - name: Check package
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if node -e "process.exit(JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).scripts?.verify ? 0 : 1)"; then
-            pnpm run verify
+          if node -e "process.exit(JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).scripts?.precommit ? 0 : 1)"; then
+            pnpm run precommit
           else
-            echo "::warning::Define scripts.verify; using legacy build and test commands"
+            echo "::warning::Define scripts.precommit; using legacy lint, build and test commands"
+            pnpm --if-present run lint
             pnpm run build
             pnpm --if-present run test
           fi

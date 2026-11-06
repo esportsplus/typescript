@@ -3,3 +3,6 @@
 
 # Shebang scripts must stay LF in the working tree — a CRLF shebang makes the loader look for `node\r`
 bin/* text eol=lf
+
+# Git runs hooks through sh, which a CRLF line ending breaks
+.githooks/* text eol=lf
