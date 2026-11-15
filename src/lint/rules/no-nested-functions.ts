@@ -7,6 +7,7 @@ const meta = {
         description: 'No named functions or multi-statement local arrows inside another function; returned/passed factory closures and 1-2 line wrappers are allowed'
     },
     messages: {
+        mutates: "Move nested function '{{name}}' to module level and return the value it writes to '{{variable}}' or pass a context object instead",
         nested: "Move nested function '{{name}}' to module level and pass what it closes over as parameters"
     },
     schema: [],
@@ -14,8 +15,23 @@ const meta = {
 } satisfies Rule['meta'];
 
 
-// A reference that hands the function to someone else: returned, passed as an argument, or placed in
-// an object or array literal
+// The first variable of an enclosing function the nested one writes to; module state stays reachable once moved
+function captured(context: Context, node: ESTree.Node): string | null {
+    let through = context.sourceCode.getScope(node).through;
+
+    for (let i = 0, n = through.length; i < n; i++) {
+        let reference = through[i],
+            variable = reference.resolved;
+
+        if (reference.isWrite() && variable !== null && variable.scope.type !== 'global' && variable.scope.type !== 'module') {
+            return variable.name;
+        }
+    }
+
+    return null;
+}
+
+// Any read other than as the callee of a direct call hands the function to someone else
 function escapes(context: Context, node: ESTree.Node): boolean {
     let variables = context.sourceCode.getDeclaredVariables(node);
 
@@ -23,22 +39,30 @@ function escapes(context: Context, node: ESTree.Node): boolean {
         let references = variables[i].references;
 
         for (let j = 0, m = references.length; j < m; j++) {
-            let identifier = references[j].identifier,
+            let reference = references[j],
+                identifier = reference.identifier,
                 parent = identifier.parent;
 
-            if (
-                parent.type === 'ArrayExpression' ||
-                parent.type === 'ReturnStatement' ||
-                parent.type === 'ArrowFunctionExpression' ||
-                ((parent.type === 'CallExpression' || parent.type === 'NewExpression') && parent.callee !== identifier) ||
-                (parent.type === 'Property' && parent.value === identifier)
-            ) {
-                return true;
+            if (reference.init || reference.isWriteOnly() || (parent.type === 'CallExpression' && parent.callee === identifier)) {
+                continue;
             }
+
+            return true;
         }
     }
 
     return false;
+}
+
+function report(context: Context, fn: ESTree.Node, name: string, node: ESTree.Node): void {
+    let variable = captured(context, fn);
+
+    if (variable === null) {
+        context.report({ data: { name }, messageId: 'nested', node });
+    }
+    else {
+        context.report({ data: { name, variable }, messageId: 'mutates', node });
+    }
 }
 
 // A body of at most two lines between its braces
@@ -54,7 +78,7 @@ const create = (context: Context): Visitor => {
                 return;
             }
 
-            context.report({ data: { name: node.id.name }, messageId: 'nested', node: node.id });
+            report(context, node, node.id.name, node.id);
         },
         VariableDeclarator(node) {
             let init = node.init;
@@ -72,7 +96,7 @@ const create = (context: Context): Visitor => {
                 return;
             }
 
-            context.report({ data: { name: context.sourceCode.getText(node.id) }, messageId: 'nested', node: node.id });
+            report(context, init, context.sourceCode.getText(node.id), node.id);
         }
     };
 };

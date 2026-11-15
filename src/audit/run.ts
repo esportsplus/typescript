@@ -53,12 +53,18 @@ function absorb(output: string, root: string, results: Map<string, Executed>): v
             continue;
         }
 
-        // Every line is the collector's, for a test the reporter has seen; the last is empty
+        // A nested vitest run inheriting the output env writes records for tests this reporter never saw
         for (let line of fs.readFileSync(path.join(output, name), 'utf8').split('\n')) {
             let record: unknown = line ? JSON.parse(line) : null;
 
-            if (isRecord(record)) {
-                merge(results.get(record.id)!.scripts, record.scripts);
+            if (!isRecord(record)) {
+                continue;
+            }
+
+            let test = results.get(record.id);
+
+            if (test) {
+                merge(test.scripts, record.scripts);
             }
         }
     }
@@ -140,16 +146,17 @@ function isRecord(value: unknown): value is { id: string; scripts: Coverage } {
     return typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string' && 'scripts' in value;
 }
 
-function keyOf(file: string, root: string): string {
-    return hash([file, cache.lockfile(root), ...COLLECTOR].map((name) => hash(String(cache.read(name)))).join('\0'));
+// The vitest config this run resolved shapes every file's results as much as the lockfile does
+function keyOf(file: string, root: string, config: string | undefined): string {
+    return hash([file, cache.lockfile(root), config ?? '', ...COLLECTOR].map((name) => hash(String(cache.read(name)))).join('\0'));
 }
 
 // The file's tests from the last run, while neither it nor any script its tests ran has changed since
-function load(dir: string | null, root: string, file: string, hashes: Map<string, string | null>): Executed[] | null {
+function load(dir: string | null, file: string, key: string, hashes: Map<string, string | null>): Executed[] | null {
     let content = dir && cache.read(entryFile(dir, file)),
         entry: unknown = content ? JSON.parse(content.toString('utf8')) : null;
 
-    if (!isEntry(entry) || entry.key !== keyOf(file, root)) {
+    if (!isEntry(entry) || entry.key !== key) {
         return null;
     }
 
@@ -200,7 +207,7 @@ function reporter(results: Map<string, Executed>): Reporter {
     };
 }
 
-function save(dir: string, root: string, file: string, tests: Executed[], hashes: Map<string, string | null>): void {
+function save(dir: string, file: string, key: string, tests: Executed[], hashes: Map<string, string | null>): void {
     let sources: Record<string, string> = {};
 
     for (let i = 0, n = tests.length; i < n; i++) {
@@ -211,7 +218,7 @@ function save(dir: string, root: string, file: string, tests: Executed[], hashes
     }
 
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(entryFile(dir, file), JSON.stringify({ key: keyOf(file, root), sources, tests } satisfies Entry));
+    fs.writeFileSync(entryFile(dir, file), JSON.stringify({ key, sources, tests } satisfies Entry));
 }
 
 
@@ -243,7 +250,8 @@ const collect = async (options: Options): Promise<Collected> => {
             return { cached: 0, executed: [], files };
         }
 
-        let dir = options.cache,
+        let config = vitest.vite.config.configFile,
+            dir = options.cache,
             executed: Executed[] = [],
             hashes = new Map<string, string | null>(),
             stale: TestSpecification[] = [],
@@ -251,7 +259,7 @@ const collect = async (options: Options): Promise<Collected> => {
 
         for (let i = 0, n = specifications.length; i < n; i++) {
             let spec = specifications[i]!,
-                tests = load(dir, root, spec.moduleId, hashes);
+                tests = load(dir, spec.moduleId, keyOf(spec.moduleId, root, config), hashes);
 
             if (tests) {
                 cached++;
@@ -276,7 +284,7 @@ const collect = async (options: Options): Promise<Collected> => {
             executed.push(...tests);
 
             if (dir && tests.every((test) => test.state !== 'failed')) {
-                save(dir, root, spec.moduleId, tests, hashes);
+                save(dir, spec.moduleId, keyOf(spec.moduleId, root, config), tests, hashes);
             }
         }
 
