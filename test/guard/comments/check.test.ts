@@ -109,12 +109,38 @@ describe('comments — edit history', () => {
         ]);
     });
 
+    it('flags history told with a subject or a past tense', () => {
+        let diags = run([
+            '// we used to cache this',
+            'let a = 1;',
+            '// moved here from utils',
+            'let b = a;',
+            '// no longer needed after the rewrite',
+            'let c = b;',
+            '// the retry was removed',
+            'let d = c;',
+        ].join('\n'));
+
+        expect(diags.map((d) => d.location.line)).toEqual([1, 3, 5, 7]);
+    });
+
     it('matches case-insensitively, inside a longer group', () => {
         expect(run('// one\n// Previously this was sync\nlet a = 1;\n', { line: 3 }).map((d) => d.message)).toEqual([message]);
     });
 
     it('allows comments about the code as it is', () => {
         expect(run('// array, not Map: hot path\nlet a = [1];\n/* moving average */\nlet b = a;\n')).toEqual([]);
+    });
+
+    it('allows the same words describing the code as it is', () => {
+        expect(run([
+            '// the key used to index the table',
+            'let a = 1;',
+            '// the cursor is moved to the end',
+            'let b = a;',
+            '// released once it is no longer used',
+            'let c = b;',
+        ].join('\n'))).toEqual([]);
     });
 
     it('ignores history phrases in strings and pragmas', () => {

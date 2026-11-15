@@ -49,9 +49,12 @@ const LITERALS = new Set<SyntaxKind>([
     SyntaxKind.TemplateTail,
 ]);
 
-// Phrases that narrate a comment's edit history instead of the code as it is
+// Phrases that narrate a comment's edit history instead of the code as it is. Each needs a subject or a
+// past tense, since the bare words also describe the code ("the key used to index", "the cursor is
+// moved to the end", "released once it is no longer used")
 const NARRATION = new RegExp([
-    String.raw`\bused to\b`,
+    String.raw`\b(we|this|it|that|they|which) used to\b`,
+    String.raw`\bused to be\b`,
     String.raw`\bpreviously`,
     String.raw`\bprevious (version|implementation|approach|impl|code|logic)`,
     String.raw`\bchanged from`,
@@ -66,10 +69,12 @@ const NARRATION = new RegExp([
     String.raw`\bold (approach|version|way|implementation|impl|code|method|logic)`,
     String.raw`\blegacy (approach|version|impl|implementation|code)`,
     String.raw`\bdeprecated in favor`,
-    String.raw`\bno longer (needed|used|necessary|required|exists)`,
+    String.raw`(?<!\b(once|when|whenever|until|if|while|after)\s(\w+\s){0,3})\bno longer (needed|used|necessary|required|exists)`,
     String.raw`\bhistorically`,
     String.raw`\bv[0-9]+ (did|failed|broke|implemented|was)`,
-    String.raw`\bmoved (here|there|from|away|to)\b`,
+    String.raw`\bmoved (here|there|from|away)\b`,
+    String.raw`\b(was|were|been) moved\b`,
+    String.raw`\bwas removed\b`,
     String.raw`\bdropped now\b`,
     String.raw`\bnow dropped\b`,
 ].join('|'), 'i');
