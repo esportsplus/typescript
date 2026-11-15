@@ -435,11 +435,19 @@ function layout(tsconfig: string, args: string[]): [ResolvedOptions, string[]] {
             fileNames = [...parsed.fileNames],
             options: ResolvedOptions = { ...parsed.options };
 
-        for (let i = 0, n = args.length - 1; i < n; i++) {
-            let key = LAYOUT_FLAGS[args[i].toLowerCase()];
+        for (let i = 0, n = args.length; i < n; i++) {
+            let arg = args[i],
+                separator = arg.indexOf('='),
+                key = LAYOUT_FLAGS[(separator === -1 ? arg : arg.slice(0, separator)).toLowerCase()];
 
-            if (key !== undefined) {
-                options[key] = path.resolve(args[++i]);
+            if (key === undefined) {
+                continue;
+            }
+
+            let value = separator === -1 ? args[++i] : arg.slice(separator + 1);
+
+            if (value !== undefined && value !== '') {
+                options[key] = path.resolve(value);
             }
         }
 
@@ -743,4 +751,4 @@ if (process.env.VITEST === undefined) {
 }
 
 
-export { build, classifyFlags, isPlugin, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze, stripJsonc };
+export { build, classifyFlags, isPlugin, layout, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze, stripJsonc };

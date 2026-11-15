@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API, type Diagnostic, DiagnosticCategory } from 'typescript/sync';
-import { build, classifyFlags, isPlugin, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze } from '~/cli/tsc';
+import { build, classifyFlags, isPlugin, layout, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze } from '~/cli/tsc';
 import { flatten, format } from '~/cli/diagnostics';
 import { captureErrors, createFixtureDir, hasPrefixedError, MARKER_PLUGIN, mockExit, useTmpDir } from './fixtures';
 import checkers from '~/guard/checker';
@@ -176,7 +176,45 @@ describe('classifyFlags', () => {
     it('flags compiler flags only tsc.js applies as forwarded', () => {
         expect(classifyFlags(['-p', 'tsconfig.json', '--strict']).forwarded).toBe(true);
         expect(classifyFlags(['--outDir', 'out']).forwarded).toBe(true);
+        expect(classifyFlags(['--outDir=out']).forwarded).toBe(true);
         expect(classifyFlags(['-b']).forwarded).toBe(true);
+    });
+});
+
+
+describe('layout', () => {
+    let tmpDir = useTmpDir('tsc-layout-');
+
+    function writeTsconfig(): string {
+        let tsconfigPath = path.join(tmpDir(), 'tsconfig.json');
+
+        fs.mkdirSync(path.join(tmpDir(), 'src'));
+        fs.writeFileSync(path.join(tmpDir(), 'src', 'index.ts'), VALUE_SOURCE);
+        fs.writeFileSync(tsconfigPath, JSON.stringify({ compilerOptions: { outDir: './build' }, include: ['src'] }));
+
+        return tsconfigPath;
+    }
+
+    it('applies a layout flag given as a separate value', () => {
+        let [options, fileNames] = layout(writeTsconfig(), ['--outDir', 'out']);
+
+        expect(options.outDir).toBe(path.resolve('out'));
+        expect(fileNames).toHaveLength(1);
+    });
+
+    it('applies a layout flag given as --flag=value, case-insensitively', () => {
+        let [options] = layout(writeTsconfig(), ['--outDir=out', '--declarationdir=types', '--rootDir=src']);
+
+        expect(options.outDir).toBe(path.resolve('out'));
+        expect(options.declarationDir).toBe(path.resolve('types'));
+        expect(options.rootDir).toBe(path.resolve('src'));
+    });
+
+    it('keeps the configured value when a layout flag has no value', () => {
+        let tsconfigPath = writeTsconfig();
+
+        expect(normalizePath(String(layout(tsconfigPath, ['--outDir'])[0].outDir))).toBe(normalizePath(path.join(tmpDir(), 'build')));
+        expect(normalizePath(String(layout(tsconfigPath, ['--outDir='])[0].outDir))).toBe(normalizePath(path.join(tmpDir(), 'build')));
     });
 });
 
