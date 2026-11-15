@@ -5,8 +5,8 @@ import path from "node:path";
 
 import * as ts from "~/guard/adapter";
 import { buildProgram } from "~/guard/kernel/program";
-import { createFixtureDir } from "../../cli/fixtures";
 import { loadOverlays, mergeOverlayData, overlayKey } from "~/guard/overlay/load";
+import { scratch } from "../../scratch";
 
 describe("overlay key format", () => {
     it("renders a bare global, a namespace member, and an interface method", () => {
@@ -53,7 +53,7 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
     });
 
     it("resolves `URL` for a Node-only program with no dom lib via the global section", () => {
-        let dir = createFixtureDir(".fixture-overlay-");
+        let { cleanup, dir } = scratch(".fixture-overlay-", true);
         try {
             fs.writeFileSync(
                 path.join(dir, "tsconfig.json"),
@@ -77,7 +77,7 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
             let built = buildProgram(path.join(dir, "tsconfig.json"));
             dispose = () => {
                 built.dispose();
-                fs.rmSync(dir, { force: true, recursive: true });
+                cleanup();
             };
 
             let checker = built.checker,
@@ -110,7 +110,7 @@ describe("overlay lookup — global fallback for node-declared globals", () => {
         }
         finally {
             if (!dispose) {
-                fs.rmSync(dir, { force: true, recursive: true });
+                cleanup();
             }
         }
     });

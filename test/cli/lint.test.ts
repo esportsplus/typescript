@@ -70,8 +70,8 @@ function writeProject(dir: string, source: string): string {
 }
 
 
-// Fixtures live in the OS temp dir: under this repo, its .gitignore (`storage/.fixture-*`) would hide
-// them from oxlint. vitest.config.ts turns the lint off for every other suite
+// Fixtures live in the OS temp dir: under this repo, its .gitignore could hide them from oxlint.
+// vitest.config.ts turns the lint off for every other suite
 describe('lint', () => {
     let api: API,
         exits: number[],

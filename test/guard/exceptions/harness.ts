@@ -4,7 +4,7 @@ import path from "node:path";
 import { analyzeProgram } from "~/guard/kernel/analyze";
 import { buildProgram } from "~/guard/kernel/program";
 import { configFromObject } from "~/guard/kernel/config";
-import { createFixtureDir } from "../../cli/fixtures";
+import { scratch } from "../../scratch";
 
 import type { Diagnostic } from "~/guard/kernel/types";
 
@@ -37,7 +37,7 @@ export const analyzeFixture = (
     sources: Record<string, string>,
     opts: AnalyzeOptions = {},
 ): ReadonlyArray<Diagnostic> => {
-    let dir = createFixtureDir(".fixture-exceptions-");
+    let { cleanup, dir } = scratch(".fixture-exceptions-", opts.nodeTypes);
     try {
         let tsconfig = opts.nodeTypes
             ? { ...TSCONFIG, compilerOptions: { ...TSCONFIG.compilerOptions, types: ["node"] } }
@@ -68,6 +68,6 @@ export const analyzeFixture = (
         }
     }
     finally {
-        fs.rmSync(dir, { force: true, recursive: true });
+        cleanup();
     }
 };

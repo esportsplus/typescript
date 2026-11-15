@@ -1,7 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { API } from 'typescript/sync';
 import { build } from '~/cli/tsc';
-import { createFixture, createFixtureDir, MARKER_PLUGIN, snapshotTree } from './fixtures';
+import { createFixture, MARKER_PLUGIN, snapshotTree } from './fixtures';
+import { scratch } from '../scratch';
 import { pathToFileURL } from 'url';
 
 import fs from 'fs';
@@ -42,6 +43,7 @@ function decodeSegments(mappings: string): { originalColumn: number; originalLin
 
 describe('emit contract', () => {
     let api: API,
+        cleanup: () => void,
         exits: number[],
         originalArgv: string[],
         tmpDir: string;
@@ -57,7 +59,7 @@ describe('emit contract', () => {
     beforeEach(() => {
         exits = [];
         originalArgv = process.argv;
-        tmpDir = createFixtureDir('.fixture-emit-contract-');
+        ({ cleanup, dir: tmpDir } = scratch('.fixture-emit-contract-', true));
 
         vi.spyOn(process, 'exit').mockImplementation(((code?: number): never => {
             exits.push(code ?? 0);
@@ -69,7 +71,7 @@ describe('emit contract', () => {
     afterEach(() => {
         process.argv = originalArgv;
         vi.restoreAllMocks();
-        fs.rmSync(tmpDir, { force: true, recursive: true });
+        cleanup();
     });
 
     it('refreshes the owned project between files when plugins advance its snapshot', async () => {

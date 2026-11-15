@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { createFixtureDir } from '../cli/fixtures';
 import { analyzeProgram } from '~/guard/kernel/analyze';
 import { configFromObject } from '~/guard/kernel/config';
 import { buildProgram } from '~/guard/kernel/program';
+import { scratch } from '../scratch';
 
 import type { Diagnostic } from '~/guard/kernel/types';
 
@@ -68,7 +68,7 @@ function writeSources(dir: string, sources: Record<string, string>): void {
 
 
 let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptions, files = {}, include, nodeTypes }: AnalyzeOptions): ReadonlyArray<Diagnostic> => {
-    let dir = createFixtureDir('.fixture-guard-');
+    let { cleanup, dir } = scratch('.fixture-guard-', nodeTypes);
 
     try {
         fs.writeFileSync(
@@ -94,7 +94,7 @@ let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptio
         }
     }
     finally {
-        fs.rmSync(dir, { force: true, recursive: true });
+        cleanup();
     }
 };
 

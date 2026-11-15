@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, vi } from 'vitest';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import os from 'os';
@@ -68,15 +69,8 @@ const createFixture = (dir: string, options: FixtureOptions = {}): string => {
     return tsconfigPath;
 };
 
-// Fixtures live INSIDE the repo so `types: ["node"]` from the shipped config resolves by walking up to
-// the repo's node_modules — the same reason the CLI mirrors into the project root rather than os.tmpdir().
-const createFixtureDir = (prefix: string): string => {
-    let storage = path.join(REPO_ROOT, 'storage');
-
-    fs.mkdirSync(storage, { recursive: true });
-
-    return fs.mkdtempSync(path.join(storage, prefix));
-};
+// Without a node_modules link, so a fixture writing its own dependencies stays out of the repo's
+const createFixtureDir = (prefix: string): string => scratch(prefix).dir;
 
 const hasPrefixedError = (errors: string[], needle: string): boolean => {
     return errors.some((line) => line.includes('@esportsplus/typescript') && line.includes(needle));
