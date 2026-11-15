@@ -239,10 +239,18 @@ async function createScratch(file: string, content: string): Promise<ScratchEntr
     contents.set(config, scratchConfig(file));
     contents.set(file, content);
 
-    let server: Server = { api: new API({ cwd: process.cwd(), fs: overlayFileSystem(contents, true) }), live: 0, retired: false },
-        snapshot = await server.api.createSnapshot({ openProjects: [config] });
+    let server: Server = { api: new API({ cwd: process.cwd(), fs: overlayFileSystem(contents, true) }), live: 0, retired: false };
 
-    return { config, contents, count: 1, file, project: project(server, snapshot, config), server, snapshot };
+    try {
+        let snapshot = await server.api.createSnapshot({ openProjects: [config] });
+
+        return { config, contents, count: 1, file, project: project(server, snapshot, config), server, snapshot };
+    }
+    catch (error) {
+        await close(server);
+
+        throw error;
+    }
 }
 
 // The text the program holds for a file it has seen: the overlay when one was synced, the disk
@@ -577,13 +585,18 @@ const dispose = async (root?: string): Promise<void> => {
             }
         }
 
-        if (scratchEntry) {
-            let { server } = scratchEntry;
+        // A scratch() queued before this would otherwise re-create the client once it is closed
+        let closing = scratchLock.then(async () => {
+            if (scratchEntry) {
+                let { server } = scratchEntry;
 
-            scratchEntry = null;
-            await close(server);
-        }
+                scratchEntry = null;
+                await close(server);
+            }
+        });
 
+        scratchLock = closing;
+        await closing;
         staged.clear();
     }
     else {

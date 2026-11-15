@@ -538,5 +538,29 @@ describe('language-service', () => {
             await languageService.dispose();
             await vi.waitFor(() => expect(close.mock.contexts).toEqual(expect.arrayContaining(create.mock.contexts)));
         });
+
+        it('closes the scratch client a scratch() queued before dispose() opens', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot'),
+                scratching = languageService.scratch(root + '/src/test-virtual-scratch-queued.ts', 'export const q = 1;'),
+                disposing = languageService.dispose();
+
+            await scratching;
+            await disposing;
+
+            expect(create.mock.contexts).toHaveLength(1);
+            expect(close.mock.contexts).toContain(create.mock.contexts[0]);
+        });
+
+        it('closes the scratch client when its first snapshot fails', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot').mockRejectedValueOnce(new Error('snapshot failed'));
+
+            await languageService.dispose();
+            await expect(languageService.scratch(root + '/src/test-virtual-scratch-failed.ts', 'export const f = 1;')).rejects.toThrow('snapshot failed');
+
+            expect(create.mock.contexts).toHaveLength(1);
+            expect(close.mock.contexts).toContain(create.mock.contexts[0]);
+        });
     });
 });
