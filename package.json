@@ -78,13 +78,14 @@
     "scripts": {
         "bench:run": "vitest bench --run",
         "build": "tsc -p tsconfig.package.json && node build/cli/specifiers.js tsconfig.package.json && node -e \"const fs=require('fs');for(const d of ['guard/overlay','lint/anti-slop'])fs.cpSync('src/'+d,'build/'+d,{recursive:true,filter:(s)=>!/\\.[cm]?tsx?$/.test(s)})\"",
+        "check": "pnpm build && node bin/tsc --noEmit",
         "coverage": "vitest run --coverage",
         "lint": "oxlint -c oxlintrc.local.json --type-aware --deny-warnings --ignore-pattern=\"test/**/fixtures/**\"",
-        "precommit": "pnpm coverage && pnpm build && node bin/tsc --noEmit",
         "prepare": "pnpm build && node scripts/hooks.js",
         "test": "vitest run",
         "test:audit": "pnpm build && node bin/test-audit",
-        "typecheck": "tsc"
+        "typecheck": "tsc",
+        "verify": "pnpm build && pnpm coverage && node bin/tsc --noEmit"
     },
     "type": "module",
     "types": "build/index.d.ts",
