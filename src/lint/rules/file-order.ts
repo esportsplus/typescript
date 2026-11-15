@@ -1,5 +1,18 @@
 import type { Context, ESTree, Rule, Visitor } from '@oxlint/plugins';
-import { exportedNames, gap } from '../shared';
+import { enclosingFunction, exportedNames, gap } from '../shared';
+
+
+// A module-level read of a class or `const`/`let` function: the section the binding sits in, and
+// where the read is
+type Dependency = {
+    section: number;
+    start: number;
+};
+
+type Placed = {
+    node: ESTree.Node;
+    section: number;
+};
 
 
 const CONSTANTS = 2;
@@ -12,6 +25,8 @@ const IMPORTS = 0;
 
 const INTERNAL = 3;
 
+const LABEL_LENGTH = 40;
+
 const SECTIONS = ['imports', 'types', 'constants/variables', 'internal functions', 'exported functions/classes', 'the export statement'];
 
 const TYPES = 1;
@@ -23,7 +38,7 @@ const meta = {
     fixable: 'whitespace',
     messages: {
         blank: 'Expected two blank lines between {{previous}} and {{next}}',
-        order: '{{section}} must come before {{after}}'
+        order: '{{section}} must come before {{after}}: move it above `{{target}}` (line {{line}})'
     },
     schema: [],
     type: 'layout'
@@ -75,8 +90,63 @@ function defaulted(declaration: ESTree.Node): number {
     }
 }
 
+// A class or `const`/`let` function is not hoisted, so a constant initialized from one at module
+// load must follow it; such a constant is placed in the latest section it reads from
+function dependencies(context: Context, node: ESTree.Node, section: number, reads: Dependency[]): void {
+    let target = (node.type === 'ExportDefaultDeclaration' || node.type === 'ExportNamedDeclaration') && node.declaration ? node.declaration : node;
+
+    if (section <= CONSTANTS || (target.type !== 'ClassDeclaration' && target.type !== 'VariableDeclaration')) {
+        return;
+    }
+
+    let variables = context.sourceCode.getDeclaredVariables(target);
+
+    for (let i = 0, n = variables.length; i < n; i++) {
+        let references = variables[i].references;
+
+        for (let j = 0, m = references.length; j < m; j++) {
+            let identifier = references[j].identifier;
+
+            if (identifier.start > node.end && enclosingFunction(identifier) === null && !isType(identifier)) {
+                reads.push({ section, start: identifier.start });
+            }
+        }
+    }
+}
+
 function isCallable(node: ESTree.Node | null): boolean {
     return node !== null && (node.type === 'ArrowFunctionExpression' || node.type === 'ClassExpression' || node.type === 'FunctionExpression');
+}
+
+// `x: Registry`, `typeof Registry`: a type position reads nothing at runtime
+function isType(identifier: ESTree.Node): boolean {
+    let parent = identifier.parent;
+
+    return parent !== null && (parent.type === 'TSTypeQuery' || parent.type === 'TSTypeReference' || parent.type === 'TSQualifiedName');
+}
+
+function label(context: Context, node: ESTree.Node): string {
+    let text = context.sourceCode.getText(node),
+        line = text.split('\n', 1)[0].trim();
+
+    return line.length > LABEL_LENGTH ? line.slice(0, LABEL_LENGTH) + '...' : line;
+}
+
+// The latest section a constant's initializer reads from at module load, or `section` when later
+function placed(node: ESTree.Node, section: number, reads: Dependency[]): number {
+    if (section !== CONSTANTS) {
+        return section;
+    }
+
+    for (let i = 0, n = reads.length; i < n; i++) {
+        let dependency = reads[i];
+
+        if (dependency.start >= node.start && dependency.start < node.end) {
+            section = Math.max(section, dependency.section);
+        }
+    }
+
+    return section;
 }
 
 function variable(node: ESTree.VariableDeclaration, exported: Set<string>): number {
@@ -96,29 +166,50 @@ const create = (context: Context): Visitor => {
     return {
         Program(program) {
             let exported = exportedNames(program),
-                highest = -1,
-                previous: { node: ESTree.Node; section: number } | null = null,
-                reported = false;
+                firsts: Placed[] = [],
+                previous: Placed | null = null,
+                reads: Dependency[] = [];
 
             for (let i = 0, n = program.body.length; i < n; i++) {
                 let node = program.body[i],
-                    section = classify(node, exported);
+                    own = classify(node, exported);
 
-                if (section === null) {
+                if (own === null) {
                     previous = null;
                     continue;
                 }
 
-                if (section < highest && !reported) {
-                    reported = true;
+                let section = placed(node, own, reads);
+
+                dependencies(context, node, section, reads);
+
+                // The earliest statement of a later section is the one this must move above
+                let target: Placed | null = null;
+
+                for (let j = 0, m = firsts.length; j < m; j++) {
+                    let first = firsts[j];
+
+                    if (first.section > section && (target === null || first.node.start < target.node.start)) {
+                        target = first;
+                    }
+                }
+
+                if (target !== null) {
                     context.report({
-                        data: { after: SECTIONS[highest], section: SECTIONS[section] },
+                        data: {
+                            after: SECTIONS[target.section],
+                            line: String(target.node.loc.start.line),
+                            section: SECTIONS[own],
+                            target: label(context, target.node)
+                        },
                         messageId: 'order',
                         node
                     });
                 }
 
-                highest = Math.max(highest, section);
+                if (!firsts.some((first) => first.section === section)) {
+                    firsts.push({ node, section });
+                }
 
                 if (previous !== null && previous.section !== section) {
                     let between = gap(context.sourceCode, previous.node, node);

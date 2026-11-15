@@ -18,7 +18,7 @@ tester.run('file-order', rule, {
                 'export { B };',
                 'export type { T };'
             ].join('\n'),
-            errors: [{ message: 'types must come before constants/variables' }],
+            errors: [{ message: 'types must come before constants/variables: move it above `const B = 1;` (line 4)' }],
             name: 'reports a type after a constant',
             output: null
         },
@@ -32,7 +32,7 @@ tester.run('file-order', rule, {
                 '',
                 'export default { create };'
             ].join('\n'),
-            errors: [{ message: 'internal functions must come before exported functions/classes' }],
+            errors: [{ message: 'internal functions must come before exported functions/classes: move it above `const create = () => 1;` (line 1)' }],
             name: 'treats a const arrow named by the export statement as exported',
             output: null
         },
@@ -49,8 +49,43 @@ tester.run('file-order', rule, {
                 '',
                 'type T = string;'
             ].join('\n'),
-            errors: [{ message: 'constants/variables must come before internal functions' }],
-            name: 'reports only the first out-of-order section',
+            errors: [
+                { message: 'constants/variables must come before internal functions: move it above `function helper() {}` (line 1)' },
+                { message: 'types must come before internal functions: move it above `function helper() {}` (line 1)' }
+            ],
+            name: 'reports every out-of-order statement',
+            output: null
+        },
+        {
+            code: [
+                'class Registry {}',
+                '',
+                '',
+                'export const create = () => 1;',
+                '',
+                '',
+                'const registry = new Registry();'
+            ].join('\n'),
+            errors: [{ message: 'constants/variables must come before exported functions/classes: move it above `export const create = () => 1;` (line 4)' }],
+            name: 'still reports a dependent constant placed after a later section',
+            output: null
+        },
+        {
+            code: 'class Registry {}\n\n\nconst registry = { run: () => new Registry() };',
+            errors: [{ messageId: 'order' }],
+            name: 'does not treat a read inside a function body as a load-time dependency',
+            output: null
+        },
+        {
+            code: 'class Registry {}\n\n\nlet registry: Registry = load();',
+            errors: [{ messageId: 'order' }],
+            name: 'does not treat a type annotation as a dependency',
+            output: null
+        },
+        {
+            code: 'function make() {}\n\n\nconst DEFAULT = make();',
+            errors: [{ messageId: 'order' }],
+            name: 'does not treat a hoisted function as a dependency',
             output: null
         },
         {
@@ -129,6 +164,10 @@ tester.run('file-order', rule, {
         'export const { a } = source;',
         'let b = {};\n\n\nexport default { a: 1, ...b };',
         "import a from 'a';\na();\nconst B = 1;",
-        "export * as ts from './ts';\nexport type * from './types';"
+        "export * as ts from './ts';\nexport type * from './types';",
+        'class Registry {}\nconst registry = new Registry();',
+        'export class Registry {}\nconst registry = new Registry();\nconst DEFAULT = registry.get();\n\n\nexport { registry };',
+        'export const create = () => 1;\nconst VALUE = create();\n\n\nexport default { VALUE };',
+        'export default class Registry {}\nconst registry = new Registry();'
     ]
 });
