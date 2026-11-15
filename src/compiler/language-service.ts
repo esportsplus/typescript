@@ -789,7 +789,19 @@ const updateMany = async (configFileName: string, updates: Map<string, string>):
             let changed = [...entry.pending];
 
             entry.pending.clear();
-            await advance(entry, changed);
+
+            // The overlay already holds the new text, so a file left out of pending would be
+            // skipped by the next update as current
+            try {
+                await advance(entry, changed);
+            }
+            catch (error) {
+                for (let i = 0, n = changed.length; i < n; i++) {
+                    entry.pending.add(changed[i]);
+                }
+
+                throw error;
+            }
         }
         else {
             await recreate(entry);

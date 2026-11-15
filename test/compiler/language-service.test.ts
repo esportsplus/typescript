@@ -573,5 +573,17 @@ describe('language-service', () => {
             expect(create.mock.contexts).toHaveLength(1);
             await vi.waitFor(() => expect(close.mock.contexts).toContain(create.mock.contexts[0]));
         });
+
+        it('applies a file again after the update carrying it fails', async () => {
+            (await languageService.update(project, file, 'export const value = 1;')).release();
+            vi.spyOn(Snapshot.prototype, 'update').mockRejectedValueOnce(new Error('update failed'));
+
+            await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('update failed');
+
+            let lease = await languageService.update(project, file, 'export const value = 2;');
+
+            expect((await lease.program.getSourceFile(file))?.text).toBe('export const value = 2;');
+            lease.release();
+        });
     });
 });
