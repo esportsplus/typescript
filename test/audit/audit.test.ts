@@ -79,6 +79,18 @@ async function audit(...argv: string[]): Promise<Report> {
     return JSON.parse(result.output) as Report;
 }
 
+// A fresh run re-measures durations, and a load spike can make the set cover keep the other of two
+// equally covering tests
+function unweighted(report: Report): Record<string, string[]> {
+    let out = byName(report);
+
+    for (let name in out) {
+        out[name] = out[name]!.filter((code) => code !== 'set-cover-drop');
+    }
+
+    return out;
+}
+
 
 beforeAll(() => {
     root = fixture(PROJECT);
@@ -219,7 +231,8 @@ describe('audit — cache', { timeout: 120_000 }, () => {
 
             expect([cold.summary.cached, warm.summary.cached, changed.summary.cached]).toEqual([0, 2, 1]);
             expect(byName(warm)).toEqual(byName(cold));
-            expect(byName(changed)).toEqual(byName(cold));
+            expect(unweighted(changed)).toEqual(unweighted(cold));
+            expect(changed.summary.dropped).toBe(cold.summary.dropped);
         }
         finally {
             fs.rmSync(path.join(root, 'node_modules'), { force: true, recursive: true });
