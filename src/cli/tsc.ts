@@ -200,7 +200,7 @@ const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?:
     }
 
     await teardown(api, snapshot, owned);
-    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir) : code);
+    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir, fileNames) : code);
 };
 
 const classifyFlags = (args: string[]): Flags => {
@@ -648,22 +648,28 @@ function passthrough(tsconfig: string | null, linted: string | null): void {
 
     // Started first so the config is read while tsc.js runs
     let emitted = spawnTsc(tscJs, args),
-        config = specifiers.configure(...layout(tsconfig, args));
+        resolved = layout(tsconfig, args),
+        config = specifiers.configure(...resolved);
 
     void emitted.then(async ({ code, files }) => {
         if (code === 0) {
             await rewrite(files, config);
         }
 
-        await settle(code, linted, args);
+        await settle(code, linted, args, linted === tsconfig ? resolved : undefined);
     });
 }
 
-// Ends a passthrough run with tsc.js's code, or the lint's once tsc.js passed
-async function settle(code: number, linted: string | null, args: string[]): Promise<void> {
-    process.exit(code === 0 && linted !== null
-        ? await lint.run(linted, layout(linted, args)[0].outDir as string | undefined)
-        : code);
+// Ends a passthrough run with tsc.js's code, or the lint's once tsc.js passed; `resolved` is the
+// linted project's layout when the caller already read it
+async function settle(code: number, linted: string | null, args: string[], resolved?: [ResolvedOptions, string[]]): Promise<void> {
+    if (code !== 0 || linted === null) {
+        return process.exit(code);
+    }
+
+    let [options, fileNames] = resolved ?? layout(linted, args);
+
+    process.exit(await lint.run(linted, options.outDir as string | undefined, fileNames));
 }
 
 
