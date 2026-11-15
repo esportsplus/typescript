@@ -125,6 +125,22 @@ describe('crap — scoring against coverage', () => {
         expect(diagnostics[0]!.message).toMatch(/CRAP score of 5 .*the max is 4\. Even full coverage scores it 5, so only simplifying it or splitting it up can fix it\.$/);
     });
 
+    it('skips a file edited after the report was written', () => {
+        let coverage = report({ nested: 0, wrapper: 0 }),
+            file = path.join(project.dir, 'src', 'a.ts'),
+            { atime, mtime } = fs.statSync(file);
+
+        project.write('coverage/coverage-final.json', coverage);
+        fs.utimesSync(file, atime, new Date(Date.now() + 60_000));
+
+        try {
+            expect(run({ crap: {} })).toEqual([]);
+        }
+        finally {
+            fs.utimesSync(file, atime, mtime);
+        }
+    });
+
     it('skips a file the report does not list', () => {
         let diagnostics = run({ crap: {} }, '{}');
 

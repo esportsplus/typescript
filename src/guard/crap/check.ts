@@ -66,13 +66,15 @@ const check = (measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
         }];
     }
 
-    let diagnostics: Diagnostic[] = [];
+    let diagnostics: Diagnostic[] = [],
+        written = modified(file) ?? Infinity;
 
     for (let [sourceFile, functions] of group(measures)) {
         let entry = loaded.get(key(sourceFile.fileName));
 
-        // A file the report does not list is outside the coverage scope (its `include`), not untested
-        if (!entry) {
+        // A file the report does not list is outside the coverage scope (its `include`), not untested;
+        // one edited since the report was written no longer matches its statement map
+        if (!entry || (modified(sourceFile.fileName) ?? -Infinity) > written) {
             continue;
         }
 
@@ -197,6 +199,16 @@ function load(file: string): Map<string, FileCoverage> | string {
     }
 
     return coverage;
+}
+
+// A file's last write time, undefined when it cannot be stat'd
+function modified(file: string): number | undefined {
+    try {
+        return fs.statSync(file).mtimeMs;
+    }
+    catch {
+        return undefined;
+    }
 }
 
 function options(config: AnalyzeConfig): Options {
