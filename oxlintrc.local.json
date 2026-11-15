@@ -19,7 +19,9 @@
                 "src/compiler/coordinator.ts",
                 "src/compiler/imports.ts",
                 "src/guard/exceptions/derive.ts",
-                "src/jsonc.ts"
+                "src/jsonc.ts",
+                "src/lint/anti-slop/rules/no-widen-then-assert.ts",
+                "src/lint/anti-slop/shared/dictionary-types.ts"
             ],
             "rules": {
                 "complexity": "off"
@@ -43,6 +45,7 @@
                 "src/guard/exceptions/channel.ts",
                 "src/guard/kernel/fixpoint.ts",
                 "src/guard/kernel/graph.ts",
+                "src/lint/anti-slop/rules/no-known-value-widening.ts",
                 "src/lsp/server.ts"
             ],
             "rules": {
@@ -194,6 +197,8 @@
                 "src/guard/resources/diagnostics.ts",
                 "src/guard/resources/discharge.ts",
                 "src/guard/resources/env.ts",
+                "src/lint/anti-slop/shared/lexical-type-parameters.ts",
+                "src/lint/anti-slop/shared/type-alias-resolution.ts",
                 "src/shared.ts",
                 "src/tsconfig.ts"
             ],
