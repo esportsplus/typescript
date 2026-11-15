@@ -81,11 +81,11 @@
         "check": "pnpm build && node bin/tsc --noEmit",
         "coverage": "vitest run --coverage",
         "lint": "oxlint -c oxlintrc.local.json --type-aware --ignore-pattern=\"test/**/fixtures/**\"",
+        "precommit": "pnpm build && pnpm coverage && node bin/tsc --noEmit",
         "prepare": "pnpm build && node scripts/hooks.js",
         "test": "vitest run",
         "test:audit": "pnpm build && node bin/test-audit",
-        "typecheck": "tsc",
-        "verify": "pnpm build && pnpm coverage && node bin/tsc --noEmit"
+        "typecheck": "tsc"
     },
     "type": "module",
     "types": "build/index.d.ts",

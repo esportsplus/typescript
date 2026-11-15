@@ -409,15 +409,15 @@ pnpm test        # vitest run
 pnpm coverage    # vitest run --coverage: per-file thresholds; writes coverage/coverage-final.json for the crap channel
 pnpm lint        # oxlint, type-aware, on its own (the guard run lints too)
 pnpm check       # build, then types, the guard and lint (node bin/tsc --noEmit), no tests: the pre-commit hook
-pnpm verify      # build, coverage, then types, the guard and lint: in order, stopping at the first failure
+pnpm precommit      # build, coverage, then types, the guard and lint: in order, stopping at the first failure
 pnpm bench:run   # vitest bench --run
 pnpm test:audit  # build, then rank this repo's tests (see Test audit)
 ```
 
 `pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per covered `src/` file, set 2 points below its measured coverage (floored) so small swings do not fail the run; files without an entry have no threshold. Thresholds are not rewritten automatically: raise an entry by hand when its coverage improves.
 
-`pnpm verify` is the full check, and what the publish workflow runs. The build runs first because the tests and the `tsc` wrapper (`bin/tsc`) load `build/`; coverage runs before the guard so the `crap` channel scores fresh data. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding. The same run then lints with `oxlintrc.local.json` (see [Lint in the `tsc` build](#lint-in-the-tsc-build)), so `verify` and `check` do not run `pnpm lint` separately. This repo's `tsconfig.json` raises `package.maxDependencies` to its own dependency count, since it ships the lint toolchain as dependencies; the published configs keep the default of 1.
+`pnpm precommit` is the full check, and what the publish workflow runs. The build runs first because the tests and the `tsc` wrapper (`bin/tsc`) load `build/`; coverage runs before the guard so the `crap` channel scores fresh data. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding. The same run then lints with `oxlintrc.local.json` (see [Lint in the `tsc` build](#lint-in-the-tsc-build)), so `verify` and `check` do not run `pnpm lint` separately. This repo's `tsconfig.json` raises `package.maxDependencies` to its own dependency count, since it ships the lint toolchain as dependencies; the published configs keep the default of 1.
 
 ### Pre-commit hook
 
-`.githooks/pre-commit` runs `pnpm check` (build, types, guard and lint; tests are left to `pnpm verify`) before every commit. `prepare` (run by `pnpm install`) builds, then `scripts/hooks.js` points git at the directory (`git config core.hooksPath .githooks`). It acts only when the working directory is the git root of this repository, so installing the package as a dependency (no `.git` of its own, or inside another repository) changes nothing. No hook manager is installed. To run it by hand: `pnpm check`; to skip it once, `git commit --no-verify`.
+`.githooks/pre-commit` runs `pnpm check` (build, types, guard and lint; tests are left to `pnpm precommit`) before every commit. `prepare` (run by `pnpm install`) builds, then `scripts/hooks.js` points git at the directory (`git config core.hooksPath .githooks`). It acts only when the working directory is the git root of this repository, so installing the package as a dependency (no `.git` of its own, or inside another repository) changes nothing. No hook manager is installed. To run it by hand: `pnpm check`; to skip it once, `git commit --no-verify`.

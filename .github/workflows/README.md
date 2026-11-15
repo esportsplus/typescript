@@ -12,14 +12,14 @@ checks in package.json; changes to release orchestration belong here.
   then the migration default 26.8.1 with a warning. Semver ranges are supported:
   `>=26` permits future majors. Native packages should pass an exact runtime,
   for example `26.8.1`, while keeping their consumer engine range.
-- Define `scripts.verify` to run every check once: tests, build, typecheck,
-  and lint. Missing verify scripts fall back to lint (when defined), build
+- Define `scripts.precommit` to run every check once: tests, build, typecheck,
+  and lint. Missing precommit scripts fall back to lint (when defined), build
   and test (when defined), with a warning, so existing callers can migrate
   incrementally.
 - Installations use `pnpm install --frozen-lockfile`. Commit lockfile updates
   alongside dependency changes.
 - Publishing retains package lifecycle hooks (`prepare`, `prepublishOnly`).
-  Keep them to the build: the checks already ran in `verify`.
+  Keep them to the build: the checks already ran in `precommit`.
 
 ## Caller examples
 
@@ -128,7 +128,7 @@ pnpm use the same resolution and fallback as ordinary publishing. This publisher
 runs npm publish, including the package's prepublishOnly hook, against the exact
 recorded commit. Native packages should use that hook to build JS and validate
 the complete packaged binary inventory. It does not rerun a single-platform
-verify command that could overwrite the tested artifacts.
+precommit command that could overwrite the tested artifacts.
 
 Existing @main callers receive changes immediately once pushed. For controlled
 rollouts, validate a candidate commit with a caller first, then publish a
