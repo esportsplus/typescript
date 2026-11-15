@@ -1,11 +1,10 @@
-import { createRequire } from 'node:module';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { stripJsonc } from './jsonc';
 
 
-let require = createRequire(import.meta.url);
+const JSON_REGEX = /\.json$/;
 
 
 // Recursive merge with child (override) winning per key. Plain objects merge
@@ -48,21 +47,57 @@ function extendsTarget(specifier: unknown, fromDir: string): string | null {
         return fs.existsSync(nested) ? nested : null;
     }
 
-    try {
-        return require.resolve(specifier, { paths: [fromDir] });
+    let parts = specifier.split('/'),
+        length = specifier.startsWith('@') ? 2 : 1,
+        root = packageDirectory(parts.slice(0, length).join('/'), fromDir),
+        subpath = parts.slice(length).join('/');
+
+    if (!root) {
+        return null;
     }
-    catch {
+
+    let target: string;
+
+    if (subpath) {
+        target = path.join(root, JSON_REGEX.test(subpath) ? subpath : subpath + '.json');
+    }
+    else {
+        let field: unknown;
+
         try {
-            return require.resolve(specifier + '/tsconfig.json', { paths: [fromDir] });
+            field = (JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as Record<string, unknown>)['tsconfig'];
         }
         catch {
-            return null;
+            field = undefined;
         }
+
+        target = path.join(root, typeof field === 'string' ? field : 'tsconfig.json');
     }
+
+    return JSON_REGEX.test(target) && fs.existsSync(target) && fs.statSync(target).isFile() ? target : null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+// The package's directory in the nearest node_modules above `fromDir`, as TypeScript looks it up
+function packageDirectory(name: string, fromDir: string): string | null {
+    for (let directory = fromDir; ; ) {
+        let candidate = path.join(directory, 'node_modules', name);
+
+        if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+            return candidate;
+        }
+
+        let parent = path.dirname(directory);
+
+        if (parent === directory) {
+            return null;
+        }
+
+        directory = parent;
+    }
 }
 
 function walkExtends<T>(
