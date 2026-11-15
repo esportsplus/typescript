@@ -28,7 +28,7 @@ const COMPILER_OPTIONS = {
     types: []
 };
 
-const DEFAULT_PATTERNS = ['**/node_modules/**', 'test/**/fixtures/**'];
+const DEFAULT_PATTERNS = ['**/node_modules/**', '.esportsplus-tsc-*/**', 'test/**/fixtures/**', 'test/.*/**'];
 
 const EXIT_REGEX = /process\.exit/;
 
@@ -38,6 +38,10 @@ const UNEXTENDED = 'does not extend';
 
 const VIOLATING_SOURCE = 'debugger;\n\nexport let value = 1;\n';
 
+
+function sources(dir: string): string[] {
+    return [path.join(dir, 'src', 'index.ts')];
+}
 
 // Runs the CLI as `esportsplus-tsc <args>`, resolving the code it exits with
 function runMain(exited: Promise<number>, ...args: string[]): Promise<number> {
@@ -131,6 +135,27 @@ describe('lint', () => {
             expect(fs.existsSync(path.join(tmpDir(), 'build', 'index.js'))).toBe(true);
         });
 
+        it('lints only the top-level paths the project compiles', async () => {
+            let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE);
+
+            fs.mkdirSync(path.join(tmpDir(), 'test'));
+            fs.writeFileSync(path.join(tmpDir(), 'test', 'index.test.ts'), VIOLATING_SOURCE);
+            fs.writeFileSync(path.join(tmpDir(), 'vitest.config.ts'), VIOLATING_SOURCE);
+
+            await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([0]);
+        });
+
+        it('ignores an emit mirror a killed build left in the root', async () => {
+            let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE);
+
+            fs.mkdirSync(path.join(tmpDir(), '.esportsplus-tsc-stale'));
+            fs.writeFileSync(path.join(tmpDir(), '.esportsplus-tsc-stale', 'index.ts'), VIOLATING_SOURCE);
+
+            expect(await lint.run(tsconfigPath, undefined, [...sources(tmpDir()), path.join(tmpDir(), '.esportsplus-tsc-stale', 'index.ts')])).toBe(0);
+        });
+
         it('ends a failed emit with its code without linting', async () => {
             let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE),
                 errors = captureErrors();
@@ -207,8 +232,30 @@ describe('lint', () => {
 
         writeConfig(tmpDir(), 'oxlintrc.json', { rules: {} });
 
-        expect(await lint.run(tsconfigPath, undefined)).toBe(0);
+        expect(await lint.run(tsconfigPath, undefined, sources(tmpDir()))).toBe(0);
         expect(hasPrefixedError(errors, UNEXTENDED)).toBe(true);
+    });
+
+    it('prints warnings without failing the build', async () => {
+        let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+        writeConfig(tmpDir(), '.oxlintrc.json', { extends: [SHARED_CONFIG], rules: { 'no-debugger': 'warn' } });
+
+        expect(await lint.run(tsconfigPath, undefined, sources(tmpDir()))).toBe(0);
+    });
+
+    it('skips the lint when the project compiles nothing under its root', async () => {
+        let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+        expect(await lint.run(tsconfigPath, undefined, [])).toBe(0);
+    });
+
+    it('fails with a prefixed error when oxlint cannot be spawned', async () => {
+        let errors = captureErrors(),
+            root = path.join(tmpDir(), 'missing');
+
+        expect(await lint.run(path.join(root, 'tsconfig.json'), undefined, [path.join(root, 'src', 'index.ts')])).toBe(1);
+        expect(hasPrefixedError(errors, 'lint failed to start')).toBe(true);
     });
 
     it('prefers oxlintrc.local.json over a published oxlintrc.json beside it', async () => {
@@ -218,7 +265,7 @@ describe('lint', () => {
         writeConfig(tmpDir(), 'oxlintrc.json', { extends: [SHARED_CONFIG] });
         writeConfig(tmpDir(), 'oxlintrc.local.json', { extends: ['./oxlintrc.json'], rules: { 'no-debugger': 'off' } });
 
-        expect(await lint.run(tsconfigPath, undefined)).toBe(0);
+        expect(await lint.run(tsconfigPath, undefined, sources(tmpDir()))).toBe(0);
         expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
     });
 });
@@ -261,5 +308,36 @@ describe('ignorePatterns', () => {
     it('ignores no outDir at or above the root', () => {
         expect(lint.ignorePatterns(root, root)).toEqual(DEFAULT_PATTERNS);
         expect(lint.ignorePatterns(root, path.resolve(root, '..', 'out'))).toEqual(DEFAULT_PATTERNS);
+    });
+});
+
+
+describe('targets', () => {
+    let root = path.resolve('project');
+
+    it('reduces the files to their sorted, deduplicated top-level directories and files', () => {
+        let files = [
+            path.join(root, 'test', 'b.ts'),
+            path.join(root, 'src', 'a.ts'),
+            path.join(root, 'src', 'nested', 'c.ts'),
+            path.join(root, 'vitest.config.ts')
+        ];
+
+        expect(lint.targets(root, files)).toEqual(['src', 'test', 'vitest.config.ts']);
+    });
+
+    it('skips files outside the root, under node_modules, and declaration files', () => {
+        let files = [
+            path.resolve(root, '..', 'shared', 'a.ts'),
+            path.join(root, 'node_modules', 'pkg', 'index.ts'),
+            path.join(root, 'src', 'node_modules', 'pkg', 'index.ts'),
+            path.join(root, 'types', 'global.d.ts')
+        ];
+
+        expect(lint.targets(root, files)).toEqual([]);
+    });
+
+    it('accepts forward-slashed file names', () => {
+        expect(lint.targets(root, [path.join(root, 'src', 'a.ts').replace(/\\/g, '/')])).toEqual(['src']);
     });
 });

@@ -200,7 +200,7 @@ const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?:
     }
 
     await teardown(api, snapshot, owned);
-    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir) : code);
+    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir, fileNames) : code);
 };
 
 const classifyFlags = (args: string[]): Flags => {
@@ -435,11 +435,19 @@ function layout(tsconfig: string, args: string[]): [ResolvedOptions, string[]] {
             fileNames = [...parsed.fileNames],
             options: ResolvedOptions = { ...parsed.options };
 
-        for (let i = 0, n = args.length - 1; i < n; i++) {
-            let key = LAYOUT_FLAGS[args[i].toLowerCase()];
+        for (let i = 0, n = args.length; i < n; i++) {
+            let arg = args[i],
+                separator = arg.indexOf('='),
+                key = LAYOUT_FLAGS[(separator === -1 ? arg : arg.slice(0, separator)).toLowerCase()];
 
-            if (key !== undefined) {
-                options[key] = path.resolve(args[++i]);
+            if (key === undefined) {
+                continue;
+            }
+
+            let value = separator === -1 ? args[++i] : arg.slice(separator + 1);
+
+            if (value !== undefined && value !== '') {
+                options[key] = path.resolve(value);
             }
         }
 
@@ -614,9 +622,10 @@ const runAnalyze = (tsconfig: string, program?: Program, checker?: Checker): voi
         stop();
     }
     catch (error) {
+        // A tree that cannot be analysed has not passed analysis; passing it would let the same tree
+        // fail one run and pass the next
         console.error(`${PACKAGE_NAME}: analyze failed: ${error instanceof Error ? error.message : String(error)}`);
-
-        return;
+        process.exit(1);
     }
 
     if (diagnostics.length === 0) {
@@ -648,22 +657,28 @@ function passthrough(tsconfig: string | null, linted: string | null): void {
 
     // Started first so the config is read while tsc.js runs
     let emitted = spawnTsc(tscJs, args),
-        config = specifiers.configure(...layout(tsconfig, args));
+        resolved = layout(tsconfig, args),
+        config = specifiers.configure(...resolved);
 
     void emitted.then(async ({ code, files }) => {
         if (code === 0) {
             await rewrite(files, config);
         }
 
-        await settle(code, linted, args);
+        await settle(code, linted, args, linted === tsconfig ? resolved : undefined);
     });
 }
 
-// Ends a passthrough run with tsc.js's code, or the lint's once tsc.js passed
-async function settle(code: number, linted: string | null, args: string[]): Promise<void> {
-    process.exit(code === 0 && linted !== null
-        ? await lint.run(linted, layout(linted, args)[0].outDir as string | undefined)
-        : code);
+// Ends a passthrough run with tsc.js's code, or the lint's once tsc.js passed; `resolved` is the
+// linted project's layout when the caller already read it
+async function settle(code: number, linted: string | null, args: string[], resolved?: [ResolvedOptions, string[]]): Promise<void> {
+    if (code !== 0 || linted === null) {
+        return process.exit(code);
+    }
+
+    let [options, fileNames] = resolved ?? layout(linted, args);
+
+    process.exit(await lint.run(linted, options.outDir as string | undefined, fileNames));
 }
 
 
@@ -737,4 +752,4 @@ if (process.env.VITEST === undefined) {
 }
 
 
-export { build, classifyFlags, isPlugin, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze, stripJsonc };
+export { build, classifyFlags, isPlugin, layout, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze, stripJsonc };

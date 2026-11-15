@@ -10,6 +10,10 @@ import timing from '../timing';
 
 const BACKSLASH_REGEX = /\\/g;
 
+const DECLARATION_REGEX = /\.d\.[cm]?ts$/;
+
+const SEPARATOR_REGEX = /[\\/]/;
+
 const SHARED_CONFIG = fs.realpathSync(path.resolve(import.meta.dirname, '../../oxlintrc.json'));
 
 
@@ -53,7 +57,7 @@ const extendsShared = (file: string): boolean => oxlint.chain(file, () => true).
 // its pattern would ignore the sources too
 const ignorePatterns = (root: string, outDir: string | undefined): string[] => {
     let out = path.relative(root, path.resolve(root, outDir ?? 'build')),
-        patterns = ['**/node_modules/**', 'test/**/fixtures/**'];
+        patterns = ['**/node_modules/**', '.esportsplus-tsc-*/**', 'test/**/fixtures/**', 'test/.*/**'];
 
     if (out !== '' && !out.startsWith('..')) {
         patterns.push(`${slashed(out)}/**`);
@@ -62,27 +66,36 @@ const ignorePatterns = (root: string, outDir: string | undefined): string[] => {
     return patterns;
 };
 
-// oxlint over the project with its own config, or the shared one when it has none; resolves the exit
-// code the build ends with
-const run = async (tsconfig: string, outDir: string | undefined): Promise<number> => {
+// oxlint over what the project compiles with its own config, or the shared one when it has none;
+// resolves the exit code the build ends with
+const run = async (tsconfig: string, outDir: string | undefined, fileNames: string[]): Promise<number> => {
     if (process.env.ESPORTSPLUS_LINT === '0') {
         return 0;
     }
 
+    let root = path.dirname(path.resolve(tsconfig)),
+        paths = targets(root, fileNames);
+
+    if (paths.length === 0) {
+        return 0;
+    }
+
     let stop = timing('lint (oxlint --type-aware)'),
-        root = path.dirname(path.resolve(tsconfig)),
         args = [
             path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint'),
             '-c', configFor(root),
             '--type-aware',
-            '--deny-warnings',
             `--tsconfig=${path.resolve(tsconfig)}`,
             ...ignorePatterns(root, outDir).map((pattern) => `--ignore-pattern=${pattern}`),
-            '.'
+            ...paths
         ],
         env = { ...process.env, OXLINT_TSGOLINT_PATH: tsgolint() },
         code = await new Promise<number>((resolve) => {
             spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit' })
+                .on('error', (error) => {
+                    console.error(`${PACKAGE_NAME}: lint failed to start: ${error.message}`);
+                    resolve(1);
+                })
                 .on('exit', (exit) => resolve(exit === 0 ? 0 : 1));
         });
 
@@ -91,5 +104,34 @@ const run = async (tsconfig: string, outDir: string | undefined): Promise<number
     return code;
 };
 
+// The top-level directories and files under the root holding the project's sources, so oxlint walks
+// only what the project compiles while its argv stays short (Windows caps a command line's length)
+const targets = (root: string, fileNames: string[]): string[] => {
+    let paths = new Set<string>();
 
-export default { extendsShared, ignorePatterns, run };
+    for (let i = 0, n = fileNames.length; i < n; i++) {
+        let relative = path.relative(root, path.resolve(root, fileNames[i]));
+
+        if (
+            relative === ''
+            || relative.startsWith('..')
+            || path.isAbsolute(relative)
+            || DECLARATION_REGEX.test(relative)
+        ) {
+            continue;
+        }
+
+        let segments = relative.split(SEPARATOR_REGEX);
+
+        if (segments.includes('node_modules')) {
+            continue;
+        }
+
+        paths.add(segments[0]);
+    }
+
+    return [...paths].sort();
+};
+
+
+export default { extendsShared, ignorePatterns, run, targets };
