@@ -3,7 +3,7 @@ import * as ts from '../adapter';
 import { channelFor } from '../channels';
 import { buildCallGraph } from './graph';
 import { buildProgram } from './program';
-import { createThrowIndex, disposeThrowIndex } from '../exceptions/derive';
+import { createThrowIndex, disposeThrowIndex, resetThrowRun } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
@@ -104,6 +104,7 @@ const analyzeProgram = (
     throwIndex?: ThrowIndex,
 ): AnalyzeResult => {
     let index = throwIndex ?? createThrowIndex();
+    resetThrowRun(index);
     try {
         return runAnalysis(program, checkers.cached(checker, program), config, index);
     }

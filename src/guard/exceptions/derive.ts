@@ -73,9 +73,20 @@ type Cached = {
     readonly classes: Map<string, ExceptionOrigin[]>;
 } | null;
 
+// One reachable-throw walk: `complete` is false when a cycle cut it short, and
+// `walked` holds every function node it entered, so a memoised walk is reused only
+// where none of them sits on the current chain (where the walk would have cut).
+type Escaping = {
+    readonly classes: Map<string, ExceptionOrigin[]>;
+    readonly complete: boolean;
+    readonly walked: ReadonlySet<ts.Node>;
+};
+
 type ThrowIndex = {
     api: API | null;
+    readonly backing: Map<string, string | undefined>;
     readonly contents: Map<string, string>;
+    readonly escaping: Map<ts.Node, Map<number, Escaping>>;
     nextProject: number;
     readonly parsed: Map<string, ParsedFile>;
     readonly resolved: Map<string, string | undefined>;
@@ -106,7 +117,9 @@ type LocatedTarget = {
 const createThrowIndex = (): ThrowIndex => {
     return {
         api: null,
+        backing: new Map(),
         contents: new Map(),
+        escaping: new Map(),
         nextProject: 0,
         parsed: new Map(),
         resolved: new Map(),
@@ -136,10 +149,18 @@ const disposeThrowIndex = (index: ThrowIndex): void => {
 
     index.api = null;
     index.contents.clear();
+    resetThrowRun(index);
     index.parsed.clear();
     index.resolved.clear();
     index.snapshots.length = 0;
     index.summaries.clear();
+};
+
+// Drop the per-run walk memo and resolutions so a long-lived index re-stats every
+// followed file and re-resolves every specifier on the next analysis run.
+const resetThrowRun = (index: ThrowIndex): void => {
+    index.backing.clear();
+    index.escaping.clear();
 };
 
 
@@ -243,6 +264,7 @@ function parseFile(index: ThrowIndex, realpath: string): ParsedFile | undefined 
     }
 
     if (cached) {
+        index.escaping.clear();
         index.summaries.clear();
     }
 
@@ -513,7 +535,7 @@ function locateExport(
         return undefined;
     }
 
-    let next = resolveBackingJs(realpath, redirect.specifier);
+    let next = backingJs(index, realpath, redirect.specifier);
     return next ? locateExport(index, next, redirect.exportName, new Set(seen).add(key)) : undefined;
 }
 
@@ -556,6 +578,17 @@ function findMethod(sourceFile: ts.SourceFile, classNode: ts.Node, memberName: s
     return undefined;
 }
 
+// Backing-JS resolution memoised per (directory, specifier) for one analysis run;
+// Node resolves a specifier relative to the importing file's directory only.
+function backingJs(index: ThrowIndex, fromFile: string, specifier: string): string | undefined {
+    let key = `${dirname(fromFile)}\0${specifier}`;
+    if (!index.backing.has(key)) {
+        index.backing.set(key, resolveBackingJs(fromFile, specifier));
+    }
+
+    return index.backing.get(key);
+}
+
 // Resolve a call to an imported name (or namespace member) to the export it
 // reaches in another file, relative to the current dep file.
 function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileIndex, call: ts.CallExpression): LocatedTarget | undefined {
@@ -565,7 +598,7 @@ function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileInde
             return undefined;
         }
 
-        let next = resolveBackingJs(realpath, binding.specifier);
+        let next = backingJs(index, realpath, binding.specifier);
         return next ? locateExport(index, next, binding.exportName) : undefined;
     }
 
@@ -575,7 +608,7 @@ function importedTarget(index: ThrowIndex, realpath: string, fileIndex: FileInde
             return undefined;
         }
 
-        let next = resolveBackingJs(realpath, specifier);
+        let next = backingJs(index, realpath, specifier);
         return next ? locateExport(index, next, call.expression.name.text) : undefined;
     }
 
@@ -611,11 +644,22 @@ function computeEscaping(
     functionNode: ts.Node,
     depth: number,
     chain: ReadonlySet<ts.Node>,
-): Map<string, ExceptionOrigin[]> {
-    let classes = new Map<string, ExceptionOrigin[]>(),
-        body = bodyOf(functionNode);
-    if (!body || depth <= 0 || chain.has(functionNode)) {
-        return classes;
+): Escaping {
+    if (chain.has(functionNode)) {
+        return { classes: new Map(), complete: false, walked: new Set() };
+    }
+
+    let memo = index.escaping.get(functionNode)?.get(depth);
+    if (memo && ![...chain].some((node) => memo.walked.has(node))) {
+        return memo;
+    }
+
+    let body = bodyOf(functionNode),
+        classes = new Map<string, ExceptionOrigin[]>(),
+        complete = true,
+        walked = new Set<ts.Node>([functionNode]);
+    if (!body || depth <= 0) {
+        return { classes, complete, walked };
     }
 
     let nextChain = new Set(chain).add(functionNode),
@@ -649,7 +693,12 @@ function computeEscaping(
                 }
 
                 if (target && !(hasModifier(target, ts.SyntaxKind.AsyncKeyword) && !isAwaited(node))) {
-                    mergeClasses(classes, computeEscaping(index, targetPath, targetSource, targetIndex, target, depth - 1, nextChain));
+                    let inner = computeEscaping(index, targetPath, targetSource, targetIndex, target, depth - 1, nextChain);
+                    complete &&= inner.complete;
+                    mergeClasses(classes, inner.classes);
+                    for (let walkedNode of inner.walked) {
+                        walked.add(walkedNode);
+                    }
                 }
             }
 
@@ -657,7 +706,19 @@ function computeEscaping(
         };
 
     ts.forEachChild(body, visit);
-    return classes;
+
+    let result: Escaping = { classes, complete, walked };
+    if (complete) {
+        let byDepth = index.escaping.get(functionNode);
+        if (!byDepth) {
+            byDepth = new Map();
+            index.escaping.set(functionNode, byDepth);
+        }
+
+        byDepth.set(depth, result);
+    }
+
+    return result;
 }
 // Public entry
 
@@ -679,7 +740,7 @@ function computeSummary(index: ThrowIndex, realpath: string, exportName: string,
 
     return {
         async: hasModifier(target, ts.SyntaxKind.AsyncKeyword),
-        classes: computeEscaping(index, located.realpath, located.sourceFile, located.fileIndex, target, MAX_DEPTH, new Set()),
+        classes: computeEscaping(index, located.realpath, located.sourceFile, located.fileIndex, target, MAX_DEPTH, new Set()).classes,
     };
 }
 
@@ -718,4 +779,4 @@ const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary |
 };
 
 
-export { createThrowIndex, deriveThrows, disposeThrowIndex, type DerivedSummary, type ThrowIndex };
+export { createThrowIndex, deriveThrows, disposeThrowIndex, resetThrowRun, type DerivedSummary, type ThrowIndex };
