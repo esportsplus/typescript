@@ -89,6 +89,12 @@ const createServer = (connection: Connection): void => {
         }
     }
 
+    function restore(changed: ReadonlyArray<string>): void {
+        for (let i = 0, n = changed.length; i < n; i++) {
+            pending.add(changed[i]!);
+        }
+    }
+
     // The native API reads files from disk, so unsaved buffers are not reflected;
     // analysis runs on open and on save against the last-saved project state.
     function runAnalysis(): void {
@@ -105,19 +111,30 @@ const createServer = (connection: Connection): void => {
         }
 
         let config = workspace.config,
-            changed = [...pending];
+            changed = [...pending],
+            result: ReturnType<AnalyzeWorkspace['analyze']>;
 
         pending.clear();
 
+        // Runs from a timer, so a throw would take the server down; the changed files are kept
+        // for the next run, which would otherwise never refresh them
         try {
             workspace.refresh(changed);
         }
         catch (error) {
+            restore(changed);
             connection.console.error(`analyze: snapshot refresh failed — ${error instanceof Error ? error.message : String(error)}`);
             return;
         }
 
-        let result = workspace.analyze();
+        try {
+            result = workspace.analyze();
+        }
+        catch (error) {
+            restore(changed);
+            connection.console.error(`analyze: analysis failed — ${error instanceof Error ? error.message : String(error)}`);
+            return;
+        }
 
         if (!result) {
             return;
@@ -180,6 +197,17 @@ const createServer = (connection: Connection): void => {
         timer = setTimeout(runAnalysis, 300);
     }
 
+    // Both shutdown and a bare exit end the session; whichever comes second finds nothing left
+    function stop(): void {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+            timer = undefined;
+        }
+
+        workspace?.dispose();
+        workspace = undefined;
+    }
+
     connection.onInitialize((params) => {
         let root = rootFromInitialize(params);
 
@@ -206,10 +234,8 @@ const createServer = (connection: Connection): void => {
         }
     });
 
-    connection.onShutdown(() => {
-        workspace?.dispose();
-        workspace = undefined;
-    });
+    connection.onShutdown(stop);
+    connection.onExit(stop);
 
     connection.onHover((params) => {
         let document = documents.get(params.textDocument.uri);
