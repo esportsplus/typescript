@@ -160,12 +160,12 @@ describe('crap — unusable coverage', () => {
         expect(diagnostics[0]!.severity).toBe('warn');
     });
 
-    it('emits one not-checked finding for an unreadable file, at the channel severity', () => {
+    it('emits one not-checked warning for a report that does not parse (read mid-write)', () => {
         let diagnostics = run({ crap: {} }, '{ not json');
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/CRAP was not checked: .* could not be read/);
-        expect(diagnostics[0]!.severity).toBeUndefined();
+        expect(diagnostics[0]!.severity).toBe('warn');
     });
 
     it('names a thrown non-Error value', () => {
@@ -190,5 +190,6 @@ describe('crap — unusable coverage', () => {
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/a\.ts is not an Istanbul file coverage entry/);
+        expect(diagnostics[0]!.severity).toBeUndefined();
     });
 });
