@@ -11,10 +11,10 @@ tester.run('let-style', rule, {
             output: 'function f() {\n    let a = 1,\n        b = {\n            c: a\n        };\n    return b;\n}'
         },
         {
-            code: 'let a = 1;\n\nlet b = () => {\n    x();\n\n    y();\n};',
+            code: 'let a = 1;\n\nlet b = {\n    x: 1,\n\n    y: 2\n};',
             errors: [{ messageId: 'merge' }],
             name: 'keeps blank lines inside a shifted declarator empty',
-            output: 'let a = 1,\n    b = () => {\n        x();\n\n        y();\n    };'
+            output: 'let a = 1,\n    b = {\n        x: 1,\n\n        y: 2\n    };'
         },
         {
             code: 'let a = 1;\nlet b = `x\ny`;',
@@ -36,9 +36,27 @@ tester.run('let-style', rule, {
         },
         {
             code: 'let a = 1;\n// keep\nlet b = 2;',
-            errors: [{ messageId: 'merge' }],
+            errors: [{ message: 'Merge consecutive `let` declarations into one comma-separated `let` (not autofixed: move the comment between them first)' }],
             name: 'reports but does not fix across comments',
             output: null
+        },
+        {
+            code: 'function f() {\n\tlet a = 1;\n\tlet b = 2;\n}',
+            errors: [{ messageId: 'merge' }],
+            name: 'reports but does not fix a tab-indented merge',
+            output: null
+        },
+        {
+            code: 'function f() {\n\tlet a = 1,\n\t\tb = 2;\n}',
+            errors: [{ messageId: 'align' }],
+            name: 'reports but does not fix a tab-indented alignment',
+            output: null
+        },
+        {
+            code: 'let a = 1;\nlet f = () => a;\nlet b = 2;\nlet c = 3;',
+            errors: [{ messageId: 'merge' }],
+            name: 'merges around a function-valued let',
+            output: 'let a = 1;\nlet f = () => a;\nlet b = 2,\n    c = 3;'
         },
         {
             code: 'let a = 1,\n      b = 2;',
@@ -102,6 +120,8 @@ tester.run('let-style', rule, {
         'const A = 1;\n\nconst B = 2;',
         'switch (x) {\n    case 1:\n        let a = 1,\n            b = 2;\n}',
         'export let a = 1;\nlet b = 2;',
+        'let a = 1;\nlet f = () => a;',
+        'let f = function () {};\nlet a = 1;',
         'declare const A: number;\ndeclare const B: number;'
     ]
 });

@@ -14,6 +14,7 @@ const meta = {
         align: 'Align `{{name}}` with the first name of its `let`',
         constGap: 'Expected a blank line between `const` declarations',
         merge: 'Merge consecutive `let` declarations into one comma-separated `let`',
+        mergeComment: 'Merge consecutive `let` declarations into one comma-separated `let` (not autofixed: move the comment between them first)',
         oneConst: 'Declare one `const` per statement'
     },
     schema: [],
@@ -21,8 +22,10 @@ const meta = {
 } satisfies Rule['meta'];
 
 
+// Fixes rebuild indentation from columns, which only holds for space indentation
 function align(context: Context, node: ESTree.VariableDeclaration): void {
     let column = node.declarations[0].loc.start.column,
+        tabbed = indentation(context.sourceCode, node).includes('\t'),
         text = context.sourceCode.text;
 
     for (let i = 1, n = node.declarations.length; i < n; i++) {
@@ -35,7 +38,7 @@ function align(context: Context, node: ESTree.VariableDeclaration): void {
 
         context.report({
             data: { name: context.sourceCode.getText(declarator.id) },
-            fix: declarator.loc.start.line === declarator.loc.end.line
+            fix: declarator.loc.start.line === declarator.loc.end.line && !tabbed && !text.slice(start, declarator.start).includes('\t')
                 ? (fixer) => fixer.replaceTextRange([start, declarator.start], ' '.repeat(column))
                 : undefined,
             messageId: 'align',
@@ -64,6 +67,19 @@ function declaration(node: ESTree.Node, kind: string): ESTree.VariableDeclaratio
     return target.type === 'VariableDeclaration' && target.kind === kind && !target.declare ? target : null;
 }
 
+// A function-valued `let` stays its own statement so function-style can still rewrite it
+function isFunction(node: ESTree.VariableDeclaration): boolean {
+    for (let i = 0, n = node.declarations.length; i < n; i++) {
+        let init = node.declarations[i].init;
+
+        if (init !== null && (init.type === 'ArrowFunctionExpression' || init.type === 'FunctionExpression')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function isLet(node: ESTree.Node): node is ESTree.VariableDeclaration {
     return node.type === 'VariableDeclaration' && node.kind === 'let' && !node.declare;
 }
@@ -83,7 +99,7 @@ function list(context: Context, statements: ESTree.Node[]): void {
             continue;
         }
 
-        if (!isLet(node)) {
+        if (!isLet(node) || isFunction(node)) {
             continue;
         }
 
@@ -92,7 +108,7 @@ function list(context: Context, statements: ESTree.Node[]): void {
         while (i + 1 < n) {
             let next = statements[i + 1];
 
-            if (!isLet(next)) {
+            if (!isLet(next) || isFunction(next)) {
                 break;
             }
 
@@ -110,7 +126,8 @@ function list(context: Context, statements: ESTree.Node[]): void {
 // that `let`) shift right by the width of `let `; a multi-line template literal would change, so
 // such a declarator is not moved
 function merge(context: Context, run: ESTree.VariableDeclaration[]): void {
-    let first = run[0],
+    let commented = false,
+        first = run[0],
         sourceCode = context.sourceCode,
         target = indentation(sourceCode, first).length + 4,
         texts: string[] = [],
@@ -120,6 +137,10 @@ function merge(context: Context, run: ESTree.VariableDeclaration[]): void {
         let node = run[i];
 
         if (i > 0 && sourceCode.commentsExistBetween(run[i - 1], node)) {
+            commented = true;
+        }
+
+        if (indentation(sourceCode, node).includes('\t')) {
             unfixable = true;
         }
 
@@ -139,10 +160,10 @@ function merge(context: Context, run: ESTree.VariableDeclaration[]): void {
     let last = run[run.length - 1];
 
     context.report({
-        fix: unfixable
+        fix: commented || unfixable
             ? undefined
             : (fixer) => fixer.replaceTextRange([first.start, last.end], 'let ' + texts.join(',\n' + ' '.repeat(target)) + ';'),
-        messageId: 'merge',
+        messageId: commented ? 'mergeComment' : 'merge',
         node: run[1]
     });
 }
