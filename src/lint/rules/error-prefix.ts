@@ -4,13 +4,23 @@ import fs from 'fs';
 import path from 'path';
 
 
-const NAMES = new Map<string, string | null>();
+// Error constructors and the argument holding the message
+const ERRORS = new Map([
+    ['AggregateError', 1],
+    ['Error', 0],
+    ['EvalError', 0],
+    ['RangeError', 0],
+    ['ReferenceError', 0],
+    ['SyntaxError', 0],
+    ['TypeError', 0],
+    ['URIError', 0]
+]);
 
 const QUOTE = /^['"]/;
 
 const meta = {
     docs: {
-        description: 'Error messages start with `<package.json name>: ` (or `${PACKAGE_NAME}: `)'
+        description: 'Error messages (`Error`, its built-in subclasses, with or without `new`) start with `<package.json name>: ` (or `${PACKAGE_NAME}: `)'
     },
     fixable: 'code',
     messages: {
@@ -20,6 +30,34 @@ const meta = {
     type: 'suggestion'
 } satisfies Rule['meta'];
 
+
+function check(context: Context, node: ESTree.CallExpression | ESTree.NewExpression, prefix: string): void {
+    if (node.callee.type !== 'Identifier') {
+        return;
+    }
+
+    let index = ERRORS.get(node.callee.name);
+
+    if (index === undefined || node.arguments.length <= index) {
+        return;
+    }
+
+    let message = head(node.arguments[index]);
+
+    if (message === null || prefixed(message, prefix)) {
+        return;
+    }
+
+    // `${x}...` may already expand to the prefix, so prepending it could double it
+    let fixable = message.type === 'Literal' || message.quasis[0].value.raw !== '' || message.expressions.length === 0;
+
+    context.report({
+        data: { prefix },
+        fix: fixable ? (fixer) => fixer.insertTextAfterRange([message.start, message.start + 1], prefix) : undefined,
+        messageId: 'prefix',
+        node: message
+    });
+}
 
 // The leftmost string of a message, or null when the message is not a literal the rule can read
 function head(node: ESTree.Node): ESTree.StringLiteral | ESTree.TemplateLiteral | null {
@@ -40,20 +78,12 @@ function isString(node: ESTree.Node): node is ESTree.StringLiteral {
 
 // Nearest package.json with a `name`, walking up from `directory`
 function lookup(directory: string): string | null {
-    let cached = NAMES.get(directory);
-
-    if (cached !== undefined) {
-        return cached;
-    }
-
     let name = read(path.join(directory, 'package.json')),
         parent = path.dirname(directory);
 
     if (name === null && parent !== directory) {
         name = lookup(parent);
     }
-
-    NAMES.set(directory, name);
 
     return name;
 }
@@ -112,23 +142,11 @@ const create = (context: Context): Visitor => {
     let prefix = `${name}: `;
 
     return {
+        CallExpression(node) {
+            check(context, node, prefix);
+        },
         NewExpression(node) {
-            if (node.callee.type !== 'Identifier' || node.callee.name !== 'Error' || node.arguments.length === 0) {
-                return;
-            }
-
-            let message = head(node.arguments[0]);
-
-            if (message === null || prefixed(message, prefix)) {
-                return;
-            }
-
-            context.report({
-                data: { prefix },
-                fix: (fixer) => fixer.insertTextAfterRange([message.start, message.start + 1], prefix),
-                messageId: 'prefix',
-                node: message
-            });
+            check(context, node, prefix);
         }
     };
 };
