@@ -81,34 +81,39 @@ async function sent(name: string): Promise<{ identifiers: number; sent: number }
     let count = 0,
         identifiers = 0,
         source = fs.readFileSync(path.join(fixture, name), 'utf8') + `\n// ${Math.random()}\n`,
-        updated = await languageService.update(fixture + '/tsconfig.json', fixture + '/' + name, source),
-        sourceFile = (await updated.program.getSourceFile(fixture + '/' + name))!,
-        counting = new Proxy(updated.checker, {
-            get(target, key) {
-                let value = Reflect.get(target, key);
+        updated = await languageService.update(fixture + '/tsconfig.json', fixture + '/' + name, source);
 
-                if (key === 'getSymbolAtLocation') {
-                    return (nodes: unknown) => {
-                        count += Array.isArray(nodes) ? nodes.length : 1;
+    try {
+        let sourceFile = (await updated.program.getSourceFile(fixture + '/' + name))!,
+            counting = new Proxy(updated.checker, {
+                get(target, key) {
+                    let value = Reflect.get(target, key);
 
-                        return (value as (nodes: unknown) => unknown).call(target, nodes);
-                    };
+                    if (key === 'getSymbolAtLocation') {
+                        return (nodes: unknown) => {
+                            count += Array.isArray(nodes) ? nodes.length : 1;
+
+                            return (value as (nodes: unknown) => unknown).call(target, nodes);
+                        };
+                    }
+
+                    return typeof value === 'function' ? value.bind(target) : value;
+                }
+            }),
+            visit = (node: Node): void => {
+                if (isIdentifier(node)) {
+                    identifiers++;
                 }
 
-                return typeof value === 'function' ? value.bind(target) : value;
-            }
-        }),
-        visit = (node: Node): void => {
-            if (isIdentifier(node)) {
-                identifiers++;
-            }
+                node.forEachChild(visit);
+            };
 
-            node.forEachChild(visit);
-        };
-
-    visit(sourceFile);
-    await references.origins(counting, updated.program, sourceFile);
-    updated.release();
+        visit(sourceFile);
+        await references.origins(counting, updated.program, sourceFile);
+    }
+    finally {
+        updated.release();
+    }
 
     return { identifiers, sent: count };
 }
@@ -151,8 +156,12 @@ describe('references', () => {
             let name = `src/view${i++ % FILES}.ts`,
                 updated = await languageService.update(fixture + '/tsconfig.json', fixture + '/' + name, file() + `// ${i}\n`);
 
-            await references.origins(updated.checker, updated.program, (await updated.program.getSourceFile(fixture + '/' + name))!);
-            updated.release();
+            try {
+                await references.origins(updated.checker, updated.program, (await updated.program.getSourceFile(fixture + '/' + name))!);
+            }
+            finally {
+                updated.release();
+            }
         }).run();
     });
 
