@@ -38,6 +38,8 @@ type Walk = {
     current: Symbol;
     key: string;
     through: string[];
+    // Ids of the symbols reached so far: circular re-exports would otherwise bounce forever
+    visited: Set<Symbol['id']>;
 };
 
 
@@ -52,6 +54,9 @@ const LINKS = new Set<SyntaxKind>([
     SyntaxKind.NamespaceExport,
     SyntaxKind.NamespaceImport
 ]);
+
+// Alias hops one walk may take, each a tsgo round-trip, before it settles where it stands
+const MAX_HOPS = 64;
 
 
 // Program snapshots are immutable, so every answer holds for the program's lifetime; one being
@@ -284,7 +289,7 @@ async function followAll(checker: Checker, program: Program, symbols: Symbol[]):
 
         if (!entries.has(key) && !started.has(key)) {
             started.add(key);
-            walks.push({ current: symbols[i], key, through: [] });
+            walks.push({ current: symbols[i], key, through: [], visited: new Set([symbols[i].id]) });
         }
     }
 
@@ -321,11 +326,12 @@ async function followAll(checker: Checker, program: Program, symbols: Symbol[]):
         for (let i = 0, n = aliased.length; i < n; i++) {
             let walk = aliased[i];
 
-            if (!next[i] || next[i] === walk.current) {
+            if (!next[i] || next[i] === walk.current || walk.visited.has(next[i]!.id) || walk.visited.size >= MAX_HOPS) {
                 settle(entries, walk);
             }
             else {
                 walk.current = next[i]!;
+                walk.visited.add(walk.current.id);
                 walks.push(walk);
             }
         }

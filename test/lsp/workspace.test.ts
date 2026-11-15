@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { API } from "typescript/sync";
 
 import fs from "node:fs";
 import path from "node:path";
@@ -48,5 +49,40 @@ describe("lsp workspace — config error surfacing", () => {
         expect(workspace.config).toBeDefined();
         expect(workspace.configError).toBeUndefined();
         expect(workspace.config!.channels["exceptions"]!.severity).toBe("error");
+    });
+});
+
+describe("lsp workspace — process lifetime", () => {
+    // The sync API's methods are prototype getters, so the spies wrap the getters
+    it("closes the native API when the first snapshot fails", () => {
+        let closed: API[] = [],
+            created: API[] = [],
+            methods = API.prototype as unknown as { close: unknown; createSnapshot: unknown },
+            original = Object.getOwnPropertyDescriptor(API.prototype, "close")!.get!;
+
+        vi.spyOn(methods, "close", "get").mockImplementation(function (this: API) {
+            let close = original.call(this) as () => void;
+
+            return () => {
+                closed.push(this);
+                close();
+            };
+        });
+        vi.spyOn(methods, "createSnapshot", "get").mockImplementationOnce(function (this: API) {
+            created.push(this);
+
+            return () => {
+                throw new Error("snapshot failed");
+            };
+        });
+
+        try {
+            expect(() => new AnalyzeWorkspace(project({}))).toThrow("snapshot failed");
+            expect(created).toHaveLength(1);
+            expect(closed).toContain(created[0]);
+        }
+        finally {
+            vi.restoreAllMocks();
+        }
     });
 });

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { API } from 'typescript/async';
+import { API, Program, Snapshot } from 'typescript/async';
 import { SyntaxKind } from 'typescript/ast';
 import { isImportDeclaration } from 'typescript/ast/is';
 
@@ -472,6 +472,118 @@ describe('language-service', () => {
 
             expect(sourceFile).toBeDefined();
             expect(sourceFile!.text).toBe('let a = 2;');
+        });
+    });
+
+    describe('process lifetime', () => {
+        let directory: string,
+            file: string,
+            project: string;
+
+        beforeEach(() => {
+            directory = fs.mkdtempSync(path.join(root, 'test/.language-service-lifetime-')).replace(/\\/g, '/');
+            file = directory + '/src/entry.ts';
+            project = directory + '/tsconfig.json';
+            fs.mkdirSync(directory + '/src');
+            fs.writeFileSync(project, JSON.stringify({ compilerOptions: { noLib: true, types: [] }, include: ['src'] }));
+            fs.writeFileSync(file, 'export const value = 1;');
+        });
+
+        afterEach(async () => {
+            vi.restoreAllMocks();
+            await languageService.dispose();
+            fs.rmSync(directory, { force: true, recursive: true });
+        });
+
+        it('lets an update in flight finish before dispose() closes its process', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot'),
+                original = Snapshot.prototype.update,
+                started!: () => void,
+                reached = new Promise<void>((resolve) => { started = resolve; });
+
+            (await languageService.update(project, file, 'export const value = 1;')).release();
+            vi.spyOn(Snapshot.prototype, 'update').mockImplementation(function (this: Snapshot, ...args) {
+                started();
+
+                return original.apply(this, args);
+            });
+
+            let updating = languageService.update(project, file, 'export const value = 2;');
+
+            await reached;
+
+            let disposing = languageService.dispose(project),
+                lease = await updating;
+
+            expect((await lease.program.getSourceFile(file))?.text).toBe('export const value = 2;');
+            lease.release();
+            await disposing;
+            await vi.waitFor(() => expect(close.mock.contexts).toEqual(expect.arrayContaining(create.mock.contexts)));
+        });
+
+        it('reopens the project for an update queued behind dispose()', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot');
+
+            (await languageService.update(project, file, 'export const value = 1;')).release();
+
+            let updating = languageService.update(project, file, 'export const value = 2;'),
+                disposing = languageService.dispose(project),
+                lease = await updating;
+
+            await disposing;
+            expect((await lease.program.getSourceFile(file))?.text).toBe('export const value = 2;');
+            lease.release();
+            await languageService.dispose();
+            await vi.waitFor(() => expect(close.mock.contexts).toEqual(expect.arrayContaining(create.mock.contexts)));
+        });
+
+        it('closes the scratch client a scratch() queued before dispose() opens', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot'),
+                scratching = languageService.scratch(root + '/src/test-virtual-scratch-queued.ts', 'export const q = 1;'),
+                disposing = languageService.dispose();
+
+            await scratching;
+            await disposing;
+
+            expect(create.mock.contexts).toHaveLength(1);
+            expect(close.mock.contexts).toContain(create.mock.contexts[0]);
+        });
+
+        it('closes the scratch client when its first snapshot fails', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot').mockRejectedValueOnce(new Error('snapshot failed'));
+
+            await languageService.dispose();
+            await expect(languageService.scratch(root + '/src/test-virtual-scratch-failed.ts', 'export const f = 1;')).rejects.toThrow('snapshot failed');
+
+            expect(create.mock.contexts).toHaveLength(1);
+            expect(close.mock.contexts).toContain(create.mock.contexts[0]);
+        });
+
+        it('closes a project process whose file list fails to load', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot');
+
+            vi.spyOn(Program.prototype, 'getSourceFileNames').mockRejectedValueOnce(new Error('seed failed'));
+
+            await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('seed failed');
+            expect(create.mock.contexts).toHaveLength(1);
+            await vi.waitFor(() => expect(close.mock.contexts).toContain(create.mock.contexts[0]));
+        });
+
+        it('applies a file again after the update carrying it fails', async () => {
+            (await languageService.update(project, file, 'export const value = 1;')).release();
+            vi.spyOn(Snapshot.prototype, 'update').mockRejectedValueOnce(new Error('update failed'));
+
+            await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('update failed');
+
+            let lease = await languageService.update(project, file, 'export const value = 2;');
+
+            expect((await lease.program.getSourceFile(file))?.text).toBe('export const value = 2;');
+            lease.release();
         });
     });
 });

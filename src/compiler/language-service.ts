@@ -21,6 +21,8 @@ type Entry = {
     contents: Overlay;
     current: Generation;
     disk: Map<string, Disk>;
+    // Set by dispose(): a task queued behind it reopens the project rather than reviving this one
+    disposed: boolean;
     // Settles once the update or membership check before it has; each waits for the last
     lock: Promise<void>;
     // The config's file list as of the last membership miss; null until needed, or after invalidate()
@@ -205,28 +207,34 @@ async function createEntry(configFileName: string): Promise<Entry> {
         root = path.dirname(configFileName),
         current = await launch(root, configFileName, overlayFileSystem(contents, false));
 
-    for (let diagnostic of await current.project.program.getConfigFileParsingDiagnostics()) {
-        if (diagnostic.category === DiagnosticCategory.Error) {
-            current.server.retired = true;
-            retire(current);
-
-            throw new Error(`${PACKAGE_NAME}: error parsing tsconfig.json ${diagnostic.text}`);
+    try {
+        for (let diagnostic of await current.project.program.getConfigFileParsingDiagnostics()) {
+            if (diagnostic.category === DiagnosticCategory.Error) {
+                throw new Error(`${PACKAGE_NAME}: error parsing tsconfig.json ${diagnostic.text}`);
+            }
         }
-    }
 
-    return {
-        configFileName,
-        contents,
-        current,
-        disk: new Map(),
-        lock: Promise.resolve(),
-        members: null,
-        outside: new Set(),
-        pending: new Set(),
-        root,
-        seen: await seed(current.project.program),
-        virtual: false
-    };
+        return {
+            configFileName,
+            contents,
+            current,
+            disk: new Map(),
+            disposed: false,
+            lock: Promise.resolve(),
+            members: null,
+            outside: new Set(),
+            pending: new Set(),
+            root,
+            seen: await seed(current.project.program),
+            virtual: false
+        };
+    }
+    catch (error) {
+        current.server.retired = true;
+        retire(current);
+
+        throw error;
+    }
 }
 
 async function createScratch(file: string, content: string): Promise<ScratchEntry> {
@@ -236,10 +244,18 @@ async function createScratch(file: string, content: string): Promise<ScratchEntr
     contents.set(config, scratchConfig(file));
     contents.set(file, content);
 
-    let server: Server = { api: new API({ cwd: process.cwd(), fs: overlayFileSystem(contents, true) }), live: 0, retired: false },
-        snapshot = await server.api.createSnapshot({ openProjects: [config] });
+    let server: Server = { api: new API({ cwd: process.cwd(), fs: overlayFileSystem(contents, true) }), live: 0, retired: false };
 
-    return { config, contents, count: 1, file, project: project(server, snapshot, config), server, snapshot };
+    try {
+        let snapshot = await server.api.createSnapshot({ openProjects: [config] });
+
+        return { config, contents, count: 1, file, project: project(server, snapshot, config), server, snapshot };
+    }
+    catch (error) {
+        await close(server);
+
+        throw error;
+    }
 }
 
 // The text the program holds for a file it has seen: the overlay when one was synced, the disk
@@ -502,6 +518,10 @@ const contains = async (configFileName: string, fileName: string, content?: stri
     }
 
     return exclusive(entry, async () => {
+        if (entry.disposed) {
+            return contains(configFileName, fileName, content);
+        }
+
         if (entry.seen.has(path) || entry.members?.has(id)) {
             return true;
         }
@@ -570,13 +590,18 @@ const dispose = async (root?: string): Promise<void> => {
             }
         }
 
-        if (scratchEntry) {
-            let { server } = scratchEntry;
+        // A scratch() queued before this would otherwise re-create the client once it is closed
+        let closing = scratchLock.then(async () => {
+            if (scratchEntry) {
+                let { server } = scratchEntry;
 
-            scratchEntry = null;
-            await close(server);
-        }
+                scratchEntry = null;
+                await close(server);
+            }
+        });
 
+        scratchLock = closing;
+        await closing;
         staged.clear();
     }
     else {
@@ -594,15 +619,19 @@ const dispose = async (root?: string): Promise<void> => {
             return;
         }
 
-        entry.current.server.retired = true;
+        // An update in flight would otherwise advance or relaunch a project already retired
+        await exclusive(entry, async () => {
+            entry.disposed = true;
+            entry.current.server.retired = true;
 
-        if (entry.current.readers === 0) {
-            entry.current.retired = true;
-            await drop(entry.current);
-        }
-        else {
-            retire(entry.current);
-        }
+            if (entry.current.readers === 0) {
+                entry.current.retired = true;
+                await drop(entry.current);
+            }
+            else {
+                retire(entry.current);
+            }
+        });
     }));
 };
 
@@ -717,6 +746,10 @@ const updateMany = async (configFileName: string, updates: Map<string, string>):
     let entry = await getEntry(configFileName);
 
     return exclusive(entry, async () => {
+        if (entry.disposed) {
+            return updateMany(configFileName, updates);
+        }
+
         let ids: string[] = [],
             routed = entry.virtual,
             waiting = staged.get(entry.configFileName);
@@ -756,7 +789,19 @@ const updateMany = async (configFileName: string, updates: Map<string, string>):
             let changed = [...entry.pending];
 
             entry.pending.clear();
-            await advance(entry, changed);
+
+            // The overlay already holds the new text, so a file left out of pending would be
+            // skipped by the next update as current
+            try {
+                await advance(entry, changed);
+            }
+            catch (error) {
+                for (let i = 0, n = changed.length; i < n; i++) {
+                    entry.pending.add(changed[i]);
+                }
+
+                throw error;
+            }
         }
         else {
             await recreate(entry);
