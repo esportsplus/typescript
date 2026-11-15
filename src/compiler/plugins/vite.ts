@@ -4,7 +4,7 @@ import type { Plugin } from '../types';
 import type { ResolvedConfig } from 'vite';
 import type { SourceMapV3 } from '../sourcemap';
 import type { Store } from './cache';
-import { compiled, emit, EMITTED_REGEX, key, normalize, observe, release, state } from './vite/state';
+import { compiled, emit, EMITTED_REGEX, hold, key, normalize, observe, release, state } from './vite/state';
 import { dirname } from 'node:path';
 import { hash } from 'node:crypto';
 import { partition, take } from './vite/groups';
@@ -85,6 +85,8 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
     return ({ root }: { root?: string } = {}): VitePlugin => {
         // dependency file -> ids whose last compile relied on it, and the reverse
         let building = false,
+            // The project this instance compiles against, held until it closes
+            claimed: string | null = null,
             dependents = new Map<string, Set<string>>(),
             registry: Registry | null = null,
             relied = new Map<string, string[]>(),
@@ -157,6 +159,15 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             relied.set(id, keys);
         };
 
+        // Drops this instance's hold on its project; the last instance holding one closes it
+        let unclaim = (): Promise<void> => {
+            let project = claimed;
+
+            claimed = null;
+
+            return release(project);
+        };
+
         // Compiles `id` with the plugins of `included` (this host and those whose compile it runs)
         let compile = async (code: string, id: string, included: Host[], digest: string, members: Group): Promise<Compiled> => {
             let applied: Plugin[] = [],
@@ -220,6 +231,11 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 unconfigured = true;
 
                 return { output: null, warnings };
+            }
+
+            if (claimed === null) {
+                claimed = configPath;
+                hold(configPath);
             }
 
             let store = building ? persisted(members, configPath) : null,
@@ -387,10 +403,10 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                     state.active--;
                 }
 
-                return state.active === 0 ? release() : undefined;
+                return unclaim();
             },
             closeWatcher() {
-                return release();
+                return unclaim();
             },
             configResolved(config: unknown) {
                 let resolved = config as ResolvedConfig;

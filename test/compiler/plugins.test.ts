@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { state } from '~/compiler/plugins/vite/state';
 import type { Checker, Program } from 'typescript/async';
 import type { Plugin, Warning } from '~/compiler/types';
 import type { SourceFile } from 'typescript/ast';
@@ -59,8 +60,10 @@ describe('plugin.tsc', () => {
 
 
 describe('plugin.vite', () => {
-    // Build state is process-wide; a closing outermost build releases it
+    // Build state is process-wide; a closing outermost build releases it, once no instance a test
+    // left open holds a project
     afterEach(async () => {
+        state.projects.clear();
         await vite({ name: 'test-pkg', plugins: [] })().closeBundle();
     });
 
@@ -284,6 +287,30 @@ describe('plugin.vite', () => {
         expect(languageService.dispose).toHaveBeenCalledWith();
     });
 
+    it('closes only the projects no other open instance still compiles against', async () => {
+        let open = async (config: string) => {
+                let plugin = vite({ name: 'test-pkg', plugins: [] })();
+
+                vi.mocked(languageService.findConfig).mockReturnValueOnce(config);
+                plugin.configResolved({ command: 'serve', root: '/project' });
+                await plugin.transform.handler('let x = 1;', 'src/app.ts');
+
+                return plugin;
+            },
+            first = await open('/x/tsconfig.json'),
+            second = await open('/x/tsconfig.json'),
+            third = await open('/y/tsconfig.json');
+
+        await first.closeWatcher();
+        expect(languageService.dispose).not.toHaveBeenCalled();
+
+        await second.closeWatcher();
+        expect(vi.mocked(languageService.dispose).mock.calls).toEqual([['/x/tsconfig.json']]);
+
+        await third.closeWatcher();
+        expect(vi.mocked(languageService.dispose).mock.calls).toEqual([['/x/tsconfig.json'], ['/y/tsconfig.json'], []]);
+    });
+
     it('compiles nothing without a tsconfig, warning once', async () => {
         let plugin = vite({ name: 'test-pkg', plugins: [] })(),
             warn = vi.fn();
@@ -388,6 +415,7 @@ describe('plugin.vite', () => {
             expect(languageService.dispose).not.toHaveBeenCalled();
 
             await outer.closeBundle();
+            await other.closeBundle();
 
             expect(languageService.dispose).toHaveBeenCalled();
         });
