@@ -3,6 +3,7 @@ import { isCallExpression, isIdentifier } from 'typescript/ast/is';
 import type { Node } from 'typescript/ast';
 import type { Plugin } from '~/compiler/types';
 import { build, createServer } from 'vite';
+import { children } from '../processes';
 
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
@@ -13,22 +14,6 @@ import vite from '~/compiler/plugins/vite';
 let directory = fs.mkdtempSync(path.join(process.cwd(), 'test/.vite-teardown-')).replace(/\\/g, '/'),
     entry = directory + '/src/app.ts';
 
-
-// Live tsgo API clients this process spawned
-function clients(): number {
-    let count = 0,
-        handles = (process as unknown as { _getActiveHandles(): unknown[] })._getActiveHandles();
-
-    for (let i = 0, n = handles.length; i < n; i++) {
-        let handle = handles[i] as { constructor: { name: string }; spawnargs?: string[] };
-
-        if (handle.constructor.name === 'ChildProcess' && handle.spawnargs?.includes('--api')) {
-            count++;
-        }
-    }
-
-    return count;
-}
 
 function each(node: Node, visit: (node: Node) => void): void {
     visit(node);
@@ -95,7 +80,7 @@ describe('plugin.vite teardown', () => {
         await settled();
 
         expect(parse).toHaveBeenCalled();
-        expect(clients()).toBe(0);
+        expect(children('--api')).toBe(0);
     });
 
     it('keeps its tsgo clients while serving, and closes them with the server', async () => {
@@ -109,11 +94,11 @@ describe('plugin.vite teardown', () => {
             result = await server.transformRequest('/src/app.ts');
 
         expect(result?.code).toContain('begin()');
-        expect(clients()).toBeGreaterThan(0);
+        expect(children('--api')).toBeGreaterThan(0);
 
         await server.close();
         await settled();
 
-        expect(clients()).toBe(0);
+        expect(children('--api')).toBe(0);
     });
 });

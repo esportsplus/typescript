@@ -3,6 +3,7 @@ import { API, type Diagnostic, DiagnosticCategory } from 'typescript/sync';
 import { build, classifyFlags, isPlugin, layout, loadPlugins, main, normalizePath, projectPath, resolvePluginConfigs, runAnalyze } from '~/cli/tsc';
 import { flatten, format } from '~/cli/diagnostics';
 import { captureErrors, createFixtureDir, hasPrefixedError, MARKER_PLUGIN, mockExit, useTmpDir } from './fixtures';
+import { children } from '../processes';
 import checkers from '~/guard/checker';
 import languageService from '~/compiler/language-service';
 import sourcemap from '~/compiler/sourcemap';
@@ -19,23 +20,6 @@ const BACKSLASH_REGEX = /\\/g;
 const NO_FLAGS = { forwarded: false, informational: false, noEmit: false, watch: false };
 
 const VALUE_SOURCE = 'export const value = 1;\n';
-
-
-// Live async tsgo API clients this process spawned: the language service's, not the sync `api`
-function asyncClients(): number {
-    let count = 0,
-        handles = (process as unknown as { _getActiveHandles(): unknown[] })._getActiveHandles();
-
-    for (let i = 0, n = handles.length; i < n; i++) {
-        let handle = handles[i] as { constructor: { name: string }; spawnargs?: string[] };
-
-        if (handle.constructor.name === 'ChildProcess' && handle.spawnargs?.includes('--async')) {
-            count++;
-        }
-    }
-
-    return count;
-}
 
 
 describe('isPlugin', () => {
@@ -362,7 +346,7 @@ describe('build', () => {
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
         await vi.waitFor(() => {
-            expect(asyncClients()).toBe(0);
+            expect(children('--async')).toBe(0);
         });
 
         expect(exits).toEqual([0]);

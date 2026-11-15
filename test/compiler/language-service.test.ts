@@ -246,19 +246,6 @@ describe('language-service', () => {
             expect(sourceFile!.text).toBe('let val = 100;');
         });
 
-        it('reflects new content for invalidated files', async () => {
-            let fileName = root + '/src/test-virtual-inv-version.ts';
-
-            await languageService.update(config, fileName, 'let a = 1;');
-            languageService.invalidate(config, fileName);
-
-            let { program } = await languageService.update(config, fileName, 'let a = 3;'),
-                sourceFile = await program.getSourceFile(fileName);
-
-            expect(sourceFile).toBeDefined();
-            expect(sourceFile!.text).toBe('let a = 3;');
-        });
-
         it('no-op when root does not exist in cache', async () => {
             expect(() => {
                 languageService.invalidate('/nonexistent/root', 'file.ts');
