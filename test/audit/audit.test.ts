@@ -225,6 +225,25 @@ describe('audit — cache', { timeout: 120_000 }, () => {
             fs.rmSync(path.join(root, 'node_modules'), { force: true, recursive: true });
         }
     });
+
+    it('reruns every file once the vitest config changes', async () => {
+        let config = `import { defineConfig } from 'vitest/config';\n\nexport default defineConfig({ test: {} });\n`,
+            project = fixture({ ...PROJECT, 'node_modules/.keep': '', 'vitest.config.ts': config });
+
+        try {
+            let cold = JSON.parse((await run(['--json'], project)).output) as Report,
+                warm = JSON.parse((await run(['--json'], project)).output) as Report;
+
+            fs.writeFileSync(path.join(project, 'vitest.config.ts'), config.replace('{}', '{ testTimeout: 9_000 }'));
+
+            let changed = JSON.parse((await run(['--json'], project)).output) as Report;
+
+            expect([cold.summary.cached, warm.summary.cached, changed.summary.cached]).toEqual([0, 2, 0]);
+        }
+        finally {
+            fs.rmSync(project, { force: true, recursive: true });
+        }
+    });
 });
 
 describe('audit — cli', { timeout: 120_000 }, () => {
