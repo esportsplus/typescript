@@ -128,28 +128,6 @@ function kindOf(loop: Loop): string {
     return 'for';
 }
 
-// Nested functions count here: `new Promise((r) => signal.addEventListener('abort', r))` inside
-// the loop observes the abort.
-function mentions(node: ts.Node, names: ReadonlySet<string>): boolean {
-    let found = false,
-        visit = (n: ts.Node): void => {
-            if (found) {
-                return;
-            }
-
-            if (ts.isIdentifier(n) && names.has(n.text)) {
-                found = true;
-                return;
-            }
-
-            ts.forEachChild(n, visit);
-        };
-
-    visit(node);
-
-    return found;
-}
-
 
 // In a function holding an AbortSignal, a loop that awaits but never observes the signal keeps
 // iterating after an abort. The outermost such loop is reported once; a loop already carrying a
@@ -188,5 +166,27 @@ const checkLoops = (body: ts.Node, held: HeldSignals, reported: ReadonlyArray<Di
     ts.forEachChild(body, visit);
 };
 
+// Nested functions count here: `new Promise((r) => signal.addEventListener('abort', r))` inside
+// the loop observes the abort.
+const mentions = (node: ts.Node, names: Pick<ReadonlySet<string>, 'has'>): boolean => {
+    let found = false,
+        visit = (n: ts.Node): void => {
+            if (found) {
+                return;
+            }
 
-export { checkLoops };
+            if (ts.isIdentifier(n) && names.has(n.text)) {
+                found = true;
+                return;
+            }
+
+            ts.forEachChild(n, visit);
+        };
+
+    visit(node);
+
+    return found;
+};
+
+
+export { checkLoops, mentions };

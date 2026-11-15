@@ -15,7 +15,7 @@ import type {
 import { bodyOf, hasModifier, isAwaited, unwrap } from '../kernel/ast';
 import { isFunctionLike, locationOf } from '../kernel/ids';
 import { calleeText, CHAIN_METHODS, optionFix } from './calls';
-import { checkLoops } from './loop';
+import { checkLoops, mentions } from './loop';
 import { type Caches, isPromiseType, prefetchPromiseTypes, prefetchReturnTypes, returnsPromise } from './returns';
 import { heldSignalNames, type HeldSignals } from './signal';
 import { checkTimeout } from './timeout';
@@ -233,25 +233,7 @@ function forwardsSignal(
     call: ts.CallExpression,
     held: HeldSignals,
 ): boolean {
-    let found = false,
-        visit = (n: ts.Node): void => {
-            if (found) {
-                return;
-            }
-
-            if (ts.isIdentifier(n) && held.has(n.text)) {
-                found = true;
-                return;
-            }
-
-            ts.forEachChild(n, visit);
-        };
-
-    for (let arg of call.arguments) {
-        visit(arg);
-    }
-
-    return found;
+    return call.arguments.some((arg) => mentions(arg, held));
 }
 // Diagnostics
 
