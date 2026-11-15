@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Node } from 'typescript/ast';
 import { SyntaxKind } from 'typescript/ast';
 import { isBindingElement } from 'typescript/ast/is';
-import type { Checker, Program } from 'typescript/async';
+import type { Checker, Program, Symbol } from 'typescript/async';
+import { SymbolFlags } from 'typescript/async';
 
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
@@ -416,6 +417,44 @@ describe('references', () => {
                 targets = (await references.exported(checker, program, 'fake-pkg', 'make')).map(references.key);
 
             expect(targets).toContain(references.key(origin.declaration));
+        });
+
+        // A stub checker whose aliases resolve through `next`; it gives up after 1000 hops so an
+        // unbounded walk fails rather than spinning on microtasks forever
+        async function walk(next: (symbol: Symbol) => Symbol): Promise<{ hops: number; origin: unknown }> {
+            let hops = 0,
+                start = alias(1),
+                stub = {
+                    getImmediateAliasedSymbol: async (symbol: Symbol) => {
+                        if (++hops > 1000) {
+                            throw new Error('unbounded alias walk');
+                        }
+
+                        return next(symbol);
+                    },
+                    getSymbolAtLocation: async () => start
+                } as unknown as Checker,
+                node = { getSourceFile: () => ({ fileName: '/stub.ts' }), kind: SyntaxKind.Identifier, parent: undefined, pos: 0 } as unknown as Node;
+
+            return { origin: await references.origin(stub, {} as Program, node), hops };
+        }
+
+        function alias(id: number): Symbol {
+            return { declarations: [{ index: id, path: `/alias-${id % 2}.ts` }], flags: SymbolFlags.Alias, id } as unknown as Symbol;
+        }
+
+        it('settles a circular re-export once it reaches a symbol again', async () => {
+            let other = alias(2),
+                { hops, origin } = await walk((symbol) => (symbol.id === 1 ? other : alias(1)));
+
+            expect(hops).toBe(2);
+            expect(origin).not.toBeUndefined();
+        });
+
+        it('settles an alias chain after the hop cap', async () => {
+            let { hops } = await walk((symbol) => alias((symbol.id as number) + 1));
+
+            expect(hops).toBe(64);
         });
     });
 });
