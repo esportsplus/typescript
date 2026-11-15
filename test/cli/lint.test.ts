@@ -28,7 +28,7 @@ const COMPILER_OPTIONS = {
     types: []
 };
 
-const DEFAULT_PATTERNS = ['**/node_modules/**', 'test/**/fixtures/**'];
+const DEFAULT_PATTERNS = ['**/node_modules/**', '.esportsplus-tsc-*/**', 'test/**/fixtures/**', 'test/.*/**'];
 
 const EXIT_REGEX = /process\.exit/;
 
@@ -145,6 +145,15 @@ describe('lint', () => {
             await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
 
             expect(exits).toEqual([0]);
+        });
+
+        it('ignores an emit mirror a killed build left in the root', async () => {
+            let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE);
+
+            fs.mkdirSync(path.join(tmpDir(), '.esportsplus-tsc-stale'));
+            fs.writeFileSync(path.join(tmpDir(), '.esportsplus-tsc-stale', 'index.ts'), VIOLATING_SOURCE);
+
+            expect(await lint.run(tsconfigPath, undefined, [...sources(tmpDir()), path.join(tmpDir(), '.esportsplus-tsc-stale', 'index.ts')])).toBe(0);
         });
 
         it('ends a failed emit with its code without linting', async () => {

@@ -57,7 +57,7 @@ const extendsShared = (file: string): boolean => oxlint.chain(file, () => true).
 // its pattern would ignore the sources too
 const ignorePatterns = (root: string, outDir: string | undefined): string[] => {
     let out = path.relative(root, path.resolve(root, outDir ?? 'build')),
-        patterns = ['**/node_modules/**', 'test/**/fixtures/**'];
+        patterns = ['**/node_modules/**', '.esportsplus-tsc-*/**', 'test/**/fixtures/**', 'test/.*/**'];
 
     if (out !== '' && !out.startsWith('..')) {
         patterns.push(`${slashed(out)}/**`);
