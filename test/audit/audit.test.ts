@@ -174,6 +174,34 @@ describe('audit — test states', { timeout: 120_000 }, () => {
             fs.rmSync(project, { force: true, recursive: true });
         }
     });
+
+    it('skips a coverage record for a test id the reporter never saw', async () => {
+        let project = fixture({
+            'ghost.spec.ts': [
+                `import { expect, it } from 'vitest';`,
+                ``,
+                `import fs from 'fs';`,
+                `import path from 'path';`,
+                ``,
+                `it('writes a foreign record', () => {`,
+                `    let file = path.join(process.env.ESPORTSPLUS_TEST_AUDIT_OUTPUT!, 'nested.jsonl');`,
+                ``,
+                `    fs.writeFileSync(file, JSON.stringify({ id: 'unknown', scripts: {} }) + '\\n');`,
+                `    expect(fs.existsSync(file)).toBe(true);`,
+                `});`
+            ].join('\n')
+        });
+
+        try {
+            let result = await run(['--json', '--no-cache'], project);
+
+            expect(result.code).toBe(0);
+            expect((JSON.parse(result.output) as Report).summary).toMatchObject({ failed: 0, tests: 1 });
+        }
+        finally {
+            fs.rmSync(project, { force: true, recursive: true });
+        }
+    });
 });
 
 describe('audit — cache', { timeout: 120_000 }, () => {

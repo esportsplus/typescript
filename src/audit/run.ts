@@ -53,12 +53,18 @@ function absorb(output: string, root: string, results: Map<string, Executed>): v
             continue;
         }
 
-        // Every line is the collector's, for a test the reporter has seen; the last is empty
+        // A nested vitest run inheriting the output env writes records for tests this reporter never saw
         for (let line of fs.readFileSync(path.join(output, name), 'utf8').split('\n')) {
             let record: unknown = line ? JSON.parse(line) : null;
 
-            if (isRecord(record)) {
-                merge(results.get(record.id)!.scripts, record.scripts);
+            if (!isRecord(record)) {
+                continue;
+            }
+
+            let test = results.get(record.id);
+
+            if (test) {
+                merge(test.scripts, record.scripts);
             }
         }
     }
