@@ -361,13 +361,12 @@ describe('build', () => {
             );
 
         await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
-        await new Promise((resolve) => {
-            setTimeout(resolve, 50);
+        await vi.waitFor(() => {
+            expect(asyncClients()).toBe(0);
         });
 
         expect(exits).toEqual([0]);
         expect(parse).toHaveBeenCalled();
-        expect(asyncClients()).toBe(0);
     });
 
     it('--noEmit runs the transform + typecheck gate but writes no artifacts', async () => {

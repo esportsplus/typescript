@@ -73,12 +73,12 @@ describe("lsp server — analysis runs", () => {
         let uri = pathToFileURL(path.join(dir, "src", "a.ts")).toString(),
             refresh = vi.spyOn(AnalyzeWorkspace.prototype, "refresh")
                 .mockImplementationOnce(() => {
-                    throw new Error("refresh failed");
+                    throw new Error("@esportsplus/typescript: refresh failed");
                 })
                 .mockImplementation(() => undefined),
             analyze = vi.spyOn(AnalyzeWorkspace.prototype, "analyze")
                 .mockImplementationOnce(() => {
-                    throw new Error("analyze failed");
+                    throw new Error("@esportsplus/typescript: analyze failed");
                 })
                 .mockReturnValue(undefined);
 
@@ -92,7 +92,7 @@ describe("lsp server — analysis runs", () => {
 
         expect(refresh.mock.calls).toEqual([[[fileURLToPath(uri)]], [[fileURLToPath(uri)]], [[fileURLToPath(uri)]]]);
         expect(analyze).toHaveBeenCalledTimes(2);
-        expect(error.mock.calls.map(([message]) => message)).toEqual([
+        expect(error.mock.calls.map(([message]: unknown[]) => message)).toEqual([
             expect.stringContaining("refresh failed"),
             expect.stringContaining("analyze failed"),
         ]);

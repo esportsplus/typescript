@@ -398,7 +398,7 @@ describe('compiler/checker round-trips', () => {
         let { checker: raw, program, release } = await languageService.update(fixture + '/tsconfig.json', fixture + '/src/a.ts', source),
             counting = new Proxy(raw, {
                 get(target, key) {
-                    let value = Reflect.get(target, key);
+                    let value = target[key as keyof typeof target];
 
                     return typeof value === 'function'
                         ? (...args: unknown[]) => {

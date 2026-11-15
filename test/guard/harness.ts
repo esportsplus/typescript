@@ -75,8 +75,8 @@ let analyzeFixture = (sources: Record<string, string>, { channels, compilerOptio
             path.join(dir, 'tsconfig.json'),
             JSON.stringify({
                 ...tsconfig,
-                compilerOptions: { ...tsconfig.compilerOptions, ...(nodeTypes ? { types: ['node'] } : {}), ...compilerOptions },
-                ...(include ? { include } : {})
+                compilerOptions: { ...tsconfig.compilerOptions, types: nodeTypes ? ['node'] : undefined, ...compilerOptions },
+                include: include ?? tsconfig.include
             })
         );
         writeSources(dir, Object.fromEntries(Object.entries(sources).map(([relative, text]) => [path.join('src', relative), text])));

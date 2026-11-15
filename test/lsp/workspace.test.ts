@@ -57,11 +57,11 @@ describe("lsp workspace — process lifetime", () => {
     it("closes the native API when the first snapshot fails", () => {
         let closed: API[] = [],
             created: API[] = [],
-            methods = API.prototype as unknown as { close: unknown; createSnapshot: unknown },
-            original = Object.getOwnPropertyDescriptor(API.prototype, "close")!.get!;
+            descriptor = Object.getOwnPropertyDescriptor(API.prototype, "close")!,
+            methods = API.prototype as unknown as { close: unknown; createSnapshot: unknown };
 
         vi.spyOn(methods, "close", "get").mockImplementation(function (this: API) {
-            let close = original.call(this) as () => void;
+            let close = descriptor.get!.call(this) as () => void;
 
             return () => {
                 closed.push(this);
@@ -72,7 +72,7 @@ describe("lsp workspace — process lifetime", () => {
             created.push(this);
 
             return () => {
-                throw new Error("snapshot failed");
+                throw new Error("@esportsplus/typescript: snapshot failed");
             };
         });
 

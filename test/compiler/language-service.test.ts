@@ -140,8 +140,7 @@ describe('language-service', () => {
                 content = 'let x: number = 42;',
                 result = await languageService.update(config, fileName, content);
 
-            expect(result.program).toBeDefined();
-            expect(result.checker).toBeDefined();
+            expect((await result.program.getSourceFile(fileName))?.text).toBe(content);
         });
 
         it('updated content is reflected in the program SourceFile', async () => {
@@ -333,9 +332,10 @@ describe('language-service', () => {
                         [virtual, 'export const v = 1;'],
                         [entry, "import { v } from '../lib/virtual';\nexport const value = v;"]
                     ])),
-                declaration = (await program.getSourceFile(entry))!.statements[0];
+                declaration = (await program.getSourceFile(entry))!.statements[0],
+                symbol = isImportDeclaration(declaration) ? await checker.getSymbolAtLocation(declaration.moduleSpecifier) : undefined;
 
-            expect(isImportDeclaration(declaration) && await checker.getSymbolAtLocation(declaration.moduleSpecifier)).toBeTruthy();
+            expect(symbol?.name).toBe(`"${virtual.slice(0, -3)}"`);
         });
     });
 
@@ -498,7 +498,7 @@ describe('language-service', () => {
         it('lets an update in flight finish before dispose() closes its process', async () => {
             let close = vi.spyOn(API.prototype, 'close'),
                 create = vi.spyOn(API.prototype, 'createSnapshot'),
-                original = Snapshot.prototype.update,
+                original = Object.getOwnPropertyDescriptor(Snapshot.prototype, 'update')!,
                 started!: () => void,
                 reached = new Promise<void>((resolve) => { started = resolve; });
 
@@ -506,7 +506,7 @@ describe('language-service', () => {
             vi.spyOn(Snapshot.prototype, 'update').mockImplementation(function (this: Snapshot, ...args) {
                 started();
 
-                return original.apply(this, args);
+                return (original.value as Snapshot['update']).apply(this, args);
             });
 
             let updating = languageService.update(project, file, 'export const value = 2;');
@@ -554,7 +554,7 @@ describe('language-service', () => {
 
         it('closes the scratch client when its first snapshot fails', async () => {
             let close = vi.spyOn(API.prototype, 'close'),
-                create = vi.spyOn(API.prototype, 'createSnapshot').mockRejectedValueOnce(new Error('snapshot failed'));
+                create = vi.spyOn(API.prototype, 'createSnapshot').mockRejectedValueOnce(new Error('@esportsplus/typescript: snapshot failed'));
 
             await languageService.dispose();
             await expect(languageService.scratch(root + '/src/test-virtual-scratch-failed.ts', 'export const f = 1;')).rejects.toThrow('snapshot failed');
@@ -567,7 +567,7 @@ describe('language-service', () => {
             let close = vi.spyOn(API.prototype, 'close'),
                 create = vi.spyOn(API.prototype, 'createSnapshot');
 
-            vi.spyOn(Program.prototype, 'getSourceFileNames').mockRejectedValueOnce(new Error('seed failed'));
+            vi.spyOn(Program.prototype, 'getSourceFileNames').mockRejectedValueOnce(new Error('@esportsplus/typescript: seed failed'));
 
             await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('seed failed');
             expect(create.mock.contexts).toHaveLength(1);
@@ -576,7 +576,7 @@ describe('language-service', () => {
 
         it('applies a file again after the update carrying it fails', async () => {
             (await languageService.update(project, file, 'export const value = 1;')).release();
-            vi.spyOn(Snapshot.prototype, 'update').mockRejectedValueOnce(new Error('update failed'));
+            vi.spyOn(Snapshot.prototype, 'update').mockRejectedValueOnce(new Error('@esportsplus/typescript: update failed'));
 
             await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('update failed');
 

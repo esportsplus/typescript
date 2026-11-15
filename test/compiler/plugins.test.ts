@@ -13,35 +13,31 @@ import tsc from '~/compiler/plugins/tsc';
 import vite from '~/compiler/plugins/vite';
 
 
-vi.mock('~/compiler/language-service', () => ({
-    default: {
-        contains: vi.fn(async () => true),
-        dispose: vi.fn(async () => undefined),
-        findConfig: vi.fn(() => ''),
-        invalidate: vi.fn(),
-        parse: vi.fn(async (fileName: string, content: string) => ({ fileName, text: content }) as unknown as SourceFile),
-        stage: vi.fn(),
-        update: vi.fn(async (_root: string, _fileName: string, _content: string) => ({
-            checker: {} as unknown as Checker,
-            program: { getSourceFile: async () => undefined } as unknown as Program,
-            release: () => undefined
-        }))
-    }
-}));
+Object.assign(languageService, {
+    contains: vi.fn(async () => true),
+    dispose: vi.fn(async () => undefined),
+    findConfig: vi.fn(() => ''),
+    invalidate: vi.fn(),
+    parse: vi.fn(async (fileName: string, content: string) => ({ fileName, text: content }) as unknown as SourceFile),
+    stage: vi.fn(),
+    update: vi.fn(async (_root: string, _fileName: string, _content: string) => ({
+        checker: {} as unknown as Checker,
+        program: { getSourceFile: async () => undefined } as unknown as Program,
+        release: () => undefined
+    }))
+});
 
-vi.mock('~/compiler/coordinator', () => ({
-    default: {
-        accepts: vi.fn(() => true),
-        transform: vi.fn(async (_plugins: Plugin[], code: string, _file: SourceFile, _project: { checker: Checker; program: Program }, _root: string, _ctx: Map<string, unknown>) => ({
-            changed: false,
-            code,
-            dependencies: [] as string[],
-            map: { generations: [] },
-            modules: new Map<string, string>(),
-            warnings: []
-        }))
-    }
-}));
+Object.assign(coordinator, {
+    accepts: vi.fn(() => true),
+    transform: vi.fn(async (_plugins: Plugin[], code: string, _file: SourceFile, _project: { checker: Checker; program: Program }, _root: string, _ctx: Map<string, unknown>) => ({
+        changed: false,
+        code,
+        dependencies: [] as string[],
+        map: { generations: [] },
+        modules: new Map<string, string>(),
+        warnings: []
+    }))
+});
 
 
 describe('plugin.tsc', () => {

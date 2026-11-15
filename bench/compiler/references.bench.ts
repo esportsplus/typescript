@@ -87,7 +87,7 @@ async function sent(name: string): Promise<{ identifiers: number; sent: number }
         let sourceFile = (await updated.program.getSourceFile(fixture + '/' + name))!,
             counting = new Proxy(updated.checker, {
                 get(target, key) {
-                    let value = Reflect.get(target, key);
+                    let value = target[key as keyof typeof target];
 
                     if (key === 'getSymbolAtLocation') {
                         return (nodes: unknown) => {

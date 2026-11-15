@@ -54,8 +54,8 @@ export const analyzeFixture = (
             let config = configFromObject(
                 {
                     exceptions: {
+                        report: opts.report,
                         severity: "error",
-                        ...(opts.report !== undefined ? { report: opts.report } : {}),
                     },
                 },
                 dir,

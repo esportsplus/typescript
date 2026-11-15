@@ -343,7 +343,7 @@ describe('references', () => {
             let sent: string[] = [],
                 recording = new Proxy(checker, {
                     get(target, key) {
-                        let value = Reflect.get(target, key);
+                        let value = target[key as keyof typeof target];
 
                         if (key === 'getSymbolAtLocation') {
                             return (nodes: Node | Node[]) => {
@@ -427,16 +427,17 @@ describe('references', () => {
                 stub = {
                     getImmediateAliasedSymbol: async (symbol: Symbol) => {
                         if (++hops > 1000) {
-                            throw new Error('unbounded alias walk');
+                            throw new Error('@esportsplus/typescript: unbounded alias walk');
                         }
 
                         return next(symbol);
                     },
                     getSymbolAtLocation: async () => start
                 } as unknown as Checker,
-                node = { getSourceFile: () => ({ fileName: '/stub.ts' }), kind: SyntaxKind.Identifier, parent: undefined, pos: 0 } as unknown as Node;
+                node = { getSourceFile: () => ({ fileName: '/stub.ts' }), kind: SyntaxKind.Identifier, parent: undefined, pos: 0 } as unknown as Node,
+                origin = await references.origin(stub, {} as Program, node);
 
-            return { origin: await references.origin(stub, {} as Program, node), hops };
+            return { hops, origin };
         }
 
         function alias(id: number): Symbol {

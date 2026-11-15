@@ -95,7 +95,7 @@ describe('guard/kernel/cache', () => {
     it('returns the fresh findings when the entry cannot be written', () => {
         let directory = path.join(root, 'node_modules/.cache/@esportsplus/typescript/guard'),
             rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
-                throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+                throw Object.assign(new Error('@esportsplus/typescript: EBUSY: resource busy or locked'), { code: 'EBUSY' });
             }),
             run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
 
