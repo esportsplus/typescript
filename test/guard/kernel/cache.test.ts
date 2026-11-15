@@ -77,6 +77,21 @@ describe('guard/kernel/cache', () => {
         expect(run).toHaveBeenCalledTimes(4);
     });
 
+    it('re-runs when the tsconfig or a config it extends changes', () => {
+        let run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
+
+        fs.writeFileSync(path.join(root, 'tsconfig.base.json'), '{}');
+        fs.writeFileSync(path.join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json" }');
+        cache.findings(config, files, run);
+        cache.findings(config, files, run);
+        fs.writeFileSync(path.join(root, 'tsconfig.base.json'), '{ "compilerOptions": { "strict": true } }');
+        cache.findings(config, files, run);
+        fs.writeFileSync(path.join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json", "include": ["src"] }');
+        cache.findings(config, files, run);
+
+        expect(run).toHaveBeenCalledTimes(3);
+    });
+
     it('keeps one entry per tsconfig', () => {
         let run = vi.fn(() => ({ diagnostics: [], inputs: [] })),
             other = { ...config, tsconfigPath: path.join(root, 'tsconfig.build.json') };

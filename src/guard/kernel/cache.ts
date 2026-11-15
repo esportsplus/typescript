@@ -1,3 +1,4 @@
+import { configFiles } from '../../tsconfig';
 import { createHash } from 'crypto';
 import { fileURLToPath } from 'url';
 import type { AnalyzeConfig, Diagnostic } from './types';
@@ -58,17 +59,25 @@ function digest(files: ReadonlyArray<string>): string {
 }
 
 // Everything the findings are a function of: this analyzer's own build (see stamp()), the config,
-// every file the program reads, the coverage report the crap channel reads, and the dependency
-// lockfile (installed .js the exceptions channel scans changes only with it)
+// the tsconfig and every config its `extends` chain reads, every file the program reads, the coverage
+// report the crap channel reads, and the dependency lockfile (installed .js the exceptions channel
+// scans changes only with it)
 function signature(config: AnalyzeConfig, files: ReadonlyArray<string>): string {
     let coverage = crap.coverageFile(config),
         hash = createHash('sha256'),
         self = fileURLToPath(import.meta.url),
-        sorted = (coverage === undefined ? [...files] : [...files, coverage]).sort();
+        sorted = (coverage === undefined ? [...files] : [...files, coverage]).sort(),
+        tsconfigs = [...new Set([path.resolve(config.tsconfigPath), ...configFiles(config.tsconfigPath)])];
 
     analyzer ??= stamp(path.join(path.dirname(self), '..'), path.extname(self));
 
     hash.update(`${analyzer}\0${config.tsconfigPath}\0${JSON.stringify(config.channels)}\0`);
+
+    for (let i = 0, n = tsconfigs.length; i < n; i++) {
+        hash.update(tsconfigs[i] + '\0');
+        hash.update(cache.read(tsconfigs[i]!) ?? '\0missing');
+        hash.update('\0');
+    }
 
     for (let i = 0, n = sorted.length; i < n; i++) {
         hash.update(sorted[i] + '\0');
