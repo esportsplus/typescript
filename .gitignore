@@ -12,4 +12,6 @@ storage/.fixture-*
 tmpclaude*
 
 .claude/worktrees
+.esportsplus-tsc-*/
 .tmp/
+test/.*/

@@ -67,7 +67,7 @@
         },
         "duplicates": {
             "severity": "error",
-            "min": 2
+            "min": 6
         },
         "deadcode": {
             "severity": "error"

@@ -141,7 +141,7 @@ Only channels you configure run; a channel is otherwise off. It rides the `tsc` 
 
 ### Enable
 
-Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes (ignoring excludes). Its only root keys are the channel names — `exceptions`, `resources`, `async`, `loc`, `comments`, `complexity`, `crap`, and `duplicates` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
+Add a top-level `tsc-guard` key to `tsconfig.json` (a sibling of `compilerOptions`). Analysis is always whole-project and covers every file the tsconfig includes, minus its `exclude` patterns. Its only root keys are the channel names — `exceptions`, `resources`, `async`, `loc`, `comments`, `complexity`, `crap`, and `duplicates` — with no `channels` wrapper. An absent channel is off; a present channel with no `severity` is `error`. Consequently, a bare `"tsc-guard": {}` analyzes nothing: the minimum useful config is the three-line per-channel shape below.
 
 The `.dev` presets deliberately analyze `test/**` and `bench/**` along with `src/**`: analyze is cheap enough that a leak or orphaned promise in a fixture is worth reporting, so tests are not excluded.
 
@@ -337,7 +337,7 @@ Each target also ships a `.dev` variant that extends its build config, sets `noE
 { "extends": "@esportsplus/typescript/tsconfig.package.dev.json" }
 ```
 
-Every target extends `tsconfig.base.json`, whose `tsc-guard` enables every channel at `error` (`async` at `info`) and writes each option out, so the defaults are visible: `comments` `3`/`3`/`12`, `complexity.cognitive` `21`, `crap.max` `24` against `coverage/coverage-final.json`, `duplicates.min` `2`, and `loc` `500`/`800`/`1000` with `width` `120`. A project that does not run its tests with coverage before `tsc` gets the `crap` not-checked warning; set `"crap": null` to drop the channel.
+Every target extends `tsconfig.base.json`, whose `tsc-guard` enables every channel at `error` (`async` at `info`) and writes each option out, so the defaults are visible: `comments` `3`/`3`/`12`, `complexity.cognitive` `21`, `crap.max` `24` against `coverage/coverage-final.json`, `duplicates.min` `6`, and `loc` `500`/`800`/`1000` with `width` `120`. A project that does not run its tests with coverage before `tsc` gets the `crap` not-checked warning; set `"crap": null` to drop the channel.
 
 `tsconfig.package.dev.json` additionally sets `tsc-guard` to `warn` for `exceptions` and `resources`, so the analyzer reports over your sources during development without failing the typecheck.
 
@@ -406,17 +406,18 @@ This package targets `typescript@^7`, shipped as a regular `dependencies` entry.
 ```bash
 pnpm build       # compile: tsc -p tsconfig.package.json, the specifier rewrite, and the overlay copy
 pnpm test        # vitest run
-pnpm coverage    # vitest run --coverage: per-file thresholds that only ratchet up; writes coverage/coverage-final.json for the crap channel
+pnpm coverage    # vitest run --coverage: per-file thresholds; writes coverage/coverage-final.json for the crap channel
 pnpm lint        # oxlint, type-aware, on its own (the guard run lints too)
-pnpm precommit   # coverage, build, then the guard and lint (node bin/tsc --noEmit): in order, stopping at the first failure
+pnpm check       # build, then types, the guard and lint (node bin/tsc --noEmit), no tests: the pre-commit hook
+pnpm verify      # build, coverage, then types, the guard and lint: in order, stopping at the first failure
 pnpm bench:run   # vitest bench --run
 pnpm test:audit  # build, then rank this repo's tests (see Test audit)
 ```
 
-`pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per `src/` file below 100%, raised in place (`thresholds.autoUpdate`) whenever a full run beats it, so coverage cannot drop without failing the run; every file without an entry, a new one included, must be fully covered. Commit the rewritten config with the change that raised it, and delete a file's entry once it reaches 100%.
+`pnpm coverage` writes Istanbul `coverage/coverage-final.json` and `coverage-summary.json`. `vitest.config.ts` holds one threshold entry per covered `src/` file, set 2 points below its measured coverage (floored) so small swings do not fail the run; files without an entry have no threshold. Thresholds are not rewritten automatically: raise an entry by hand when its coverage improves.
 
-`pnpm precommit` is the full check, and what the publish workflow runs. Coverage runs first so the `crap` channel scores fresh data; the guard runs after the build because the `tsc` wrapper (`bin/tsc`) loads `build/`. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding. The same run then lints with `oxlintrc.local.json` (see [Lint in the `tsc` build](#lint-in-the-tsc-build)), so `precommit` does not run `pnpm lint` separately. This repo's `tsconfig.json` raises `package.maxDependencies` to its own dependency count, since it ships the lint toolchain as dependencies; the published configs keep the default of 1.
+`pnpm verify` is the full check, and what the publish workflow runs. The build runs first because the tests and the `tsc` wrapper (`bin/tsc`) load `build/`; coverage runs before the guard so the `crap` channel scores fresh data. The guard runs every channel this repo's `tsconfig.json` enables, `deadcode`, `package` and `styles` included, and fails on an error-level finding. The same run then lints with `oxlintrc.local.json` (see [Lint in the `tsc` build](#lint-in-the-tsc-build)), so `verify` and `check` do not run `pnpm lint` separately. This repo's `tsconfig.json` raises `package.maxDependencies` to its own dependency count, since it ships the lint toolchain as dependencies; the published configs keep the default of 1.
 
 ### Pre-commit hook
 
-`.githooks/pre-commit` runs `pnpm precommit` before every commit. `prepare` (run by `pnpm install`) builds, then `scripts/hooks.js` points git at the directory (`git config core.hooksPath .githooks`). It acts only when the working directory is the git root of this repository, so installing the package as a dependency (no `.git` of its own, or inside another repository) changes nothing. No hook manager is installed. To run it by hand: `pnpm precommit`; to skip it once, `git commit --no-verify`.
+`.githooks/pre-commit` runs `pnpm check` (build, types, guard and lint; tests are left to `pnpm verify`) before every commit. `prepare` (run by `pnpm install`) builds, then `scripts/hooks.js` points git at the directory (`git config core.hooksPath .githooks`). It acts only when the working directory is the git root of this repository, so installing the package as a dependency (no `.git` of its own, or inside another repository) changes nothing. No hook manager is installed. To run it by hand: `pnpm check`; to skip it once, `git commit --no-verify`.

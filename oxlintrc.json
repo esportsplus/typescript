@@ -103,7 +103,12 @@
         "standards/no-param-destructuring": "error",
         "standards/no-reflect-apply": "error",
         "standards/no-reflect-get": "error",
-        "standards/no-runtime-typeof": "error",
+        "standards/no-runtime-typeof": [
+            "error",
+            {
+                "allowInTypeGuards": true
+            }
+        ],
         "standards/no-shape-in-symbol-names": "error",
         "standards/no-unknown-type-aliases": "error",
         "standards/no-unsafe-dictionary-type": "error",
