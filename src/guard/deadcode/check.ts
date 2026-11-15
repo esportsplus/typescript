@@ -1,5 +1,5 @@
 import { computeLineStarts } from 'typescript/ast/scanner';
-import { getEntrySourceFiles } from '../adapter';
+import { forEachChild, getEntrySourceFiles, isExportDeclaration, isExportSpecifier, isIdentifier } from '../adapter';
 
 import type * as ts from '../adapter';
 import type { Diagnostic } from '../kernel/types';
@@ -33,17 +33,26 @@ function diagnostic(source: ts.SourceFile, pos: number, end: number, message: st
 }
 
 function exported(module: Module, used: ReadonlySet<string> | undefined, ignore: ReadonlySet<string>, relative: string): Diagnostic[] {
-    let out: Diagnostic[] = [];
+    let counts: Map<string, number> | undefined,
+        out: Diagnostic[] = [];
 
     for (let [name, node] of module.exports) {
         if (used?.has(name) || (name !== modules.DEFAULT && used?.has(modules.ALL)) || ignore.has(`${relative}#${name}`)) {
             continue;
         }
 
-        let what = name === modules.DEFAULT ? 'the default export' : `"${name}"`;
+        let local = localName(node),
+            what = name === modules.DEFAULT ? 'the default export' : `"${name}"`;
+
+        counts ??= references(module.source);
+
+        // Only the declaration names it, so dropping the export leaves an unused local (TS6133)
+        let fix = local !== undefined && (counts.get(local) ?? 0) <= 1
+            ? 'nothing in its own file uses it either; delete the declaration'
+            : 'drop the export';
 
         out.push(diagnostic(module.source, node.getStart(module.source), node.end,
-            `${what} is exported but no other project file imports it; drop the export, or add "${relative}#${name}" to deadcode.ignore if it is deliberate.`));
+            `${what} is exported but no other project file imports it; ${fix}, or add "${relative}#${name}" to deadcode.ignore if it is deliberate.`));
     }
 
     return out;
@@ -61,6 +70,25 @@ function isConsumer(relative: string): boolean {
     return CONSUMER_DIRECTORY.has(parts[0]!) || parts.includes('__tests__') || CONSUMER_FILE.test(relative) || ROOT_CONFIG.test(relative);
 }
 
+// The local binding an export names, undefined for a re-export or an anonymous default
+function localName(node: ts.Node): string | undefined {
+    if (!isIdentifier(node)) {
+        return undefined;
+    }
+
+    let parent = node.parent;
+
+    if (!isExportSpecifier(parent)) {
+        return node.text;
+    }
+
+    let declaration = parent.parent.parent;
+
+    return isExportDeclaration(declaration) && declaration.moduleSpecifier !== undefined
+        ? undefined
+        : (parent.propertyName ?? parent.name).text;
+}
+
 function reach(graph: ReadonlyMap<string, Module>, roots: Iterable<string>): Set<string> {
     let queue = [...roots],
         reached = new Set<string>(queue);
@@ -75,6 +103,27 @@ function reach(graph: ReadonlyMap<string, Module>, roots: Iterable<string>): Set
     }
 
     return reached;
+}
+
+// How often each name appears in `source` as an identifier, outside export lists
+function references(source: ts.SourceFile): Map<string, number> {
+    let counts = new Map<string, number>();
+
+    function visit(node: ts.Node): void {
+        if (isExportSpecifier(node)) {
+            return;
+        }
+
+        if (isIdentifier(node)) {
+            counts.set(node.text, (counts.get(node.text) ?? 0) + 1);
+        }
+
+        forEachChild(node, visit);
+    }
+
+    forEachChild(source, visit);
+
+    return counts;
 }
 
 
