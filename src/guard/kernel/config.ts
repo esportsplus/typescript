@@ -18,8 +18,8 @@ import type {
 // is rejected so a typo fails loudly instead of silently disabling a check.
 const CHANNEL_NAMES = ['exceptions', 'resources', 'async', 'loc', 'comments', 'complexity', 'crap', 'deadcode', 'duplicates', 'package', 'styles'] as const;
 
-// `file#export`, the file relative to the project root
-const IGNORE_ENTRY = /^[^#]+#[^#]+$/;
+// `file` or `file#export`, the file relative to the project root
+const IGNORE_ENTRY = /^[^#]+(?:#[^#]+)?$/;
 
 const SEVERITIES = ['error', 'info', 'off', 'warn'] as const;
 
@@ -47,7 +47,7 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
     'crap.max': (value, at) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? undefined : `${at} must be a non-negative number`),
     'deadcode.ignore': (value, at) => (Array.isArray(value) && value.every((e) => typeof e === 'string' && IGNORE_ENTRY.test(e))
         ? undefined
-        : `${at} must be an array of "file#export" strings`),
+        : `${at} must be an array of "file" or "file#export" strings`),
     'duplicates.min': positive,
     'exceptions.report': () => undefined,
     'loc': (options, at) => locOrder({ ...files.DEFAULTS, ...(options as Partial<Limits>) }, at),

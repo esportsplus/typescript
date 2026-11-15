@@ -209,8 +209,12 @@ function plugins(context: Context): string[] {
 
     for (let start of starts.filter((file) => file !== undefined)) {
         for (let [file, config] of oxlint.chain(start, within)) {
+            let directory = path.dirname(file);
+
             context.inputs.add(slash(file));
-            out.push(...oxlint.plugins(config));
+            out.push(...oxlint.plugins(config).map((specifier) => (
+                BARE.test(specifier) ? specifier : path.resolve(directory, specifier)
+            )));
         }
     }
 
@@ -298,7 +302,14 @@ const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root
     }
 
     for (let specifier of plugins(context)) {
-        context.packages.add(specifier);
+        if (BARE.test(specifier)) {
+            context.packages.add(specifier);
+            continue;
+        }
+
+        for (let file of map(context, specifier, false)) {
+            files.add(file);
+        }
     }
 
     return { commands, files, inputs: context.inputs, packages: context.packages };

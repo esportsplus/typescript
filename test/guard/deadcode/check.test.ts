@@ -145,7 +145,19 @@ describe('deadcode — exports', () => {
 
         expect(run(sources, { options: { ignore: ['./src/lib.ts#a', 'src/lib.ts#b'] } })).toEqual([]);
         expect(run(sources, { options: { ignore: ['src/lib.ts#a'] } })).toEqual(['src/lib.ts#b:1:19']);
-        expect(() => configFromObject({ deadcode: { ignore: ['src/lib.ts'] } }, '/x')).toThrow('deadcode.ignore must be an array of "file#export" strings');
+        expect(() => configFromObject({ deadcode: { ignore: ['src/lib.ts#a#b'] } }, '/x'))
+            .toThrow('deadcode.ignore must be an array of "file" or "file#export" strings');
+    });
+
+    it('takes a deadcode.ignore file as an entry point', () => {
+        let sources = {
+            'index.ts': 'export {};\n',
+            'loaded.ts': 'import { u } from \'./util\';\nexport let x = u;\n',
+            'util.ts': 'export let u = 1;\n'
+        };
+
+        expect(run(sources)).toEqual(['src/loaded.ts (file)', 'src/util.ts (file)']);
+        expect(run(sources, { options: { ignore: ['./src/loaded.ts'] } })).toEqual([]);
     });
 
     it('says to delete a declaration its own file does not use, and to drop the export of one it does', () => {
@@ -335,6 +347,13 @@ describe('deadcode — dependencies', () => {
                 dependencies: { '@s/from-object': '1', 'from-base': '1', 'from-dependency': '1', 'from-string': '1' }
             })
         }))).toEqual(['from-dependency']);
+    });
+
+    it('takes a relative JS plugin of an oxlint config as an entry point, mapped back to its source', () => {
+        let sources = { 'index.ts': 'export {};\n', 'plugin.ts': 'export default {};\n' };
+
+        expect(run(sources)).toEqual(['src/plugin.ts (file)']);
+        expect(run(sources, { files: { 'oxlintrc.json': JSON.stringify({ jsPlugins: ['./build/plugin.js'] }) } })).toEqual([]);
     });
 
     it('counts the JS plugins of the config the lint picks and of the root .oxlintrc.json', () => {

@@ -142,16 +142,20 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
         compilerOptions = program.getCompilerOptions(),
         graph = modules.collect(program, sources),
         entry = entries.resolve(manifest.data, compilerOptions, root, sources.map((sf) => sf.fileName), consumers),
-        reached = reach(graph.modules, [...entry.files, ...consumers]),
+        ignore = ignored(options),
+        starts = [
+            ...entry.files,
+            ...sources.map((sf) => sf.fileName).filter((file) => ignore.has(path.posix.relative(root, file))),
+        ],
+        reached = reach(graph.modules, [...starts, ...consumers]),
         seeds: Use[] = [],
-        diagnostics: Diagnostic[] = [],
-        ignore = ignored(options);
+        diagnostics: Diagnostic[] = [];
 
     for (let file of reached) {
         seeds.push(...graph.modules.get(file)!.uses);
     }
 
-    for (let file of entry.files) {
+    for (let file of starts) {
         seeds.push({ file, name: modules.ALL }, { file, name: modules.DEFAULT });
     }
 
