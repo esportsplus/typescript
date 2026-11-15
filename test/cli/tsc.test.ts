@@ -589,13 +589,13 @@ describe('runAnalyze', () => {
         expect(console.error).not.toHaveBeenCalled();
     });
 
-    it('reports a failed analysis without exiting', () => {
+    it('reports a failed analysis and exits 1', () => {
         let tsconfig = writeProject({ loc: {} }, 'export let x = 0;\n');
 
         fs.writeFileSync(tsconfig, JSON.stringify({ ...TSCONFIG, compilerOptions: { target: 'bogus' }, 'tsc-guard': { loc: {} } }));
 
-        expect(() => runAnalyze(tsconfig)).not.toThrow();
-        expect(exits).toEqual([]);
+        expect(() => runAnalyze(tsconfig)).toThrow(/process\.exit/);
+        expect(exits).toEqual([1]);
         expect(vi.mocked(console.error).mock.calls.some(([line]) => String(line).includes('analyze failed'))).toBe(true);
     });
 

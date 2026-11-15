@@ -622,9 +622,10 @@ const runAnalyze = (tsconfig: string, program?: Program, checker?: Checker): voi
         stop();
     }
     catch (error) {
+        // A tree that cannot be analysed has not passed analysis; passing it would let the same tree
+        // fail one run and pass the next
         console.error(`${PACKAGE_NAME}: analyze failed: ${error instanceof Error ? error.message : String(error)}`);
-
-        return;
+        process.exit(1);
     }
 
     if (diagnostics.length === 0) {
