@@ -41,10 +41,11 @@ function renaming(): Plugin {
     };
 }
 
-function settled(): Promise<void> {
-    return new Promise((resolve) => {
-        setTimeout(resolve, 50);
-    });
+// The clients close after the build or server resolves: polled, as a fixed wait races a loaded machine
+function closed(): Promise<void> {
+    return vi.waitFor(() => {
+        expect(children('--api')).toBe(0);
+    }, { interval: 25, timeout: 5000 });
 }
 
 
@@ -77,10 +78,8 @@ describe('plugin.vite teardown', () => {
             plugins: [vite({ name: 'teardown', plugins: [renaming()] })({ root: directory })],
             root: directory
         });
-        await settled();
-
         expect(parse).toHaveBeenCalled();
-        expect(children('--api')).toBe(0);
+        await closed();
     });
 
     it('keeps its tsgo clients while serving, and closes them with the server', async () => {
@@ -97,8 +96,6 @@ describe('plugin.vite teardown', () => {
         expect(children('--api')).toBeGreaterThan(0);
 
         await server.close();
-        await settled();
-
-        expect(children('--api')).toBe(0);
+        await closed();
     });
 });
