@@ -12,7 +12,8 @@ type Context = {
     readonly bases: ReadonlyArray<[string, string]>;
     readonly outs: ReadonlyArray<string>;
     readonly packages: Set<string>;
-    readonly project: ReadonlySet<string>;
+    // Project files by fold()ed path
+    readonly project: ReadonlyMap<string, string>;
     readonly root: string;
     readonly rootDir: string;
 };
@@ -57,6 +58,12 @@ const SOURCE = /\.[cm]?[jt]sx?$/;
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
 
+
+// Windows paths compare case-insensitively: the program and the manifest's root can disagree on the
+// drive letter (`g:\` vs `G:\`)
+function fold(file: string): string {
+    return process.platform === 'win32' ? file.toLowerCase() : file;
+}
 
 function slash(file: string): string {
     return file.replace(/\\/g, '/');
@@ -129,7 +136,7 @@ function executable(words: ReadonlyArray<string>): number {
 }
 
 function inside(directory: string, file: string): boolean {
-    return file.startsWith(directory + '/');
+    return fold(file).startsWith(fold(directory) + '/');
 }
 
 function leaves(value: unknown, out: string[]): void {
@@ -148,7 +155,8 @@ function leaves(value: unknown, out: string[]): void {
 function map(context: Context, target: string, follow: boolean): string[] {
     let file = slash(path.resolve(context.root, target)),
         out = context.outs.find((directory) => inside(directory, file)),
-        source = out === undefined ? file : path.posix.join(context.rootDir, path.posix.relative(out, file));
+        source = out === undefined ? file : path.posix.join(context.rootDir, file.slice(out.length + 1)),
+        project = context.project.get(fold(file));
 
     if (source.includes('*')) {
         let directory = source.slice(0, source.lastIndexOf('/', source.indexOf('*')));
@@ -156,8 +164,8 @@ function map(context: Context, target: string, follow: boolean): string[] {
         return context.bases.map(([, project]) => project).filter((project) => inside(directory, project));
     }
 
-    if (context.project.has(file)) {
-        return [file];
+    if (project !== undefined) {
+        return [project];
     }
 
     if (out !== undefined) {
@@ -235,14 +243,14 @@ function script(context: Context, file: string): string[] {
 // wider than the build's (a dev config that also takes in tests) misses them; the shallowest project files
 // whose path ends in the same relative path stand in for them then
 function sources(context: Context, base: string): string[] {
-    let direct = SOURCE_EXTENSIONS.map((extension) => base + extension).filter((file) => context.project.has(file));
+    let direct = SOURCE_EXTENSIONS.map((extension) => context.project.get(fold(base + extension))).filter((file) => file !== undefined);
 
     if (direct.length > 0) {
         return direct;
     }
 
     let suffix = '/' + path.posix.relative(context.rootDir, base),
-        matches = context.bases.filter(([stem]) => stem.endsWith(suffix)),
+        matches = context.bases.filter(([stem]) => fold(stem).endsWith(fold(suffix))),
         depth = Math.min(...matches.map(([stem]) => stem.split('/').length));
 
     return matches.filter(([stem]) => stem.split('/').length === depth).map(([, file]) => file);
@@ -257,7 +265,7 @@ const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root
             inputs: new Set(),
             outs: [options.outDir, options.declarationDir].filter((directory) => directory !== undefined).map(slash),
             packages: new Set(),
-            project: new Set(project),
+            project: new Map(project.map((file) => [fold(file), file])),
             root: slash(root),
             // TypeScript's own default: the directory holding the tsconfig
             rootDir: slash(options.rootDir ?? root),
