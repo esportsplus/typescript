@@ -284,6 +284,22 @@ describe('plugin.vite', () => {
         expect(languageService.dispose).toHaveBeenCalledWith();
     });
 
+    it('compiles nothing without a tsconfig, warning once', async () => {
+        let plugin = vite({ name: 'test-pkg', plugins: [] })(),
+            warn = vi.fn();
+
+        vi.mocked(languageService.findConfig).mockReturnValue(null);
+        plugin.configResolved({ root: '/no/config' });
+
+        expect(await plugin.transform.handler.call({ warn }, 'let a = 1;', 'src/a.ts')).toBeNull();
+        expect(await plugin.transform.handler.call({ warn }, 'let b = 1;', 'src/b.ts')).toBeNull();
+        expect(languageService.contains).not.toHaveBeenCalled();
+        expect(languageService.update).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        vi.mocked(languageService.findConfig).mockReset().mockReturnValue('');
+    });
+
     it('filters natively to project scripts', async () => {
         let { filter } = vite({ name: 'test-pkg', plugins: [] })().transform,
             matches = (id: string) => filter.id.include.test(id) && !filter.id.exclude.some(pattern => pattern.test(id));

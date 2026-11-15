@@ -92,6 +92,8 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             // A host Vite does not list (configured by hand) compiles alone
             alone: Group = { deferred: new Map(), executor: self, handled: new Map(), members: [self], name },
             tsconfig: string | null = null,
+            // Whether a compile found no tsconfig and warned that nothing compiles
+            unconfigured = false,
             viteConfig: string | null = null;
 
         let group = (): Group => {
@@ -209,15 +211,25 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
         // Compiles `id` against the program, or reuses its compile kept from an earlier build
         let run = async (code: string, id: string, applied: Plugin[], names: string[], identity: string, digest: string, members: Group): Promise<Compiled> => {
             let normalizedId = normalize(id),
-                configPath = tsconfig ?? languageService.findConfig(root || ''),
-                store = building ? persisted(members, configPath) : null,
+                configPath = tsconfig ?? languageService.findConfig(root || '');
+
+            // Without a project there is no program to compile against
+            if (configPath === null) {
+                let warnings = unconfigured ? [] : [{ message: `@esportsplus/typescript: ${name}: no tsconfig.json found from '${root || process.cwd()}', so no file is compiled` }];
+
+                unconfigured = true;
+
+                return { output: null, warnings };
+            }
+
+            let store = building ? persisted(members, configPath) : null,
                 entry = `${names.join('+')}\0${key(id)}`,
                 kept = store && cache.lookup(store, entry, digest);
 
             if (kept) {
                 let dependencies = kept.dependencies.map(([file]) => file);
 
-                languageService.stage(configPath ?? '', normalizedId, code);
+                languageService.stage(configPath, normalizedId, code);
                 emit(identity, kept.modules);
                 state.results.set(identity, { dependencies, hash: digest, modules: kept.modules, output: kept.output, warnings: kept.warnings });
                 track(id, dependencies);
@@ -226,7 +238,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             }
 
             // Dependencies linked from outside node_modules (link:, workspaces) are not project files
-            if (!(await languageService.contains(configPath ?? '', normalizedId, code))) {
+            if (!(await languageService.contains(configPath, normalizedId, code))) {
                 return { output: null, warnings: [] };
             }
 
@@ -239,7 +251,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             }
 
             let isolated = true,
-                lease = await languageService.update(configPath ?? '', normalizedId, code),
+                lease = await languageService.update(configPath, normalizedId, code),
                 result: CoordinatorResult;
 
             // Errors propagate: a file a plugin cannot compile must fail the build, never ship as-is
