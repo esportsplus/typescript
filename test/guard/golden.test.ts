@@ -136,11 +136,11 @@ function location(value: SourceLocation, root: string): SourceLocation {
 }
 
 // The frozen archive sits in the temp directory, which can be on another drive than this checkout's
-// dependencies; a path that cannot be made relative is pinned relative to the checkout instead
+// dependencies; a path outside the archive is pinned relative to the checkout instead
 function relative(fileName: string, root: string): string {
     let result = path.relative(root, fileName);
 
-    if (path.isAbsolute(result)) {
+    if (path.isAbsolute(result) || result.startsWith('..')) {
         result = `<repo>/${path.relative(ROOT, fileName)}`;
     }
 

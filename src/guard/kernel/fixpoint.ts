@@ -150,8 +150,8 @@ const runChannel = <V>(
         resolveCall: (call) => graph.resolveCall(call, channel.name),
     });
 
-    // Reverse-topological order: callees before callers.
-    let sccs = tarjanSccs(reached, calleesOf);
+    // Reverse-topological order: callees and callback arguments before the functions reading them.
+    let sccs = tarjanSccs(reached, graph.dependenciesOf);
 
     for (let scc of sccs) {
         for (let fn of scc) {
@@ -160,7 +160,7 @@ const runChannel = <V>(
 
         if (
             scc.length === 1 &&
-            !calleesOf(scc[0]!).some((callee) => callee.id === scc[0]!.id)
+            !graph.dependenciesOf(scc[0]!).some((dep) => dep.id === scc[0]!.id)
         ) {
             let fn = scc[0]!;
 

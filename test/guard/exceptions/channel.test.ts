@@ -260,3 +260,18 @@ export function caller(): void { nine(1); }
         expect(atCaller[0]!.message).toContain("an unknown error");
     });
 });
+
+describe("exceptions channel — callback arguments", () => {
+    it("propagates a callback's throw to transitive callers regardless of declaration order", () => {
+        let cb = `function cb(): void { throw new TypeError('boom'); }
+`,
+            head = `function run(fn: () => void): void { fn(); }
+export function outer(): void { caller(); }
+function caller(): void { run(cb); }
+`,
+            after = toBoundary(analyzeFixture({ "a.ts": head + cb }, { report: "all" }), "outer"),
+            before = toBoundary(analyzeFixture({ "a.ts": cb + head }, { report: "all" }), "outer");
+        expect(messages(before)).toEqual(["Call may throw TypeError (from caller) with no catch on the path to `outer`"]);
+        expect(messages(after)).toEqual(messages(before));
+    });
+});

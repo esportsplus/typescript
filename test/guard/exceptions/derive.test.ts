@@ -120,3 +120,54 @@ describe("exceptions derive — cache invalidation", () => {
         }
     });
 });
+
+describe("exceptions derive — walk memo", () => {
+    it("a warm index derives the same summaries as a fresh one per export", () => {
+        let dir = fs.mkdtempSync(path.join(os.tmpdir(), "derive-memo-"));
+        try {
+            let pkg = path.join(dir, "node_modules", "memo-pkg");
+            fs.mkdirSync(pkg, { recursive: true });
+            fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ main: "index.js", name: "memo-pkg", version: "1.0.0" }));
+            fs.writeFileSync(path.join(pkg, "index.js"), [
+                "export function deep() { d1(); }",
+                "function d1() { d2(); }",
+                "function d2() { d3(); }",
+                "function d3() { helper(); }",
+                "function helper() { h1(); }",
+                "function h1() { h2(); }",
+                "function h2() { throw new RangeError('far'); }",
+                "export function shallow() { helper(); }",
+                "export function a() { b(); c(); }",
+                "function b() { c(); throw new TypeError('b'); }",
+                "function c() { b(); a(); throw new SyntaxError('c'); }",
+                "export function viaC() { c(); }",
+                "",
+            ].join("\n"));
+            let importer = path.join(dir, "importer.js");
+            fs.writeFileSync(importer, "// anchor\n");
+
+            let exports = ["deep", "shallow", "a", "viaC"],
+                params = (exportName: string) => ({ awaited: false, exportName, importerFileName: importer, memberName: undefined, specifier: "memo-pkg" }),
+                warm = createThrowIndex();
+            try {
+                for (let exportName of exports) {
+                    let fresh = createThrowIndex();
+                    try {
+                        expect(deriveThrows(warm, params(exportName))).toEqual(deriveThrows(fresh, params(exportName)));
+                    }
+                    finally {
+                        disposeThrowIndex(fresh);
+                    }
+                }
+
+                expect(classesOf(deriveThrows(warm, params("shallow")))).toEqual(["RangeError"]);
+            }
+            finally {
+                disposeThrowIndex(warm);
+            }
+        }
+        finally {
+            fs.rmSync(dir, { force: true, recursive: true });
+        }
+    });
+});
