@@ -1,7 +1,7 @@
 import { getEntrySourceFiles } from '../adapter';
 
 import type * as ts from '../adapter';
-import type { Diagnostic } from '../kernel/types';
+import type { Diagnostic, Severity } from '../kernel/types';
 import type { Limits } from './files';
 
 import discover from './discover';
@@ -16,6 +16,12 @@ type Checked = {
 
 type Options = Partial<Limits> & {
     files?: unknown;
+    widthSeverity?: Severity;
+};
+
+type Width = {
+    max: number;
+    severity: Severity;
 };
 
 
@@ -37,8 +43,8 @@ const count = (text: string): number => {
 };
 
 
-// The file's LOC finding, if any, then one finding per line wider than `width`
-function diagnose(fileName: string, text: string, limits: Limits, width: number, pattern?: string): Diagnostic[] {
+// The file's LOC finding, if any, then one finding per line wider than `width.max`
+function diagnose(fileName: string, text: string, limits: Limits, width: Width, pattern?: string): Diagnostic[] {
     let diagnostics = wide(fileName, text, width, pattern),
         lines = count(text);
 
@@ -97,7 +103,7 @@ function measure(text: string, start: number, end: number, width: number): numbe
     return characters;
 }
 
-function wide(fileName: string, text: string, width: number, pattern?: string): Diagnostic[] {
+function wide(fileName: string, text: string, width: Width, pattern?: string): Diagnostic[] {
     let diagnostics: Diagnostic[] = [],
         line = 0,
         scope = pattern === undefined ? '' : ` for "${pattern}"`,
@@ -109,15 +115,15 @@ function wide(fileName: string, text: string, width: number, pattern?: string): 
         }
 
         let end = i > start && text.charCodeAt(i - 1) === 13 ? i - 1 : i,
-            characters = measure(text, start, end, width);
+            characters = measure(text, start, end, width.max);
 
-        if (characters > width) {
+        if (characters > width.max) {
             diagnostics.push({
                 channel: 'loc',
                 location: { column: 1, end, fileName, line: line + 1, pos: start },
-                message: `line is ${characters} characters wide; ${width} is the max${scope}. Wrap or shorten it.`,
+                message: `line is ${characters} characters wide; ${width.max} is the max${scope}. Wrap or shorten it.`,
                 related: [],
-                severity: 'error',
+                severity: width.severity,
             });
         }
 
@@ -138,6 +144,7 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
             target = files.DEFAULTS.target,
             warn = files.DEFAULTS.warn,
             width = files.DEFAULTS.width,
+            widthSeverity: severity = 'error',
         } = options as Options,
         base: Limits = { error, target, warn },
         diagnostics: Diagnostic[] = [],
@@ -148,8 +155,8 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
         let sf = sources[i]!,
             rule = files.match(rules, sf.fileName, projectRoot),
             found = rule
-                ? diagnose(sf.fileName, sf.text, rule, rule.width ?? width, rule.pattern)
-                : diagnose(sf.fileName, sf.text, base, width);
+                ? diagnose(sf.fileName, sf.text, rule, { max: rule.width ?? width, severity }, rule.pattern)
+                : diagnose(sf.fileName, sf.text, base, { max: width, severity });
 
         diagnostics.push(...found);
     }
@@ -172,7 +179,7 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
         let text = read(file);
 
         if (text !== undefined) {
-            diagnostics.push(...diagnose(file, text, rule, rule.width ?? width, rule.pattern));
+            diagnostics.push(...diagnose(file, text, rule, { max: rule.width ?? width, severity }, rule.pattern));
         }
     }
 

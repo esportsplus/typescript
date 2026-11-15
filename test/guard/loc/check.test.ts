@@ -152,6 +152,17 @@ describe('loc — line width', () => {
         expect(() => configFromObject({ loc: { width: 0 } }, '/')).toThrow('analyze config: loc.width must be a positive integer');
         expect(() => configFromObject({ loc: { width: 1.5 } }, '/')).toThrow('analyze config: loc.width must be a positive integer');
     });
+
+    it('reports wide lines at widthSeverity, leaving the LOC finding at its own level', () => {
+        let diags = width('let abc = 1;\n'.repeat(3), { error: 3, target: 1, warn: 2, width: 11, widthSeverity: 'warn' });
+
+        expect(diags.map((d) => d.severity)).toEqual(['error', 'warn', 'warn', 'warn']);
+    });
+
+    it('rejects a widthSeverity other than error, warn or info', () => {
+        expect(() => configFromObject({ loc: { widthSeverity: 'off' } }, '/'))
+            .toThrow('analyze config: loc.widthSeverity must be "error", "warn", or "info"');
+    });
 });
 
 describe('loc — effective severity', () => {
