@@ -211,6 +211,14 @@ describe('lint', () => {
         expect(hasPrefixedError(errors, UNEXTENDED)).toBe(true);
     });
 
+    it('prints warnings without failing the build', async () => {
+        let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
+
+        writeConfig(tmpDir(), '.oxlintrc.json', { extends: [SHARED_CONFIG], rules: { 'no-debugger': 'warn' } });
+
+        expect(await lint.run(tsconfigPath, undefined)).toBe(0);
+    });
+
     it('prefers oxlintrc.local.json over a published oxlintrc.json beside it', async () => {
         let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE),
             errors = captureErrors();

@@ -75,7 +75,6 @@ const run = async (tsconfig: string, outDir: string | undefined): Promise<number
             path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint'),
             '-c', configFor(root),
             '--type-aware',
-            '--deny-warnings',
             `--tsconfig=${path.resolve(tsconfig)}`,
             ...ignorePatterns(root, outDir).map((pattern) => `--ignore-pattern=${pattern}`),
             '.'
