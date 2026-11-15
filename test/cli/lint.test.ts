@@ -250,6 +250,14 @@ describe('lint', () => {
         expect(await lint.run(tsconfigPath, undefined, [])).toBe(0);
     });
 
+    it('fails with a prefixed error when oxlint cannot be spawned', async () => {
+        let errors = captureErrors(),
+            root = path.join(tmpDir(), 'missing');
+
+        expect(await lint.run(path.join(root, 'tsconfig.json'), undefined, [path.join(root, 'src', 'index.ts')])).toBe(1);
+        expect(hasPrefixedError(errors, 'lint failed to start')).toBe(true);
+    });
+
     it('prefers oxlintrc.local.json over a published oxlintrc.json beside it', async () => {
         let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE),
             errors = captureErrors();

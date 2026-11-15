@@ -92,6 +92,10 @@ const run = async (tsconfig: string, outDir: string | undefined, fileNames: stri
         env = { ...process.env, OXLINT_TSGOLINT_PATH: tsgolint() },
         code = await new Promise<number>((resolve) => {
             spawn(process.execPath, args, { cwd: root, env, stdio: 'inherit' })
+                .on('error', (error) => {
+                    console.error(`${PACKAGE_NAME}: lint failed to start: ${error.message}`);
+                    resolve(1);
+                })
                 .on('exit', (exit) => resolve(exit === 0 ? 0 : 1));
         });
 
