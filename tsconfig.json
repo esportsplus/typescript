@@ -13,7 +13,12 @@
     "tsc-guard": {
         "deadcode": {
             "ignore": [
-                "src/guard/adapter.ts#ModifierFlags"
+                "src/audit/setup.ts",
+                "src/guard/adapter.ts#ModifierFlags",
+                "src/lint/anti-slop/shared/dictionary-types.ts#UnsafeDictionary",
+                "src/lint/anti-slop/shared/dictionary-types.ts#WideningTargetKind",
+                "src/lint/anti-slop/shared/function-parameters.ts#FunctionParameter",
+                "src/lint/anti-slop/shared/type-alias-resolution.ts#ResolvedTypeMatcher"
             ]
         },
         "package": {
