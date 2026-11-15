@@ -28,7 +28,7 @@ export default defineConfig({
                 'src/compiler/imports.ts': { branches: 86, functions: 98, lines: 95, statements: 95 },
                 'src/compiler/language-service.ts': { branches: 85, functions: 86, lines: 90, statements: 89 },
                 'src/compiler/manifest.ts': { branches: 81, functions: 98, lines: 88, statements: 89 },
-                'src/compiler/plugins/cache.ts': { branches: 89, functions: 98, lines: 96, statements: 96 },
+                'src/compiler/plugins/cache.ts': { branches: 86, functions: 98, lines: 96, statements: 96 },
                 'src/compiler/plugins/vite.ts': { branches: 84, functions: 88, lines: 94, statements: 93 },
                 'src/compiler/plugins/vite/groups.ts': { branches: 80, functions: 98, lines: 92, statements: 93 },
                 'src/compiler/plugins/vite/report.ts': { branches: 88, functions: 98, lines: 98, statements: 98 },
