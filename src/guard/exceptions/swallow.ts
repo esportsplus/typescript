@@ -50,15 +50,15 @@ function checkCatch(env: Env, cc: ts.CatchClause, out: Diagnostic[]): void {
         return;
     }
 
-    let fix = shape.kind === 'log' ? rethrowFix(cc) : undefined;
+    let diagnostic: Diagnostic = {
+            channel: 'exceptions',
+            location: keywordLocation(cc),
+            message: verb(shape, 'Catch', swallowed(sites)) + REMEDY,
+            related: related(sites),
+        },
+        fix = shape.kind === 'log' ? rethrowFix(cc) : undefined;
 
-    out.push({
-        channel: 'exceptions',
-        ...(fix ? { fixes: [fix] } : {}),
-        location: keywordLocation(cc),
-        message: verb(shape, 'Catch', swallowed(sites)) + REMEDY,
-        related: related(sites),
-    });
+    out.push(fix ? { ...diagnostic, fixes: [fix] } : diagnostic);
 }
 
 function checkHandler(env: Env, call: ts.CallExpression, out: Diagnostic[]): void {

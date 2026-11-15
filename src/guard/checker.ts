@@ -182,7 +182,7 @@ function proxy(checker: Checker): Checker {
         },
         wrapper = new Proxy(checker, {
             get(target, key) {
-                let value = Reflect.get(target, key);
+                let value = target[key as keyof typeof target];
 
                 if (typeof value !== 'function') {
                     return value;

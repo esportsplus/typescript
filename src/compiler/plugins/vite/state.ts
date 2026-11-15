@@ -120,7 +120,7 @@ const normalize = (fileName: string): string => {
 const observe = (context: SharedContext, used: () => void): SharedContext => {
     return new Proxy(context, {
         get(target, property) {
-            let value = Reflect.get(target, property, target);
+            let value: unknown = Object(target)[property];
 
             used();
 

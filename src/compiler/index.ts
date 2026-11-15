@@ -11,4 +11,17 @@ export { default as uid } from './uid';
 export type { OffsetAnchor, PositionMapping, SourceMapV3 } from './sourcemap';
 export type { Lease, ScratchResult } from './language-service';
 export type { Origin } from './references';
-export type * from './types';
+export type {
+    ImportIntent,
+    Plugin,
+    PluginFactory,
+    Prepend,
+    Range,
+    Replacement,
+    ReplacementIntent,
+    SharedContext,
+    Text,
+    TransformContext,
+    TransformResult,
+    Warning,
+} from './types';

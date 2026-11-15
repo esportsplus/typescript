@@ -234,7 +234,7 @@ function wrap(store: Store): Checker {
     let view: View = { methods: new Map(), pending: [], scheduled: false, store },
         wrapper = new Proxy(store.target, {
             get(target, key) {
-                let value = Reflect.get(target, key);
+                let value = target[key as keyof typeof target];
 
                 if (typeof value !== 'function') {
                     return value;
