@@ -88,10 +88,11 @@ const check = (measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
                 continue;
             }
 
+            // At full coverage CRAP is the cyclomatic complexity, so above `max` no test can pass it
             diagnostics.push({
                 channel: 'crap',
                 location: measure.anchorOf(node, sourceFile),
-                message: `function ${name} has a CRAP score of ${Math.round(crap * 10) / 10} (cyclomatic complexity ${cyclomatic}, ${Math.round(coverage * 100)}% statement coverage); the max is ${max}. Test it or simplify it.`,
+                message: `function ${name} has a CRAP score of ${Math.round(crap * 10) / 10} (cyclomatic complexity ${cyclomatic}, ${Math.round(coverage * 100)}% statement coverage); the max is ${max}. ${cyclomatic > max ? `Even full coverage scores it ${cyclomatic}, so only simplifying it or splitting it up can fix it.` : 'Test it or simplify it.'}`,
                 related: [],
             });
         }
