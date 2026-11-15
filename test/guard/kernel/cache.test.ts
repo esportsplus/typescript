@@ -108,6 +108,7 @@ describe('guard/kernel/cache stamp', () => {
         'build/guard/kernel/cache.js': 'export default {};',
         'build/guard/overlay/base/exceptions.jsonc': '{}',
         'build/jsonc.js': 'export const stripJsonc = (s) => s;',
+        'build/oxlint.js': 'export default {};',
         'build/timing.js': 'export default () => () => {};',
         'build/tsconfig.js': 'export const readPlugins = () => [];',
         'package.json': '{"name":"@esportsplus/typescript","version":"1.0.0"}'
@@ -154,6 +155,7 @@ describe('guard/kernel/cache stamp', () => {
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/guard/kernel/analyze.js': 'export const analyze = () => [1];' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/guard/overlay/base/exceptions.jsonc': '{"a":1}' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/jsonc.js': 'export const stripJsonc = (s) => s.trim();' }), '.js')).not.toBe(base);
+        expect(cache.stamp(install(time, { ...ANALYZER, 'build/oxlint.js': 'export default { a: 1 };' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'package.json': '{"name":"@esportsplus/typescript","version":"1.0.1"}' }), '.js')).not.toBe(base);
     });
 

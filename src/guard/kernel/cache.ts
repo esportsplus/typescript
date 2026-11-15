@@ -22,7 +22,7 @@ type Run = {
 
 
 // The modules outside guard/ the analyzer runs, beside it in the package
-const MODULES = ['cache', 'cli/specifiers', 'constants', 'jsonc', 'timing', 'tsconfig'];
+const MODULES = ['cache', 'cli/specifiers', 'constants', 'jsonc', 'oxlint', 'timing', 'tsconfig'];
 
 
 // This analyzer's stamp, computed once per process
