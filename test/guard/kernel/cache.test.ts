@@ -77,6 +77,37 @@ describe('guard/kernel/cache', () => {
         expect(run).toHaveBeenCalledTimes(4);
     });
 
+    it('re-runs when the tsconfig or a config it extends changes', () => {
+        let run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
+
+        fs.writeFileSync(path.join(root, 'tsconfig.base.json'), '{}');
+        fs.writeFileSync(path.join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json" }');
+        cache.findings(config, files, run);
+        cache.findings(config, files, run);
+        fs.writeFileSync(path.join(root, 'tsconfig.base.json'), '{ "compilerOptions": { "strict": true } }');
+        cache.findings(config, files, run);
+        fs.writeFileSync(path.join(root, 'tsconfig.json'), '{ "extends": "./tsconfig.base.json", "include": ["src"] }');
+        cache.findings(config, files, run);
+
+        expect(run).toHaveBeenCalledTimes(3);
+    });
+
+    it('returns the fresh findings when the entry cannot be written', () => {
+        let directory = path.join(root, 'node_modules/.cache/@esportsplus/typescript/guard'),
+            rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+                throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+            }),
+            run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
+
+        try {
+            expect(cache.findings(config, files, run)).toEqual([FINDING]);
+            expect(fs.readdirSync(directory).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+        }
+        finally {
+            rename.mockRestore();
+        }
+    });
+
     it('keeps one entry per tsconfig', () => {
         let run = vi.fn(() => ({ diagnostics: [], inputs: [] })),
             other = { ...config, tsconfigPath: path.join(root, 'tsconfig.build.json') };
@@ -108,6 +139,7 @@ describe('guard/kernel/cache stamp', () => {
         'build/guard/kernel/cache.js': 'export default {};',
         'build/guard/overlay/base/exceptions.jsonc': '{}',
         'build/jsonc.js': 'export const stripJsonc = (s) => s;',
+        'build/oxlint.js': 'export default {};',
         'build/timing.js': 'export default () => () => {};',
         'build/tsconfig.js': 'export const readPlugins = () => [];',
         'package.json': '{"name":"@esportsplus/typescript","version":"1.0.0"}'
@@ -154,6 +186,7 @@ describe('guard/kernel/cache stamp', () => {
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/guard/kernel/analyze.js': 'export const analyze = () => [1];' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/guard/overlay/base/exceptions.jsonc': '{"a":1}' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'build/jsonc.js': 'export const stripJsonc = (s) => s.trim();' }), '.js')).not.toBe(base);
+        expect(cache.stamp(install(time, { ...ANALYZER, 'build/oxlint.js': 'export default { a: 1 };' }), '.js')).not.toBe(base);
         expect(cache.stamp(install(time, { ...ANALYZER, 'package.json': '{"name":"@esportsplus/typescript","version":"1.0.1"}' }), '.js')).not.toBe(base);
     });
 

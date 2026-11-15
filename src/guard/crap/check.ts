@@ -8,6 +8,13 @@ import type { Measure } from '../complexity/measure';
 
 
 // The slice of an Istanbul `coverage-final.json` file entry this rule reads
+// Why the report cannot be used; `transient` when a rerun is expected to fix it (no coverage run yet,
+// or a report read while vitest is still writing it), which only warns
+type Failure = {
+    reason: string;
+    transient: boolean;
+};
+
 type FileCoverage = {
     f: Record<string, number>;
     fnMap: Record<string, { loc: Range }>;
@@ -55,24 +62,26 @@ const check = (measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
         loaded = load(file),
         max = options(config).max ?? MAX;
 
-    if (typeof loaded === 'string') {
+    if (!(loaded instanceof Map)) {
         return [{
             channel: 'crap',
             location: { column: 1, end: 0, fileName: config.tsconfigPath, line: 1, pos: 0 },
-            message: `CRAP was not checked: the coverage file ${file} ${loaded}. Run the tests with coverage (vitest run --coverage) to write it.`,
+            message: `CRAP was not checked: the coverage file ${file} ${loaded.reason}. Run the tests with coverage (vitest run --coverage) to write it.`,
             related: [],
-            // A build without a coverage run still passes; an unreadable report stays at the channel's level
-            severity: loaded === MISSING ? 'warn' : undefined,
+            // A build without a (finished) coverage run still passes; a malformed report stays at the channel's level
+            severity: loaded.transient ? 'warn' : undefined,
         }];
     }
 
-    let diagnostics: Diagnostic[] = [];
+    let diagnostics: Diagnostic[] = [],
+        written = modified(file) ?? Infinity;
 
     for (let [sourceFile, functions] of group(measures)) {
         let entry = loaded.get(key(sourceFile.fileName));
 
-        // A file the report does not list is outside the coverage scope (its `include`), not untested
-        if (!entry) {
+        // A file the report does not list is outside the coverage scope (its `include`), not untested;
+        // one edited since the report was written no longer matches its statement map
+        if (!entry || (modified(sourceFile.fileName) ?? -Infinity) > written) {
             continue;
         }
 
@@ -88,10 +97,11 @@ const check = (measures: ReadonlyArray<Measure>, config: AnalyzeConfig): Diagnos
                 continue;
             }
 
+            // At full coverage CRAP is the cyclomatic complexity, so above `max` no test can pass it
             diagnostics.push({
                 channel: 'crap',
                 location: measure.anchorOf(node, sourceFile),
-                message: `function ${name} has a CRAP score of ${Math.round(crap * 10) / 10} (cyclomatic complexity ${cyclomatic}, ${Math.round(coverage * 100)}% statement coverage); the max is ${max}. Test it or simplify it.`,
+                message: `function ${name} has a CRAP score of ${Math.round(crap * 10) / 10} (cyclomatic complexity ${cyclomatic}, ${Math.round(coverage * 100)}% statement coverage); the max is ${max}. ${cyclomatic > max ? `Even full coverage scores it ${cyclomatic}, so only simplifying it or splitting it up can fix it.` : 'Test it or simplify it.'}`,
                 related: [],
             });
         }
@@ -166,7 +176,7 @@ function key(fileName: string): string {
 }
 
 // The report by normalized file path, or why it cannot be used
-function load(file: string): Map<string, FileCoverage> | string {
+function load(file: string): Map<string, FileCoverage> | Failure {
     let parsed: unknown;
 
     try {
@@ -177,25 +187,35 @@ function load(file: string): Map<string, FileCoverage> | string {
             code = 'code' in failure && typeof failure.code === 'string' ? failure.code : undefined;
 
         return code === 'ENOENT'
-            ? MISSING
-            : `could not be read (${code ?? failure.message})`;
+            ? { reason: MISSING, transient: true }
+            : { reason: `could not be read (${code ?? failure.message})`, transient: failure instanceof SyntaxError };
     }
 
     if (!isObject(parsed)) {
-        return 'could not be read (not an Istanbul coverage map)';
+        return { reason: 'could not be read (not an Istanbul coverage map)', transient: false };
     }
 
     let coverage = new Map<string, FileCoverage>();
 
     for (let [name, entry] of Object.entries(parsed)) {
         if (!isFileCoverage(entry)) {
-            return `could not be read (${name} is not an Istanbul file coverage entry)`;
+            return { reason: `could not be read (${name} is not an Istanbul file coverage entry)`, transient: false };
         }
 
         coverage.set(key(typeof entry.path === 'string' ? entry.path : name), entry);
     }
 
     return coverage;
+}
+
+// A file's last write time, undefined when it cannot be stat'd
+function modified(file: string): number | undefined {
+    try {
+        return fs.statSync(file).mtimeMs;
+    }
+    catch {
+        return undefined;
+    }
 }
 
 function options(config: AnalyzeConfig): Options {

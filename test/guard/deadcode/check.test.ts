@@ -147,6 +147,28 @@ describe('deadcode — exports', () => {
         expect(run(sources, { options: { ignore: ['src/lib.ts#a'] } })).toEqual(['src/lib.ts#b:1:19']);
         expect(() => configFromObject({ deadcode: { ignore: ['src/lib.ts'] } }, '/x')).toThrow('deadcode.ignore must be an array of "file#export" strings');
     });
+
+    it('says to delete a declaration its own file does not use, and to drop the export of one it does', () => {
+        let messages = analyzeFixture({
+            'index.ts': 'export { q } from \'./named\';\n',
+            'lib.ts': 'export let unused = 1;\nexport let used = 2;\nlet listed = 3;\nexport { listed };\nexport default used + 1;\n',
+            'named.ts': 'export let q = 1;\nlet r = 2;\nexport { used as s } from \'./lib\';\nexport default r;\n'
+        }, {
+            channels: { deadcode: {} },
+            compilerOptions: { outDir: 'build', rootDir: 'src' },
+            files: { 'package.json': JSON.stringify(MANIFEST) },
+            include: ['src']
+        }).map(({ message }) => message.slice(0, message.indexOf(', or add'))).sort();
+
+        expect(messages).toEqual([
+            '"listed" is exported but no other project file imports it; nothing in its own file uses it either; delete the declaration',
+            '"s" is exported but no other project file imports it; drop the export',
+            '"unused" is exported but no other project file imports it; nothing in its own file uses it either; delete the declaration',
+            '"used" is exported but no other project file imports it; drop the export',
+            'the default export is exported but no other project file imports it; drop the export',
+            'the default export is exported but no other project file imports it; drop the export',
+        ]);
+    });
 });
 
 describe('deadcode — files', () => {

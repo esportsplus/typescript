@@ -93,7 +93,7 @@ describe('crap — scoring against coverage', () => {
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.channel).toBe('crap');
-        expect(diagnostics[0]!.message).toMatch(/^function wrapper has a CRAP score of 30 \(cyclomatic complexity 5, 0% statement coverage\); the max is 24/);
+        expect(diagnostics[0]!.message).toMatch(/^function wrapper has a CRAP score of 30 \(cyclomatic complexity 5, 0% statement coverage\); the max is 24\. Test it or simplify it\.$/);
         expect(diagnostics[0]!.location.line).toBe(1);
         expect(diagnostics[0]!.severity).toBeUndefined();
     });
@@ -118,6 +118,29 @@ describe('crap — scoring against coverage', () => {
         expect(run({ crap: { coverage: 'reports/cov.json', max: 29 } }, coverage, 'reports/cov.json')).toHaveLength(1);
     });
 
+    it('says only simplifying fixes a function whose complexity alone exceeds the max', () => {
+        let diagnostics = run({ crap: { max: 4 } }, report({ nested: 1, wrapper: 1 }));
+
+        expect(diagnostics).toHaveLength(1);
+        expect(diagnostics[0]!.message).toMatch(/CRAP score of 5 .*the max is 4\. Even full coverage scores it 5, so only simplifying it or splitting it up can fix it\.$/);
+    });
+
+    it('skips a file edited after the report was written', () => {
+        let coverage = report({ nested: 0, wrapper: 0 }),
+            file = path.join(project.dir, 'src', 'a.ts'),
+            { atime, mtime } = fs.statSync(file);
+
+        project.write('coverage/coverage-final.json', coverage);
+        fs.utimesSync(file, atime, new Date(Date.now() + 60_000));
+
+        try {
+            expect(run({ crap: {} })).toEqual([]);
+        }
+        finally {
+            fs.utimesSync(file, atime, mtime);
+        }
+    });
+
     it('skips a file the report does not list', () => {
         let diagnostics = run({ crap: {} }, '{}');
 
@@ -137,12 +160,12 @@ describe('crap — unusable coverage', () => {
         expect(diagnostics[0]!.severity).toBe('warn');
     });
 
-    it('emits one not-checked finding for an unreadable file, at the channel severity', () => {
+    it('emits one not-checked warning for a report that does not parse (read mid-write)', () => {
         let diagnostics = run({ crap: {} }, '{ not json');
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/CRAP was not checked: .* could not be read/);
-        expect(diagnostics[0]!.severity).toBeUndefined();
+        expect(diagnostics[0]!.severity).toBe('warn');
     });
 
     it('names a thrown non-Error value', () => {
@@ -167,5 +190,6 @@ describe('crap — unusable coverage', () => {
 
         expect(diagnostics).toHaveLength(1);
         expect(diagnostics[0]!.message).toMatch(/a\.ts is not an Istanbul file coverage entry/);
+        expect(diagnostics[0]!.severity).toBeUndefined();
     });
 });
