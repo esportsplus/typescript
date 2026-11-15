@@ -109,10 +109,24 @@ function frozen(): string | undefined {
 
     let staging = `${dir}.${process.pid}`;
 
+    // Temp cleanup can delete the archive's top-level files and leave the directory, which no rename replaces
+    remove(dir);
     fs.mkdirSync(staging, { recursive: true });
     cp.execFileSync('tar', ['-x', '-C', staging], { input: archive });
     fs.symlinkSync(modules, path.join(staging, 'node_modules'), 'junction');
-    fs.renameSync(staging, dir);
+
+    try {
+        fs.renameSync(staging, dir);
+    }
+    catch (error) {
+        remove(staging);
+
+        if (fs.existsSync(tsconfig)) {
+            return tsconfig;
+        }
+
+        throw error;
+    }
 
     return tsconfig;
 }
@@ -131,6 +145,12 @@ function relative(fileName: string, root: string): string {
     }
 
     return result.replace(/\\/g, '/');
+}
+
+// The junction goes first so the recursive removal cannot reach this checkout's dependencies
+function remove(directory: string): void {
+    fs.rmSync(path.join(directory, 'node_modules'), { force: true });
+    fs.rmSync(directory, { force: true, recursive: true });
 }
 
 function serialize(diagnostics: readonly Diagnostic[], root: string): unknown[] {
