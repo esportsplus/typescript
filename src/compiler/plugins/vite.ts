@@ -91,7 +91,8 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             self: Host = { entry: null, index: -1, name, plugins, root: '', tsconfig: null, wrapped: false },
             // A host Vite does not list (configured by hand) compiles alone
             alone: Group = { deferred: new Map(), executor: self, handled: new Map(), members: [self], name },
-            tsconfig: string | null = null;
+            tsconfig: string | null = null,
+            viteConfig: string | null = null;
 
         let group = (): Group => {
             if (!registry) {
@@ -116,11 +117,11 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                     let host = members.members[i];
 
                     for (let j = 0, m = host.plugins.length; j < m; j++) {
-                        names.push(`${host.name}:${host.plugins[j].name ?? ''}`);
+                        names.push(`${host.name}:${host.plugins[j].name ?? ''}:${JSON.stringify(host.plugins[j].patterns ?? null)}`);
                     }
                 }
 
-                store = cache.open(directory, members.name, cache.identity(members.name, names, directory, configPath, cache.version()));
+                store = cache.open(directory, members.name, cache.identity(members.name, names, directory, configPath, cache.version(), viteConfig));
                 state.stores.set(address, store);
             }
 
@@ -385,6 +386,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 building = resolved.command === 'build';
                 root ??= resolved.configFile ? dirname(resolved.configFile) : resolved.root;
                 tsconfig = languageService.findConfig(root);
+                viteConfig = resolved.configFile || null;
                 state.roots.add(root || '');
 
                 let listed = (resolved.plugins ?? []) as Registry['plugins'];

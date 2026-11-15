@@ -406,6 +406,7 @@ describe('plugin.vite', () => {
             directory: string,
             module: string,
             tsconfig: string,
+            viteConfig: string,
             // What the builds reported through `this.warn`
             warned: { id: string; loc?: { column: number; file: string; line: number }; message: string }[] = [];
 
@@ -415,7 +416,7 @@ describe('plugin.vite', () => {
             let plugin = vite({ name: 'test-pkg', plugins })({ root: directory });
 
             vi.mocked(languageService.findConfig).mockReturnValue(tsconfig);
-            plugin.configResolved({ command: 'build', root: directory });
+            plugin.configResolved({ command: 'build', configFile: viteConfig, root: directory });
             plugin.buildStart();
 
             let result = await plugin.transform.handler.call({ warn: (log: (typeof warned)[number]) => { warned.push(log); } }, code, module);
@@ -468,7 +469,9 @@ describe('plugin.vite', () => {
             mkdirSync(directory + '/node_modules', { recursive: true });
             mkdirSync(directory + '/src');
             writeFileSync(dependency, 'export let state = 1;');
+            viteConfig = directory + '/vite.config.ts';
             writeFileSync(tsconfig, '{ "include": ["src"] }');
+            writeFileSync(viteConfig, 'export default { plugins: [host({ mode: 1 })] };');
             warned = [];
             compiles();
         });
@@ -514,16 +517,25 @@ describe('plugin.vite', () => {
             expect(coordinator.transform).toHaveBeenCalledTimes(1);
         });
 
+        it('compiles again once the vite config changes', async () => {
+            await build();
+            writeFileSync(viteConfig, 'export default { plugins: [host({ mode: 2 })] };');
+            vi.clearAllMocks();
+            await build();
+
+            expect(coordinator.transform).toHaveBeenCalledTimes(1);
+        });
+
         it('compiles again once the compiler identity changes', async () => {
             await build([{ name: 'a', transform: async () => ({}) }]);
             vi.clearAllMocks();
             await build([{ name: 'b', transform: async () => ({}) }]);
 
             expect(coordinator.transform).toHaveBeenCalledTimes(1);
-            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta'))
-                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.41.0 7.1.0-beta'));
-            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta'))
-                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0'));
+            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta', null))
+                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.41.0 7.1.0-beta', null));
+            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta', null))
+                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0', null));
         });
 
         it('keeps nothing of a compile that used the shared context', async () => {
