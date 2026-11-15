@@ -60,8 +60,8 @@ function digest(files: ReadonlyArray<string>): string {
 
 // Everything the findings are a function of: this analyzer's own build (see stamp()), the config,
 // the tsconfig and every config its `extends` chain reads, every file the program reads, the coverage
-// report the crap channel reads, and the dependency lockfile (installed .js the exceptions channel
-// scans changes only with it)
+// report the crap channel reads, and the dependency lockfile (the installed .js the exceptions channel
+// scans is a run input, digested with the entry)
 function signature(config: AnalyzeConfig, files: ReadonlyArray<string>): string {
     let coverage = crap.coverageFile(config),
         hash = createHash('sha256'),

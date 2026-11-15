@@ -71,4 +71,25 @@ describe("exceptions derive — wired into the channel", () => {
         expect(diags[0]!.message).toContain("TypeError");
         expect(diags[0]!.related.some((r) => r.location.fileName.replace(/\\/g, "/").includes("/node_modules/dep/index.js"))).toBe(true);
     });
+
+    it("reports the scanned installed .js as a run input", () => {
+        dir = createFixtureDir(".fixture-derivewire-");
+        fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify(TSCONFIG));
+        fs.mkdirSync(path.join(dir, "src"), { recursive: true });
+        fs.writeFileSync(path.join(dir, "src", "a.ts"), "import { boom } from 'dep';\nexport function b(): void { boom(); }\n");
+
+        let pkg = path.join(dir, "node_modules", "dep");
+        fs.mkdirSync(pkg, { recursive: true });
+        fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ main: "index.js", name: "dep", version: "1.0.0" }));
+        fs.writeFileSync(path.join(pkg, "index.js"), "exports.boom = function () { throw new Error('x'); };\n");
+
+        let built = buildProgram(path.join(dir, "tsconfig.json"));
+        try {
+            let config = configFromObject({ exceptions: { report: "all", severity: "error" } }, dir);
+            expect(analyzeProgram(built.program, built.checker, config).inputs).toContain(fs.realpathSync(path.join(pkg, "index.js")));
+        }
+        finally {
+            built.dispose();
+        }
+    });
 });

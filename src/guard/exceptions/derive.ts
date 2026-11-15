@@ -163,6 +163,11 @@ const resetThrowRun = (index: ThrowIndex): void => {
     index.escaping.clear();
 };
 
+// Real paths of every installed `.js` file the index has read.
+const scannedFiles = (index: ThrowIndex): string[] => {
+    return [...index.parsed.keys()];
+};
+
 
 // Parsing
 
@@ -779,4 +784,4 @@ const deriveThrows = (index: ThrowIndex, params: DeriveParams): DerivedSummary |
 };
 
 
-export { createThrowIndex, deriveThrows, disposeThrowIndex, resetThrowRun, type DerivedSummary, type ThrowIndex };
+export { createThrowIndex, deriveThrows, disposeThrowIndex, resetThrowRun, scannedFiles, type DerivedSummary, type ThrowIndex };

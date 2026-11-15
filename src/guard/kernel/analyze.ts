@@ -3,7 +3,7 @@ import * as ts from '../adapter';
 import { channelFor } from '../channels';
 import { buildCallGraph } from './graph';
 import { buildProgram } from './program';
-import { createThrowIndex, disposeThrowIndex, resetThrowRun } from '../exceptions/derive';
+import { createThrowIndex, disposeThrowIndex, resetThrowRun, scannedFiles } from '../exceptions/derive';
 import { runChannel } from './fixpoint';
 import { loadOverlays } from '../overlay/load';
 import checkers from '../checker';
@@ -231,7 +231,7 @@ function runAnalysis(
 
     total(`${program.getSourceFileNames().length} files ${roundTrips(started)}`);
 
-    return { diagnostics, inputs };
+    return { diagnostics, inputs: [...new Set([...inputs, ...scannedFiles(throwIndex)])].sort() };
 }
 
 function runFileRules(program: ts.Program, config: AnalyzeConfig, enabled: ReadonlySet<string>): { diagnostics: Diagnostic[]; inputs: ReadonlyArray<string> } {
