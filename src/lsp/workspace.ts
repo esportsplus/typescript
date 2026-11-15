@@ -40,7 +40,15 @@ class AnalyzeWorkspace {
         // Open the project once — opens are ref-counted and persist across snapshots,
         // so later refreshes only report the files that changed.
         this.api = new ts.API({ cwd: NodePath.dirname(this.configPath) });
-        this.snapshot = this.api.createSnapshot({ openProjects: [this.configPath] });
+
+        try {
+            this.snapshot = this.api.createSnapshot({ openProjects: [this.configPath] });
+        }
+        catch (error) {
+            this.api.close();
+
+            throw error;
+        }
     }
 
     private loadConfig(): void {
