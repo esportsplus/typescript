@@ -324,26 +324,27 @@ function getEntry(configFileName: string): Promise<Entry> {
     // Every caller must address the same project, including relative and Windows paths.
     configFileName = normalize(path.resolve(configFileName));
 
-    let entry = entries.get(configFileName);
+    let id = key(configFileName),
+        entry = entries.get(id);
 
     if (entry) {
         return Promise.resolve(entry);
     }
 
-    let pending = opening.get(configFileName);
+    let pending = opening.get(id);
 
     if (!pending) {
         pending = createEntry(configFileName)
             .then((created) => {
-                entries.set(configFileName, created);
+                entries.set(id, created);
 
                 return created;
             })
             .finally(() => {
-                opening.delete(configFileName);
+                opening.delete(id);
             });
 
-        opening.set(configFileName, pending);
+        opening.set(id, pending);
     }
 
     return pending;
@@ -605,7 +606,7 @@ const dispose = async (root?: string): Promise<void> => {
         staged.clear();
     }
     else {
-        root = normalize(path.resolve(root));
+        root = key(path.resolve(root));
         configs = [root];
         staged.delete(root);
     }
@@ -656,7 +657,7 @@ const findConfig = (startDir: string): string | null => {
 };
 
 const invalidate = (configFileName: string, fileName: string): void => {
-    configFileName = normalize(path.resolve(configFileName));
+    configFileName = key(path.resolve(configFileName));
 
     let entry = entries.get(configFileName),
         id = normalize(fileName);
@@ -724,7 +725,7 @@ const scratch = (fileName: string, content: string): Promise<ScratchResult> => {
 // file's compile: the project's next update applies it with its own changes, so every later
 // compile reads the program it would have read had the file been updated
 const stage = (configFileName: string, fileName: string, content: string): void => {
-    configFileName = normalize(path.resolve(configFileName));
+    configFileName = key(path.resolve(configFileName));
 
     let files = staged.get(configFileName);
 
@@ -752,10 +753,10 @@ const updateMany = async (configFileName: string, updates: Map<string, string>):
 
         let ids: string[] = [],
             routed = entry.virtual,
-            waiting = staged.get(entry.configFileName);
+            waiting = staged.get(key(entry.configFileName));
 
         if (waiting) {
-            staged.delete(entry.configFileName);
+            staged.delete(key(entry.configFileName));
             updates = new Map([...waiting, ...updates]);
         }
 

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { state } from '~/compiler/plugins/vite/state';
 import type { Checker, Program } from 'typescript/async';
 import type { Plugin, Warning } from '~/compiler/types';
 import type { SourceFile } from 'typescript/ast';
@@ -59,8 +60,10 @@ describe('plugin.tsc', () => {
 
 
 describe('plugin.vite', () => {
-    // Build state is process-wide; a closing outermost build releases it
+    // Build state is process-wide; a closing outermost build releases it, once no instance a test
+    // left open holds a project
     afterEach(async () => {
+        state.projects.clear();
         await vite({ name: 'test-pkg', plugins: [] })().closeBundle();
     });
 
@@ -284,6 +287,46 @@ describe('plugin.vite', () => {
         expect(languageService.dispose).toHaveBeenCalledWith();
     });
 
+    it('closes only the projects no other open instance still compiles against', async () => {
+        let open = async (config: string) => {
+                let plugin = vite({ name: 'test-pkg', plugins: [] })();
+
+                vi.mocked(languageService.findConfig).mockReturnValueOnce(config);
+                plugin.configResolved({ command: 'serve', root: '/project' });
+                await plugin.transform.handler('let x = 1;', 'src/app.ts');
+
+                return plugin;
+            },
+            first = await open('/x/tsconfig.json'),
+            second = await open('/x/tsconfig.json'),
+            third = await open('/y/tsconfig.json');
+
+        await first.closeWatcher();
+        expect(languageService.dispose).not.toHaveBeenCalled();
+
+        await second.closeWatcher();
+        expect(vi.mocked(languageService.dispose).mock.calls).toEqual([['/x/tsconfig.json']]);
+
+        await third.closeWatcher();
+        expect(vi.mocked(languageService.dispose).mock.calls).toEqual([['/x/tsconfig.json'], ['/y/tsconfig.json'], []]);
+    });
+
+    it('compiles nothing without a tsconfig, warning once', async () => {
+        let plugin = vite({ name: 'test-pkg', plugins: [] })(),
+            warn = vi.fn();
+
+        vi.mocked(languageService.findConfig).mockReturnValue(null);
+        plugin.configResolved({ root: '/no/config' });
+
+        expect(await plugin.transform.handler.call({ warn }, 'let a = 1;', 'src/a.ts')).toBeNull();
+        expect(await plugin.transform.handler.call({ warn }, 'let b = 1;', 'src/b.ts')).toBeNull();
+        expect(languageService.contains).not.toHaveBeenCalled();
+        expect(languageService.update).not.toHaveBeenCalled();
+        expect(warn).toHaveBeenCalledTimes(1);
+
+        vi.mocked(languageService.findConfig).mockReset().mockReturnValue('');
+    });
+
     it('filters natively to project scripts', async () => {
         let { filter } = vite({ name: 'test-pkg', plugins: [] })().transform,
             matches = (id: string) => filter.id.include.test(id) && !filter.id.exclude.some(pattern => pattern.test(id));
@@ -372,6 +415,7 @@ describe('plugin.vite', () => {
             expect(languageService.dispose).not.toHaveBeenCalled();
 
             await outer.closeBundle();
+            await other.closeBundle();
 
             expect(languageService.dispose).toHaveBeenCalled();
         });
@@ -406,6 +450,7 @@ describe('plugin.vite', () => {
             directory: string,
             module: string,
             tsconfig: string,
+            viteConfig: string,
             // What the builds reported through `this.warn`
             warned: { id: string; loc?: { column: number; file: string; line: number }; message: string }[] = [];
 
@@ -415,7 +460,7 @@ describe('plugin.vite', () => {
             let plugin = vite({ name: 'test-pkg', plugins })({ root: directory });
 
             vi.mocked(languageService.findConfig).mockReturnValue(tsconfig);
-            plugin.configResolved({ command: 'build', root: directory });
+            plugin.configResolved({ command: 'build', configFile: viteConfig, root: directory });
             plugin.buildStart();
 
             let result = await plugin.transform.handler.call({ warn: (log: (typeof warned)[number]) => { warned.push(log); } }, code, module);
@@ -468,7 +513,9 @@ describe('plugin.vite', () => {
             mkdirSync(directory + '/node_modules', { recursive: true });
             mkdirSync(directory + '/src');
             writeFileSync(dependency, 'export let state = 1;');
+            viteConfig = directory + '/vite.config.ts';
             writeFileSync(tsconfig, '{ "include": ["src"] }');
+            writeFileSync(viteConfig, 'export default { plugins: [host({ mode: 1 })] };');
             warned = [];
             compiles();
         });
@@ -514,16 +561,25 @@ describe('plugin.vite', () => {
             expect(coordinator.transform).toHaveBeenCalledTimes(1);
         });
 
+        it('compiles again once the vite config changes', async () => {
+            await build();
+            writeFileSync(viteConfig, 'export default { plugins: [host({ mode: 2 })] };');
+            vi.clearAllMocks();
+            await build();
+
+            expect(coordinator.transform).toHaveBeenCalledTimes(1);
+        });
+
         it('compiles again once the compiler identity changes', async () => {
             await build([{ name: 'a', transform: async () => ({}) }]);
             vi.clearAllMocks();
             await build([{ name: 'b', transform: async () => ({}) }]);
 
             expect(coordinator.transform).toHaveBeenCalledTimes(1);
-            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta'))
-                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.41.0 7.1.0-beta'));
-            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta'))
-                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0'));
+            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta', null))
+                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.41.0 7.1.0-beta', null));
+            expect(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0-beta', null))
+                .not.toBe(cache.identity('test-pkg', [], directory, tsconfig, '0.40.0 7.1.0', null));
         });
 
         it('keeps nothing of a compile that used the shared context', async () => {

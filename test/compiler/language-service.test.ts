@@ -67,6 +67,14 @@ describe('language-service', () => {
             expect((await program.getSourceFile(fileName))?.text).toBe('export const value = 1;');
         });
 
+        it.runIf(process.platform === 'win32')('shares one project between drive-letter spellings of its config', async () => {
+            let flipped = (value: string) => value.replace(/^[a-z]:/i, (drive) => drive === drive.toLowerCase() ? drive.toUpperCase() : drive.toLowerCase());
+
+            await languageService.update(canonicalConfig, fileName, 'export const value = 2;');
+            expect((await (await languageService.updateMany(flipped(canonicalConfig), new Map())).program.getSourceFile(fileName))?.text)
+                .toBe('export const value = 2;');
+        });
+
         it('disposes the existing project and drops its overlay', async () => {
             let lease = await languageService.update(canonicalConfig, fileName, 'export const value = 2;');
 

@@ -4,7 +4,7 @@ import type { Plugin } from '../types';
 import type { ResolvedConfig } from 'vite';
 import type { SourceMapV3 } from '../sourcemap';
 import type { Store } from './cache';
-import { compiled, emit, EMITTED_REGEX, key, normalize, observe, release, state } from './vite/state';
+import { compiled, emit, EMITTED_REGEX, hold, key, normalize, observe, release, state } from './vite/state';
 import { dirname } from 'node:path';
 import { hash } from 'node:crypto';
 import { partition, take } from './vite/groups';
@@ -85,13 +85,18 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
     return ({ root }: { root?: string } = {}): VitePlugin => {
         // dependency file -> ids whose last compile relied on it, and the reverse
         let building = false,
+            // The project this instance compiles against, held until it closes
+            claimed: string | null = null,
             dependents = new Map<string, Set<string>>(),
             registry: Registry | null = null,
             relied = new Map<string, string[]>(),
             self: Host = { entry: null, index: -1, name, plugins, root: '', tsconfig: null, wrapped: false },
             // A host Vite does not list (configured by hand) compiles alone
             alone: Group = { deferred: new Map(), executor: self, handled: new Map(), members: [self], name },
-            tsconfig: string | null = null;
+            tsconfig: string | null = null,
+            // Whether a compile found no tsconfig and warned that nothing compiles
+            unconfigured = false,
+            viteConfig: string | null = null;
 
         let group = (): Group => {
             if (!registry) {
@@ -116,11 +121,11 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                     let host = members.members[i];
 
                     for (let j = 0, m = host.plugins.length; j < m; j++) {
-                        names.push(`${host.name}:${host.plugins[j].name ?? ''}`);
+                        names.push(`${host.name}:${host.plugins[j].name ?? ''}:${JSON.stringify(host.plugins[j].patterns ?? null)}`);
                     }
                 }
 
-                store = cache.open(directory, members.name, cache.identity(members.name, names, directory, configPath, cache.version()));
+                store = cache.open(directory, members.name, cache.identity(members.name, names, directory, configPath, cache.version(), viteConfig));
                 state.stores.set(address, store);
             }
 
@@ -152,6 +157,15 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             }
 
             relied.set(id, keys);
+        };
+
+        // Drops this instance's hold on its project; the last instance holding one closes it
+        let unclaim = (): Promise<void> => {
+            let project = claimed;
+
+            claimed = null;
+
+            return release(project);
         };
 
         // Compiles `id` with the plugins of `included` (this host and those whose compile it runs)
@@ -208,15 +222,30 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
         // Compiles `id` against the program, or reuses its compile kept from an earlier build
         let run = async (code: string, id: string, applied: Plugin[], names: string[], identity: string, digest: string, members: Group): Promise<Compiled> => {
             let normalizedId = normalize(id),
-                configPath = tsconfig ?? languageService.findConfig(root || ''),
-                store = building ? persisted(members, configPath) : null,
+                configPath = tsconfig ?? languageService.findConfig(root || '');
+
+            // Without a project there is no program to compile against
+            if (configPath === null) {
+                let warnings = unconfigured ? [] : [{ message: `@esportsplus/typescript: ${name}: no tsconfig.json found from '${root || process.cwd()}', so no file is compiled` }];
+
+                unconfigured = true;
+
+                return { output: null, warnings };
+            }
+
+            if (claimed === null) {
+                claimed = configPath;
+                hold(configPath);
+            }
+
+            let store = building ? persisted(members, configPath) : null,
                 entry = `${names.join('+')}\0${key(id)}`,
                 kept = store && cache.lookup(store, entry, digest);
 
             if (kept) {
                 let dependencies = kept.dependencies.map(([file]) => file);
 
-                languageService.stage(configPath ?? '', normalizedId, code);
+                languageService.stage(configPath, normalizedId, code);
                 emit(identity, kept.modules);
                 state.results.set(identity, { dependencies, hash: digest, modules: kept.modules, output: kept.output, warnings: kept.warnings });
                 track(id, dependencies);
@@ -225,7 +254,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             }
 
             // Dependencies linked from outside node_modules (link:, workspaces) are not project files
-            if (!(await languageService.contains(configPath ?? '', normalizedId, code))) {
+            if (!(await languageService.contains(configPath, normalizedId, code))) {
                 return { output: null, warnings: [] };
             }
 
@@ -238,7 +267,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
             }
 
             let isolated = true,
-                lease = await languageService.update(configPath ?? '', normalizedId, code),
+                lease = await languageService.update(configPath, normalizedId, code),
                 result: CoordinatorResult;
 
             // Errors propagate: a file a plugin cannot compile must fail the build, never ship as-is
@@ -374,10 +403,10 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                     state.active--;
                 }
 
-                return state.active === 0 ? release() : undefined;
+                return unclaim();
             },
             closeWatcher() {
-                return release();
+                return unclaim();
             },
             configResolved(config: unknown) {
                 let resolved = config as ResolvedConfig;
@@ -385,6 +414,7 @@ export default ({ name, onWatchChange, plugins, uncompiled = [] }: VitePluginOpt
                 building = resolved.command === 'build';
                 root ??= resolved.configFile ? dirname(resolved.configFile) : resolved.root;
                 tsconfig = languageService.findConfig(root);
+                viteConfig = resolved.configFile || null;
                 state.roots.add(root || '');
 
                 let listed = (resolved.plugins ?? []) as Registry['plugins'];

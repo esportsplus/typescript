@@ -74,6 +74,8 @@ let state = shared('vite', () => ({
         emitters: new Map<string, string[]>(),
         // Build-mode compiles in flight, by identity: a concurrent compile of the same text awaits it
         pending: new Map<string, { hash: string; result: Promise<Compiled> }>(),
+        // Per project (config path key): how many open instances compile against it
+        projects: new Map<string, number>(),
         results: new Map<string, Cached>(),
         roots: new Set<string>(),
         // Build results kept on disk across builds, per group name and root (null: no cache directory)
@@ -129,10 +131,41 @@ const observe = (context: SharedContext, used: () => void): SharedContext => {
     });
 };
 
-// Writes and tsgo shutdowns are left to finish after the build's state is released. Every tsgo
-// client closes, the parse client too: one left open keeps the process from exiting
-const release = (): Promise<void> => {
-    let writes: Promise<void>[] = [languageService.dispose()];
+// Records that an instance compiles against `project`, until it releases it
+const hold = (project: string): void => {
+    let id = key(project);
+
+    state.projects.set(id, (state.projects.get(id) ?? 0) + 1);
+};
+
+// Drops an instance's hold on `project`. Once no build is active, a project no instance holds closes,
+// and once none is held every tsgo client closes, the parse client too: one left open keeps the
+// process from exiting. Writes and tsgo shutdowns are left to finish after the state is released.
+const release = (project: string | null): Promise<void> => {
+    let id = project === null ? null : key(project),
+        users = id === null ? 0 : (state.projects.get(id) ?? 1) - 1,
+        writes: Promise<void>[] = [];
+
+    if (id !== null) {
+        if (users > 0) {
+            state.projects.set(id, users);
+        }
+        else {
+            state.projects.delete(id);
+        }
+    }
+
+    if (state.active > 0) {
+        return Promise.resolve();
+    }
+
+    if (project !== null && users === 0) {
+        writes.push(languageService.dispose(project));
+    }
+
+    if (state.projects.size === 0) {
+        writes.push(languageService.dispose());
+    }
 
     for (let root of state.roots) {
         state.contexts.delete(root);
@@ -171,4 +204,4 @@ function retract(identity: string): void {
 
 
 export type { Compiled, Group, Host, Registry };
-export { compiled, emit, EMITTED_REGEX, key, normalize, observe, release, state };
+export { compiled, emit, EMITTED_REGEX, hold, key, normalize, observe, release, state };

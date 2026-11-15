@@ -84,9 +84,10 @@ const find = (fileName: string): Manifest | null => {
             // no (readable) manifest in this directory
         }
 
+        // A drive root ('G:') has the parent '.', which would read the working directory's manifest
         let parent = path.posix.dirname(directory);
 
-        if (parent === directory) {
+        if (parent === directory || parent === '.') {
             manifest = null;
             break;
         }

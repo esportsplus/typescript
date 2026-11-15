@@ -104,8 +104,9 @@ const flush = async (store: Store): Promise<void> => {
 
 // Everything a host's compiles depend on besides each module's text and tracked dependencies:
 // the host and its plugins, the versions of this compiler and TypeScript, the installed
-// dependencies (a plugin package upgrade changes the lockfile) and every config the tsconfig reads
-const identity = (host: string, plugins: string[], root: string, tsconfig: string | null, version: string): string => {
+// dependencies (a plugin package upgrade changes the lockfile), every config the tsconfig reads, and
+// the vite config, which holds the options the plugins were created with
+const identity = (host: string, plugins: string[], root: string, tsconfig: string | null, version: string, viteConfig: string | null): string => {
     let hash = createHash('sha256'),
         lock = cache.lockfile(root);
 
@@ -113,6 +114,10 @@ const identity = (host: string, plugins: string[], root: string, tsconfig: strin
     hash.update(lock ? cache.read(lock) ?? '' : '');
 
     let files = tsconfig ? configFiles(tsconfig) : [];
+
+    if (viteConfig) {
+        files.push(viteConfig);
+    }
 
     for (let i = 0, n = files.length; i < n; i++) {
         hash.update(`\0${files[i]}\0`);

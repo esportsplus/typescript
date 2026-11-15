@@ -264,6 +264,15 @@ describe('coordinator.transform', () => {
         expect(result.code.indexOf('const A = 1;')).toBeLessThan(result.code.indexOf('let x = 1;'));
     });
 
+    it('keeps a shebang, head comments and directives ahead of prepends and imports', async () => {
+        let plugin = makePlugin(() => ({ imports: [{ add: ['foo'], package: 'pkg' }], prepend: ['const A = 1;'] })),
+            result = await transform([plugin], "#!/usr/bin/env node\n// license\n\n'use client';\n'use strict';\nlet x = 1;");
+
+        expect(result.code.startsWith("#!/usr/bin/env node\n// license\n\n'use client';\n'use strict';\n")).toBe(true);
+        expect(result.code).toContain("import { foo } from 'pkg';");
+        expect(result.code.indexOf('const A = 1;')).toBeLessThan(result.code.indexOf('let x = 1;'));
+    });
+
     it('multiple prepend strings appear in order', async () => {
         let result = await transform([makePlugin(() => ({ prepend: ['const A = 1;', 'const B = 2;'] }))], 'let x = 1;');
 

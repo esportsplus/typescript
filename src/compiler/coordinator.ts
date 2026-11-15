@@ -1,4 +1,4 @@
-import { isImportDeclaration, isNamedImports, isStringLiteral } from 'typescript/ast/is';
+import { isExpressionStatement, isImportDeclaration, isNamedImports, isStringLiteral } from 'typescript/ast/is';
 import { PACKAGE_NAME } from '../constants';
 import type { Node, SourceFile } from 'typescript/ast';
 import type { Checker, Program } from 'typescript/async';
@@ -50,10 +50,18 @@ type Layout = {
     // Start of the first statement that is not an import declaration; the text's length when none is
     boundary: number;
     declarations: { info: ImportInfo; module: string | null }[];
-    // End of the last import declaration before any other statement; 0 when none opens the file
+    // Where text may go first: past a shebang, the comments detached from the first statement and
+    // the directive prologue
+    head: number;
+    // End of the last import declaration before any other statement; `head` when none opens the file
     leading: number;
 };
 
+
+// The rest of a line is empty, then a blank line follows
+const BLANK_LINE_AHEAD = /^[ \t]*\r?\n[ \t]*(?:\r?\n|$)/;
+
+const EMPTY_LINE = /^[ \t]*(?:\r?\n|$)/;
 
 // An `import` that is not a call or `import.meta`: text that may declare an import
 const IMPORT_DECLARATION = /\bimport\b(?!\s*[(.])/;
@@ -120,7 +128,7 @@ function applyImports(code: string, layout: Layout, intents: ImportIntent[]): { 
             }
         }
 
-        edits.push(...modify(code, found, keys[i], merged.get(keys[i])!).edits);
+        edits.push(...modify(code, layout.head, found, keys[i], merged.get(keys[i])!).edits);
     }
 
     if (edits.length === 0) {
@@ -135,15 +143,8 @@ function applyPrepend(code: string, layout: Layout, prepend: string[]): { code: 
         return { code, edits: [] };
     }
 
-    let position = layout.leading;
-
-    if (position === 0) {
-        let newText = prepend.join('\n') + '\n';
-
-        return { code: newText + code, edits: [{ end: 0, newText, start: 0 }] };
-    }
-
-    let newText = '\n' + prepend.join('\n') + '\n';
+    let position = layout.leading,
+        newText = (lineStart(code, position) ? '' : '\n') + prepend.join('\n') + '\n';
 
     return { code: code.slice(0, position) + newText + code.slice(position), edits: [{ end: position, newText, start: position }] };
 }
@@ -257,7 +258,55 @@ function hasPattern(code: string, patterns: string[]): boolean {
     return false;
 }
 
-function modify(code: string, found: ImportInfo[], pkg: string, options: ModifyOptions): { code: string; edits: Replacement[] } {
+// After a shebang line and every comment run followed by a blank line, which TypeScript keeps
+// detached from the first statement
+function head(text: string): number {
+    let at = 0,
+        position = 0;
+
+    if (text.startsWith('#!')) {
+        at = position = lineEnd(text, 0);
+    }
+
+    for (let n = text.length; at < n;) {
+        let char = text.charCodeAt(at);
+
+        if (char === 9 || char === 10 || char === 13 || char === 32 || char === 0xFEFF) {
+            at++;
+            continue;
+        }
+
+        if (text.startsWith('//', at)) {
+            at = lineEnd(text, at);
+        }
+        else if (text.startsWith('/*', at)) {
+            let close = text.indexOf('*/', at + 2);
+
+            at = close === -1 ? n : close + 2;
+        }
+        else {
+            break;
+        }
+
+        if (at === n || (lineStart(text, at) ? EMPTY_LINE : BLANK_LINE_AHEAD).test(text.slice(at, at + 256))) {
+            position = at;
+        }
+    }
+
+    return position === 0 || lineStart(text, position) ? position : lineEnd(text, position);
+}
+
+function lineEnd(text: string, position: number): number {
+    let newline = text.indexOf('\n', position);
+
+    return newline === -1 ? text.length : newline + 1;
+}
+
+function lineStart(text: string, position: number): boolean {
+    return position === 0 || text.charCodeAt(position - 1) === 10;
+}
+
+function modify(code: string, head: number, found: ImportInfo[], pkg: string, options: ModifyOptions): { code: string; edits: Replacement[] } {
     if (!options.add && !options.namespace && !options.remove) {
         return { code, edits: [] };
     }
@@ -284,9 +333,9 @@ function modify(code: string, found: ImportInfo[], pkg: string, options: ModifyO
             return { code, edits: [] };
         }
 
-        let newText = statements.join('\n') + '\n';
+        let newText = (lineStart(code, head) ? '' : '\n') + statements.join('\n') + '\n';
 
-        return { code: newText + code, edits: [{ end: 0, newText, start: 0 }] };
+        return { code: code.slice(0, head) + newText + code.slice(head), edits: [{ end: head, newText, start: head }] };
     }
 
     let remove = options.remove ? new Set(options.remove) : null,
@@ -362,10 +411,27 @@ function modify(code: string, found: ImportInfo[], pkg: string, options: ModifyO
 function outline(file: SourceFile): Layout {
     let boundary = file.text.length,
         declarations: Layout['declarations'] = [],
-        leading = 0,
-        opening = true;
+        first = 0,
+        opening = true,
+        start = head(file.text);
 
-    for (let i = 0, n = file.statements.length; i < n; i++) {
+    for (let n = file.statements.length; first < n; first++) {
+        let statement = file.statements[first];
+
+        if (!isExpressionStatement(statement) || !isStringLiteral(statement.expression)) {
+            break;
+        }
+
+        start = statement.end;
+    }
+
+    if (first > 0 && EMPTY_LINE.test(file.text.slice(start, start + 256))) {
+        start = lineEnd(file.text, start);
+    }
+
+    let leading = start;
+
+    for (let i = first, n = file.statements.length; i < n; i++) {
         let statement = file.statements[i];
 
         if (!isImportDeclaration(statement)) {
@@ -387,7 +453,7 @@ function outline(file: SourceFile): Layout {
         });
     }
 
-    return { boundary, declarations, leading };
+    return { boundary, declarations, head: start, leading };
 }
 
 function replaceReverse(code: string, replacements: Replacement[]): string {
@@ -641,7 +707,7 @@ function shift(layout: Layout, edits: Replacement[]): Layout | null {
         });
     }
 
-    return { boundary, declarations, leading: layout.leading };
+    return { boundary, declarations, head: layout.head, leading: layout.leading };
 }
 
 
