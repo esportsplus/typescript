@@ -14,6 +14,28 @@ type Gap = {
 const TEST_FILE = /(?:^|[\\/])(?:__tests__|tests?)[\\/]|\.(?:spec|test)\.[cm]?[jt]sx?$/;
 
 
+// The initializer of the module-level binding `name`, or null
+function binding(program: ESTree.Program, name: string): ESTree.Expression | null {
+    for (let i = 0, n = program.body.length; i < n; i++) {
+        let statement = program.body[i],
+            target = statement.type === 'ExportNamedDeclaration' && statement.declaration ? statement.declaration : statement;
+
+        if (target.type !== 'VariableDeclaration') {
+            continue;
+        }
+
+        for (let j = 0, m = target.declarations.length; j < m; j++) {
+            let declarator = target.declarations[j];
+
+            if (declarator.id.type === 'Identifier' && declarator.id.name === name) {
+                return declarator.init;
+            }
+        }
+    }
+
+    return null;
+}
+
 function declarationNames(node: ESTree.Node, names: Set<string>): void {
     switch (node.type) {
         case 'VariableDeclaration':
@@ -40,11 +62,42 @@ function declarationNames(node: ESTree.Node, names: Set<string>): void {
     }
 }
 
-function defaultNames(declaration: ESTree.Node, names: Set<string>): void {
+function defaultNames(program: ESTree.Program, declaration: ESTree.Node, names: Set<string>): void {
     let value = unwrap(declaration);
 
     if (value.type === 'Identifier') {
         names.add(value.name);
+
+        let init = binding(program, value.name);
+
+        if (init !== null) {
+            memberNames(init, names);
+        }
+    }
+    else if (value.type === 'CallExpression' || value.type === 'ObjectExpression') {
+        memberNames(value, names);
+    }
+    else {
+        declarationNames(value, names);
+    }
+}
+
+function isFunction(node: ESTree.Node): node is FunctionNode {
+    return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression';
+}
+
+// Identifiers an object literal exposes as property values, also when the object is passed to a
+// call (`shared({ a })`) or returned by an expression-bodied arrow passed to one (`shared(() => ({ a }))`)
+function memberNames(node: ESTree.Node, names: Set<string>): void {
+    let value = unwrap(node);
+
+    if (value.type === 'ArrowFunctionExpression' && value.body.type !== 'BlockStatement') {
+        memberNames(value.body, names);
+    }
+    else if (value.type === 'CallExpression') {
+        for (let i = 0, n = value.arguments.length; i < n; i++) {
+            memberNames(value.arguments[i], names);
+        }
     }
     else if (value.type === 'ObjectExpression') {
         for (let i = 0, n = value.properties.length; i < n; i++) {
@@ -55,13 +108,6 @@ function defaultNames(declaration: ESTree.Node, names: Set<string>): void {
             }
         }
     }
-    else {
-        declarationNames(value, names);
-    }
-}
-
-function isFunction(node: ESTree.Node): node is FunctionNode {
-    return node.type === 'ArrowFunctionExpression' || node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression';
 }
 
 function specifierNames(node: ESTree.ExportNamedDeclaration, names: Set<string>): void {
@@ -100,7 +146,8 @@ const enclosingFunction = (node: ESTree.Node): FunctionNode | null => {
 };
 
 // Names a module exports: inline `export` declarations, `export { a }`, `export default a` and the
-// shorthand members of `export default { a, b }`
+// members of a default-exported object (`export default { a }`, `export default shared({ a })`, or
+// `let s = shared(() => ({ a })); export default s`)
 const exportedNames = (program: ESTree.Program): Set<string> => {
     let names = new Set<string>();
 
@@ -116,7 +163,7 @@ const exportedNames = (program: ESTree.Program): Set<string> => {
             }
         }
         else if (statement.type === 'ExportDefaultDeclaration') {
-            defaultNames(statement.declaration, names);
+            defaultNames(program, statement.declaration, names);
         }
         else if (statement.type === 'TSExportAssignment' && statement.expression.type === 'Identifier') {
             names.add(statement.expression.name);
