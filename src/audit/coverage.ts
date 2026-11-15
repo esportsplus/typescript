@@ -25,8 +25,9 @@ type Unit = {
 };
 
 
-// Keeps a zero-duration test from dividing its gain by zero
-const BASE_COST = 1;
+// Durations below this many ms are timer and scheduling noise, so they cost the same and the cover
+// keeps the same test on every run; also keeps a zero-duration test from dividing its gain by zero
+const NOISE = 10;
 
 
 function byExtent(a: { end: number; start: number }, b: { end: number; start: number }): number {
@@ -56,11 +57,12 @@ function covered(tests: ReadonlyArray<Measured>, universe: Map<string, Unit[]>):
 
 // Lazy greedy weighted set cover: a candidate's gain only shrinks as others are kept, so a stale
 // gain is an upper bound and only the best candidate needs recounting
-function cover(sets: ReadonlyArray<Uint32Array>, costs: ReadonlyArray<number>, size: number): boolean[] {
+function cover(sets: ReadonlyArray<Uint32Array>, costs: ReadonlyArray<number>, ids: ReadonlyArray<string>, size: number): boolean[] {
     let done = new Uint8Array(size),
         keep = sets.map(() => false),
         queue: Candidate[] = sets.map((set, index) => ({ gain: set.length, index })),
-        rank = (a: Candidate, b: Candidate): number => (a.gain / costs[a.index]!) - (b.gain / costs[b.index]!) || (b.index - a.index);
+        rank = (a: Candidate, b: Candidate): number =>
+            (a.gain / costs[a.index]!) - (b.gain / costs[b.index]!) || ids[b.index]!.localeCompare(ids[a.index]!);
 
     queue.sort(rank);
 
@@ -221,7 +223,7 @@ const contributions = (tests: ReadonlyArray<Measured>): { contributions: Map<str
         }
     }
 
-    let keep = cover(sets, tests.map((test) => test.duration + BASE_COST), size);
+    let keep = cover(sets, tests.map((test) => Math.max(test.duration, NOISE)), tests.map((test) => test.id), size);
 
     for (let i = 0, n = tests.length; i < n; i++) {
         let set = sets[i]!,
