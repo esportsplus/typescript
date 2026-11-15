@@ -92,6 +92,22 @@ describe('guard/kernel/cache', () => {
         expect(run).toHaveBeenCalledTimes(3);
     });
 
+    it('returns the fresh findings when the entry cannot be written', () => {
+        let directory = path.join(root, 'node_modules/.cache/@esportsplus/typescript/guard'),
+            rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
+                throw Object.assign(new Error('EBUSY: resource busy or locked'), { code: 'EBUSY' });
+            }),
+            run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [] }));
+
+        try {
+            expect(cache.findings(config, files, run)).toEqual([FINDING]);
+            expect(fs.readdirSync(directory).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+        }
+        finally {
+            rename.mockRestore();
+        }
+    });
+
     it('keeps one entry per tsconfig', () => {
         let run = vi.fn(() => ({ diagnostics: [], inputs: [] })),
             other = { ...config, tsconfigPath: path.join(root, 'tsconfig.build.json') };

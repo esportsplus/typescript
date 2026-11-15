@@ -124,9 +124,20 @@ const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () =
         inputs = [...result.inputs],
         temporary = `${file}.${process.pid}.tmp`;
 
-    fs.mkdirSync(root, { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify({ diagnostics, inputs, key, read: digest(inputs) } satisfies Entry));
-    fs.renameSync(temporary, file);
+    // A write another process holds the entry against (EPERM/EBUSY on Windows) only loses the reuse
+    try {
+        fs.mkdirSync(root, { recursive: true });
+        fs.writeFileSync(temporary, JSON.stringify({ diagnostics, inputs, key, read: digest(inputs) } satisfies Entry));
+        fs.renameSync(temporary, file);
+    }
+    catch {
+        try {
+            fs.rmSync(temporary, { force: true });
+        }
+        catch {
+            // the stray temporary is harmless; the next run writes its own
+        }
+    }
 
     return diagnostics;
 };
