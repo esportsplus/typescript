@@ -21,6 +21,8 @@ type Entry = {
     contents: Overlay;
     current: Generation;
     disk: Map<string, Disk>;
+    // Set by dispose(): a task queued behind it reopens the project rather than reviving this one
+    disposed: boolean;
     // Settles once the update or membership check before it has; each waits for the last
     lock: Promise<void>;
     // The config's file list as of the last membership miss; null until needed, or after invalidate()
@@ -219,6 +221,7 @@ async function createEntry(configFileName: string): Promise<Entry> {
         contents,
         current,
         disk: new Map(),
+        disposed: false,
         lock: Promise.resolve(),
         members: null,
         outside: new Set(),
@@ -502,6 +505,10 @@ const contains = async (configFileName: string, fileName: string, content?: stri
     }
 
     return exclusive(entry, async () => {
+        if (entry.disposed) {
+            return contains(configFileName, fileName, content);
+        }
+
         if (entry.seen.has(path) || entry.members?.has(id)) {
             return true;
         }
@@ -594,15 +601,19 @@ const dispose = async (root?: string): Promise<void> => {
             return;
         }
 
-        entry.current.server.retired = true;
+        // An update in flight would otherwise advance or relaunch a project already retired
+        await exclusive(entry, async () => {
+            entry.disposed = true;
+            entry.current.server.retired = true;
 
-        if (entry.current.readers === 0) {
-            entry.current.retired = true;
-            await drop(entry.current);
-        }
-        else {
-            retire(entry.current);
-        }
+            if (entry.current.readers === 0) {
+                entry.current.retired = true;
+                await drop(entry.current);
+            }
+            else {
+                retire(entry.current);
+            }
+        });
     }));
 };
 
@@ -717,6 +728,10 @@ const updateMany = async (configFileName: string, updates: Map<string, string>):
     let entry = await getEntry(configFileName);
 
     return exclusive(entry, async () => {
+        if (entry.disposed) {
+            return updateMany(configFileName, updates);
+        }
+
         let ids: string[] = [],
             routed = entry.virtual,
             waiting = staged.get(entry.configFileName);
