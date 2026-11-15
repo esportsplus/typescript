@@ -205,6 +205,8 @@ type CallGraph  = {
     readonly reachedFunctions: () => ReadonlyArray<FunctionInfo>;
     // App-function callees of `fn` (call-graph edges; excludes overlay leaves).
     readonly calleesOf: (fn: FunctionInfo) => ReadonlyArray<FunctionInfo>;
+    // Callees plus reached function-valued arguments: every summary `fn`'s transfer may read.
+    readonly dependenciesOf: (fn: FunctionInfo) => ReadonlyArray<FunctionInfo>;
     // Structural resolution of one call site (targets, function args, overlay).
     readonly resolveCall: (
         call: ts.CallExpression | ts.NewExpression,

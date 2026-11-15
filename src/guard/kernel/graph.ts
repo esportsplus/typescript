@@ -39,7 +39,8 @@ const buildCallGraph = (
             string,
             ReadonlyArray<ts.CallExpression | ts.NewExpression>
         >(),
-        calleesCache = new Map<string, ReadonlyArray<FunctionInfo>>();
+        calleesCache = new Map<string, ReadonlyArray<FunctionInfo>>(),
+        dependenciesCache = new Map<string, ReadonlyArray<FunctionInfo>>();
 
     // --- interning ----------------------------------------------------------
 
@@ -474,8 +475,32 @@ const buildCallGraph = (
         return out;
     }
 
+    function dependenciesOf(fn: FunctionInfo): ReadonlyArray<FunctionInfo> {
+        let cached = dependenciesCache.get(fn.id);
+        if (cached) {
+            return cached;
+        }
+
+        let out = [...calleesOf(fn)],
+            seen = new Set(out.map((callee) => callee.id));
+        for (let call of callsIn(fn)) {
+            for (let infos of getCore(call).functionArgs().values()) {
+                for (let info of infos) {
+                    if (reached.has(info.node) && !seen.has(info.id)) {
+                        seen.add(info.id);
+                        out.push(info);
+                    }
+                }
+            }
+        }
+
+        dependenciesCache.set(fn.id, out);
+        return out;
+    }
+
     return {
         calleesOf,
+        dependenciesOf,
         reachedFunctions() {
             return reachedList;
         },
