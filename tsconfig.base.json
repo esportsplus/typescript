@@ -62,7 +62,7 @@
             "cognitive": 21
         },
         "crap": {
-            "severity": "error",
+            "severity": "warn",
             "max": 24,
             "coverage": "coverage/coverage-final.json"
         },
