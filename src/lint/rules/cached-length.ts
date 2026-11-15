@@ -18,7 +18,8 @@ const meta = {
     },
     fixable: 'code',
     messages: {
-        cache: 'Cache `{{object}}.length` in the loop header (`let i = 0, n = {{object}}.length; i < n`)'
+        cache: 'Cache `{{object}}.length` in the loop header (`{{name}} = {{object}}.length`) and compare against `{{name}}`',
+        taken: 'Cache `{{object}}.length` in the loop header under a free name (`n` and `m` are taken)'
     },
     schema: [],
     type: 'suggestion'
@@ -134,17 +135,26 @@ const create = (context: Context): Visitor => {
 
             loops.pop();
 
-            let init = loop.init,
-                name = loop.unsafe ? null : free(sourceCode.getScope(node), sourceCode.getText(node));
+            // An unsafe loop may legitimately see the length change, so it is left alone
+            let init = loop.init;
+
+            if (loop.unsafe || init === null) {
+                return;
+            }
+
+            let name = free(sourceCode.getScope(node), sourceCode.getText(node));
+
+            if (name === null) {
+                context.report({ data: { object: loop.object }, messageId: 'taken', node: loop.test });
+                return;
+            }
 
             context.report({
-                data: { object: loop.object },
-                fix: name === null || init === null
-                    ? undefined
-                    : (fixer) => [
-                        fixer.insertTextAfter(init.declarations[init.declarations.length - 1], `, ${name} = ${loop.object}.length`),
-                        fixer.replaceText(loop.test.right, name)
-                    ],
+                data: { name, object: loop.object },
+                fix: (fixer) => [
+                    fixer.insertTextAfter(init.declarations[init.declarations.length - 1], `, ${name} = ${loop.object}.length`),
+                    fixer.replaceText(loop.test.right, name)
+                ],
                 messageId: 'cache',
                 node: loop.test
             });
