@@ -3,11 +3,11 @@ import { type Checker, SymbolFlags } from 'typescript/async';
 import type { Identifier, Node, SourceFile } from 'typescript/ast';
 import { SyntaxKind } from 'typescript/ast';
 import { isIdentifier, isImportClause, isImportSpecifier, isNamespaceImport } from 'typescript/ast/is';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import imports from '~/compiler/imports';
 import languageService from '~/compiler/language-service';
-import path from 'path';
 
 
 const root = process.cwd().replace(/\\/g, '/');
@@ -259,7 +259,8 @@ describe('imports.includes', () => {
     });
 
     it('matches a linked install by its package.json name, with no node_modules segment in the path', async () => {
-        let directory = fs.mkdtempSync(path.join(root, 'test/.imports-linked-')).replace(/\\/g, '/');
+        let { cleanup, dir } = scratch('imports-linked-'),
+            directory = dir.replace(/\\/g, '/');
 
         try {
             fs.writeFileSync(directory + '/package.json', JSON.stringify({ name: 'my-linked-pkg' }));
@@ -276,12 +277,13 @@ describe('imports.includes', () => {
             expect(await imports.includes(checker, node!, 'other-pkg')).toBe(false);
         }
         finally {
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         }
     });
 
     it('never attributes a declaration in the analyzed file to the package, even inside its repository', async () => {
-        let directory = fs.mkdtempSync(path.join(root, 'test/.imports-self-')).replace(/\\/g, '/');
+        let { cleanup, dir } = scratch('imports-self-'),
+            directory = dir.replace(/\\/g, '/');
 
         try {
             fs.writeFileSync(directory + '/package.json', JSON.stringify({ name: 'my-own-pkg' }));
@@ -296,7 +298,7 @@ describe('imports.includes', () => {
             expect(await imports.includes(checker, node!, 'my-own-pkg', 'html')).toBe(false);
         }
         finally {
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         }
     });
 

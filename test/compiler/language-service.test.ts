@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import { API, Program, Snapshot } from 'typescript/async';
 import { SyntaxKind } from 'typescript/ast';
 import { isImportDeclaration } from 'typescript/ast/is';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import path from 'path';
@@ -11,6 +12,13 @@ import languageService from '~/compiler/language-service';
 const root = process.cwd().replace(/\\/g, '/');
 
 const config = root + '/tsconfig.json';
+
+
+function create(prefix: string): { cleanup: () => void; directory: string } {
+    let { cleanup, dir } = scratch(prefix);
+
+    return { cleanup, directory: dir.replace(/\\/g, '/') };
+}
 
 
 afterAll(async () => {
@@ -87,11 +95,12 @@ describe('language-service', () => {
     });
 
     describe('contains', () => {
-        let directory: string,
+        let cleanup: () => void,
+            directory: string,
             project: string;
 
         beforeEach(() => {
-            directory = fs.mkdtempSync(path.join(root, 'test/.language-service-contains-')).replace(/\\/g, '/');
+            ({ cleanup, directory } = create('language-service-contains-'));
             project = directory + '/tsconfig.json';
             fs.mkdirSync(directory + '/src');
             fs.writeFileSync(project, JSON.stringify({ compilerOptions: { noLib: true, types: [] }, include: ['src'] }));
@@ -100,7 +109,7 @@ describe('language-service', () => {
 
         afterEach(async () => {
             await languageService.dispose();
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         });
 
         it('includes a project source file', async () => {
@@ -262,11 +271,12 @@ describe('language-service', () => {
     });
 
     describe('membership and disk text', () => {
-        let directory: string,
+        let cleanup: () => void,
+            directory: string,
             project: string;
 
         beforeEach(() => {
-            directory = fs.mkdtempSync(path.join(root, 'test/.language-service-members-')).replace(/\\/g, '/');
+            ({ cleanup, directory } = create('language-service-members-'));
             project = directory + '/tsconfig.json';
             fs.mkdirSync(directory + '/src');
             fs.writeFileSync(project, JSON.stringify({ compilerOptions: { noLib: true, types: [] }, include: ['src'] }));
@@ -275,7 +285,7 @@ describe('language-service', () => {
 
         afterEach(async () => {
             await languageService.dispose();
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         });
 
         it('admits a file created after the file list was read, and still rejects outsiders', async () => {
@@ -303,11 +313,12 @@ describe('language-service', () => {
     });
 
     describe('overlay-only files', () => {
-        let directory: string,
+        let cleanup: () => void,
+            directory: string,
             project: string;
 
         beforeEach(() => {
-            directory = fs.mkdtempSync(path.join(root, 'test/.language-service-virtual-')).replace(/\\/g, '/');
+            ({ cleanup, directory } = create('language-service-virtual-'));
             project = directory + '/tsconfig.json';
             fs.mkdirSync(directory + '/lib');
             fs.mkdirSync(directory + '/src');
@@ -317,7 +328,7 @@ describe('language-service', () => {
 
         afterEach(async () => {
             await languageService.dispose();
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         });
 
         it('resolves an import of a file that exists only in the overlay', async () => {
@@ -471,12 +482,13 @@ describe('language-service', () => {
     });
 
     describe('process lifetime', () => {
-        let directory: string,
+        let cleanup: () => void,
+            directory: string,
             file: string,
             project: string;
 
         beforeEach(() => {
-            directory = fs.mkdtempSync(path.join(root, 'test/.language-service-lifetime-')).replace(/\\/g, '/');
+            ({ cleanup, directory } = create('language-service-lifetime-'));
             file = directory + '/src/entry.ts';
             project = directory + '/tsconfig.json';
             fs.mkdirSync(directory + '/src');
@@ -487,7 +499,7 @@ describe('language-service', () => {
         afterEach(async () => {
             vi.restoreAllMocks();
             await languageService.dispose();
-            fs.rmSync(directory, { force: true, recursive: true });
+            cleanup();
         });
 
         it('lets an update in flight finish before dispose() closes its process', async () => {

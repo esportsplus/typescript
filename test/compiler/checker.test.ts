@@ -2,11 +2,11 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { isIdentifier } from 'typescript/ast/is';
 import type { Node } from 'typescript/ast';
 import type { API, Checker, Program, Project, Type } from 'typescript/async';
+import { scratch } from '../scratch';
 
 import checker from '~/compiler/checker';
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
-import path from 'path';
 
 
 // Test doubles stand in for a checker, so the wrapper is seen through their own loose type
@@ -373,11 +373,12 @@ describe('compiler/checker type-keyed queries', () => {
 
 // Round-trips counted against a real tsgo program: every call reaching the checker under the cache
 describe('compiler/checker round-trips', () => {
-    let fixture = fs.mkdtempSync(path.join(process.cwd(), 'test/.checker-')).replace(/\\/g, '/');
+    let { cleanup, dir } = scratch('checker-'),
+        fixture = dir.replace(/\\/g, '/');
 
     afterAll(async () => {
         await languageService.dispose();
-        fs.rmSync(fixture, { force: true, recursive: true });
+        cleanup();
     });
 
     it('sends each distinct type-keyed question once per program', async () => {

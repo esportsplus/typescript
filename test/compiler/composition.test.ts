@@ -5,6 +5,7 @@ import {
     isTemplateExpression, isVariableDeclaration
 } from 'typescript/ast/is';
 import type { Plugin, ReplacementIntent } from '~/compiler/types';
+import { scratch } from '../scratch';
 
 import coordinator from '~/compiler/coordinator';
 import fs from 'fs';
@@ -57,7 +58,8 @@ const STAGED = [
 ].join('\n');
 
 
-let fixture: string;
+let cleanup: () => void,
+    fixture: string;
 
 
 function walk(node: Node, visit: (node: Node) => void): void {
@@ -191,7 +193,10 @@ function template(): Plugin {
 
 
 beforeAll(async () => {
-    fixture = fs.mkdtempSync(path.join(process.cwd(), 'test/.composition-')).replace(/\\/g, '/');
+    let dir: string;
+
+    ({ cleanup, dir } = scratch('composition-'));
+    fixture = dir.replace(/\\/g, '/');
 
     for (let [name, code] of Object.entries(FILES)) {
         fs.mkdirSync(path.dirname(path.join(fixture, name)), { recursive: true });
@@ -208,7 +213,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await languageService.dispose();
-    fs.rmSync(fixture, { force: true, recursive: true });
+    cleanup();
 });
 
 

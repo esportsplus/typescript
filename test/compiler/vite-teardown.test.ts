@@ -4,14 +4,15 @@ import type { Node } from 'typescript/ast';
 import type { Plugin } from '~/compiler/types';
 import { build, createServer } from 'vite';
 import { children } from '../processes';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
-import path from 'path';
 import vite from '~/compiler/plugins/vite';
 
 
-let directory = fs.mkdtempSync(path.join(process.cwd(), 'test/.vite-teardown-')).replace(/\\/g, '/'),
+let { cleanup, dir } = scratch('vite-teardown-'),
+    directory = dir.replace(/\\/g, '/'),
     entry = directory + '/src/app.ts';
 
 
@@ -59,7 +60,7 @@ fs.writeFileSync(entry, 'start();\ndeclare function start(): number;\nexport con
 
 afterAll(async () => {
     await languageService.dispose();
-    fs.rmSync(directory, { force: true, recursive: true });
+    cleanup();
 });
 
 afterEach(() => {

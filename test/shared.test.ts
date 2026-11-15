@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { pathToFileURL } from 'url';
+import { scratch } from './scratch';
 
 import fs from 'fs';
 import path from 'path';
@@ -7,7 +8,7 @@ import path from 'path';
 
 // Two copies of the built package, as linked installs and worktrees load them
 let build = path.join(process.cwd(), 'build'),
-    directory = fs.mkdtempSync(path.join(process.cwd(), 'test/.shared-')),
+    { cleanup, dir: directory } = scratch('shared-', true),
     version = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string }).version;
 
 
@@ -28,7 +29,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-    fs.rmSync(directory, { force: true, recursive: true });
+    cleanup();
 });
 
 

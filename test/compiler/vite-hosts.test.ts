@@ -3,10 +3,10 @@ import { isNumericLiteral, isVariableDeclaration } from 'typescript/ast/is';
 import type { Node } from 'typescript/ast';
 import type { Program } from 'typescript/async';
 import type { Plugin } from '~/compiler/types';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
-import path from 'path';
 import vite from '~/compiler/plugins/vite';
 
 
@@ -18,7 +18,8 @@ type Log = { id: string; loc?: { column: number; file: string; line: number }; m
 const CODE = 'export const x = 1 + 2;\n';
 
 
-let directory = fs.mkdtempSync(path.join(process.cwd(), 'test/.vite-hosts-')).replace(/\\/g, '/'),
+let { cleanup, dir } = scratch('vite-hosts-'),
+    directory = dir.replace(/\\/g, '/'),
     file = directory + '/src/app.ts',
     seen: Program[] = [],
     warned: Log[] = [];
@@ -142,7 +143,7 @@ beforeAll(async () => {
 afterAll(async () => {
     delete process.env.ESPORTSPLUS_TRANSFORM_CACHE;
     await languageService.dispose();
-    fs.rmSync(directory, { force: true, recursive: true });
+    cleanup();
 });
 
 afterEach(async () => {

@@ -4,6 +4,7 @@ import { SyntaxKind } from 'typescript/ast';
 import { isBindingElement } from 'typescript/ast/is';
 import type { Checker, Program, Symbol } from 'typescript/async';
 import { SymbolFlags } from 'typescript/async';
+import { scratch } from '../scratch';
 
 import fs from 'fs';
 import languageService from '~/compiler/language-service';
@@ -144,6 +145,7 @@ const FILES: Record<string, string> = {
 
 
 let checker: Checker,
+    cleanup: () => void,
     fixture: string,
     program: Program;
 
@@ -200,7 +202,10 @@ async function uses(file: string, name: string): Promise<string[]> {
 
 
 beforeAll(async () => {
-    fixture = fs.mkdtempSync(path.join(process.cwd(), 'test/.references-')).replace(/\\/g, '/');
+    let dir: string;
+
+    ({ cleanup, dir } = scratch('references-'));
+    fixture = dir.replace(/\\/g, '/');
 
     for (let [name, code] of Object.entries(FILES)) {
         fs.mkdirSync(path.dirname(path.join(fixture, name)), { recursive: true });
@@ -217,7 +222,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await languageService.dispose();
-    fs.rmSync(fixture, { force: true, recursive: true });
+    cleanup();
 });
 
 
