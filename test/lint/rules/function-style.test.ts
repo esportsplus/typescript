@@ -96,16 +96,40 @@ tester.run('function-style', rule, {
             output: null
         },
         {
-            code: 'let value = early();\nfunction early() { return 1; }\nexport { early, value };',
+            code: "import { build } from 'b';\nconst DEFAULT = build();\nexport function make() { return 1; }",
             errors: 1,
-            name: 'does not fix a function called before its declaration',
+            name: 'does not fix a function after a load-time call that might reach it',
             output: null
         },
         {
+            code: 'const CACHE = new Map();\nexport function make() { return CACHE; }',
+            errors: 1,
+            name: 'fixes a function after a load-time call to a global',
+            output: 'const CACHE = new Map();\nexport const make = () => { return CACHE; };'
+        },
+        {
             code: 'export default function () {}',
-            errors: [{ message: "Exported function 'default' must be a `const` arrow" }],
+            errors: [{ message: 'Default-exported function must be a `const` arrow: `const x = () => ...; export default x`' }],
             name: 'reports an anonymous default export',
             output: null
+        },
+        {
+            code: 'export default function make() {}',
+            errors: [{ message: 'Default-exported function must be a `const` arrow: `const make = () => ...; export default make`' }],
+            name: 'reports a named default export',
+            output: null
+        },
+        {
+            code: 'function contains() {}\n\n\nexport default shared({ contains });',
+            errors: [{ message: "Exported function 'contains' must be a `const` arrow" }],
+            name: 'treats a member of a default-exported call argument as exported',
+            output: 'const contains = () => {};\n\n\nexport default shared({ contains });'
+        },
+        {
+            code: "function contains() {}\nlet service = shared('service', () => ({ contains }));\n\n\nexport default service;",
+            errors: [{ message: "Exported function 'contains' must be a `const` arrow" }],
+            name: 'treats a member exposed through a default-exported binding as exported',
+            output: "const contains = () => {};\nlet service = shared('service', () => ({ contains }));\n\n\nexport default service;"
         }
     ],
     valid: [
@@ -115,6 +139,14 @@ tester.run('function-style', rule, {
         'const VALUE = 1;',
         'function outer() { const inner = () => 1; return inner; }',
         'declare function ambient(): void;',
-        'export const arrow = () => this;\nlet x = arguments;'
+        'export const arrow = () => this;\nlet x = arguments;',
+        // Read during module load before the declaration: hoisting is required
+        'let value = early();\nfunction early() { return 1; }\nexport { early, value };',
+        'const DEFAULT = make();\nexport function make() { return 1; }',
+        'const DEFAULT = build();\nfunction build() { return make(); }\nexport function make() { return 1; }',
+        // A reassigned `let` cannot become a `function` declaration
+        'let log = () => {};\nlog = console.log;',
+        "const contains = () => 1;\nlet service = shared('service', () => ({ contains }));\nexport default service;",
+        'const contains = () => 1;\nexport default { other: contains };'
     ]
 });
