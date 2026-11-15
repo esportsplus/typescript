@@ -207,29 +207,34 @@ async function createEntry(configFileName: string): Promise<Entry> {
         root = path.dirname(configFileName),
         current = await launch(root, configFileName, overlayFileSystem(contents, false));
 
-    for (let diagnostic of await current.project.program.getConfigFileParsingDiagnostics()) {
-        if (diagnostic.category === DiagnosticCategory.Error) {
-            current.server.retired = true;
-            retire(current);
-
-            throw new Error(`${PACKAGE_NAME}: error parsing tsconfig.json ${diagnostic.text}`);
+    try {
+        for (let diagnostic of await current.project.program.getConfigFileParsingDiagnostics()) {
+            if (diagnostic.category === DiagnosticCategory.Error) {
+                throw new Error(`${PACKAGE_NAME}: error parsing tsconfig.json ${diagnostic.text}`);
+            }
         }
-    }
 
-    return {
-        configFileName,
-        contents,
-        current,
-        disk: new Map(),
-        disposed: false,
-        lock: Promise.resolve(),
-        members: null,
-        outside: new Set(),
-        pending: new Set(),
-        root,
-        seen: await seed(current.project.program),
-        virtual: false
-    };
+        return {
+            configFileName,
+            contents,
+            current,
+            disk: new Map(),
+            disposed: false,
+            lock: Promise.resolve(),
+            members: null,
+            outside: new Set(),
+            pending: new Set(),
+            root,
+            seen: await seed(current.project.program),
+            virtual: false
+        };
+    }
+    catch (error) {
+        current.server.retired = true;
+        retire(current);
+
+        throw error;
+    }
 }
 
 async function createScratch(file: string, content: string): Promise<ScratchEntry> {

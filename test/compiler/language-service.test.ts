@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { API, Snapshot } from 'typescript/async';
+import { API, Program, Snapshot } from 'typescript/async';
 import { SyntaxKind } from 'typescript/ast';
 import { isImportDeclaration } from 'typescript/ast/is';
 
@@ -561,6 +561,17 @@ describe('language-service', () => {
 
             expect(create.mock.contexts).toHaveLength(1);
             expect(close.mock.contexts).toContain(create.mock.contexts[0]);
+        });
+
+        it('closes a project process whose file list fails to load', async () => {
+            let close = vi.spyOn(API.prototype, 'close'),
+                create = vi.spyOn(API.prototype, 'createSnapshot');
+
+            vi.spyOn(Program.prototype, 'getSourceFileNames').mockRejectedValueOnce(new Error('seed failed'));
+
+            await expect(languageService.update(project, file, 'export const value = 2;')).rejects.toThrow('seed failed');
+            expect(create.mock.contexts).toHaveLength(1);
+            await vi.waitFor(() => expect(close.mock.contexts).toContain(create.mock.contexts[0]));
         });
     });
 });
