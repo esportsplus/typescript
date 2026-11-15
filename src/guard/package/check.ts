@@ -50,6 +50,15 @@ function dependencies(data: Readonly<Record<string, unknown>>, maxDependencies: 
     }];
 }
 
+function diagnose(manifest: Manifest, { keys, message }: Finding): Diagnostic {
+    return {
+        channel: 'package',
+        location: manifest.locate(...keys),
+        message,
+        related: [],
+    };
+}
+
 // Each object entry of the map (or the map itself, when its keys are conditions) names its types and its runtime file
 function exports(data: Readonly<Record<string, unknown>>): Finding[] {
     let map = data['exports'];
@@ -113,14 +122,6 @@ const check = (projectRoot: string, options: unknown): Checked => {
 
     return { diagnostics: findings.map((finding) => diagnose(manifest, finding)), inputs: [manifest.file] };
 };
-
-
-const diagnose = (manifest: Manifest, { keys, message }: Finding): Diagnostic => ({
-    channel: 'package',
-    location: manifest.locate(...keys),
-    message,
-    related: [],
-});
 
 
 export default { check };

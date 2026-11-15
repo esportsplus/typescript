@@ -427,7 +427,7 @@ const isPlugin = (value: unknown): value is Plugin => {
 
 // The project's resolved options with the layout flags given on the command line applied, as tsc.js
 // applies them
-function layout(tsconfig: string, args: string[]): [ResolvedOptions, string[]] {
+const layout = (tsconfig: string, args: string[]): [ResolvedOptions, string[]] => {
     let api = new API({ cwd: process.cwd() });
 
     try {
@@ -456,7 +456,7 @@ function layout(tsconfig: string, args: string[]): [ResolvedOptions, string[]] {
     finally {
         api.close();
     }
-}
+};
 
 // The mirror only needs untransformed sources readable at their mirrored path: a hard link shares
 // the file without copying it; a file system without hard links gets a copy

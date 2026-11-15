@@ -49,7 +49,7 @@ const refsSym = (env: Env, expr: ts.Expression, sym: ts.Symbol): boolean => {
 
 // The identifiers `refsSym` is asked about, resolved per file in one batch to save a tsgo
 // round-trip per identifier; the memoized checker then answers the walks.
-function prefetchOperands(checker: ts.TypeChecker, sf: ts.SourceFile): void {
+const prefetchOperands = (checker: ts.TypeChecker, sf: ts.SourceFile): void => {
     let out: ts.Node[] = [],
         add = (expr: ts.Expression | undefined): void => {
             if (!expr) {
@@ -90,7 +90,7 @@ function prefetchOperands(checker: ts.TypeChecker, sf: ts.SourceFile): void {
     if (out.length > 0) {
         checker.getSymbolAtLocation(out);
     }
-}
+};
 
 // The handle carried inside an object literal or other argument (`this.pending.set(id, { timer })`),
 // which the identifier-only `refsSym` cannot see.

@@ -17,11 +17,11 @@ const FREE_RELEASERS = new Set(['clearImmediate', 'clearInterval', 'clearTimeout
 const OPAQUE_METHODS = new Set(['add', 'append', 'enqueue', 'push', 'set', 'unshift']);
 
 
-function isDischargeCall(
+const isDischargeCall = (
     expr: ts.Node,
     acq: Acquire | undefined,
     refs: (expr: ts.Expression) => boolean,
-): boolean {
+): boolean => {
     if (!ts.isCallExpression(expr)) {
         return false;
     }
@@ -63,7 +63,7 @@ function isDischargeCall(
     }
 
     return false;
-}
+};
 
 
 function isDischargeOf(env: Env, expr: ts.Node, sym: ts.Symbol, acq: Acquire | undefined): boolean {
