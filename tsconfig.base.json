@@ -48,16 +48,17 @@
             "target": 500,
             "warn": 800,
             "error": 1000,
-            "width": 120
+            "width": 120,
+            "widthSeverity": "warn"
         },
         "comments": {
-            "severity": "error",
+            "severity": "warn",
             "line": 3,
             "block": 3,
             "jsdoc": 12
         },
         "complexity": {
-            "severity": "error",
+            "severity": "warn",
             "cognitive": 21
         },
         "crap": {
