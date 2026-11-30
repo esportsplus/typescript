@@ -10,7 +10,7 @@ on:
         default: false
       patch-keywords:
         type: string
-        default: fix,chore
+        default: fix,chore,perf
       should-default-to-patch:
         type: boolean
         default: false
@@ -31,7 +31,7 @@ jobs:
       - uses: jpb06/bump-package@17ebfe09aceb4f746cc3dc23e82faa4a63284845 # reviewed latest
         with:
           minor-keywords: feat,minor,refactor
-          patch-keywords: ${{ inputs.patch-keywords || 'fix,chore' }}
+          patch-keywords: ${{ inputs.patch-keywords || 'fix,chore,perf' }}
           should-default-to-patch: ${{ inputs.should-default-to-patch || false }}
       - name: Record release revision
         if: inputs.release-revision
