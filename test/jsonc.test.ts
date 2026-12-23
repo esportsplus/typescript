@@ -4,7 +4,7 @@ import { stripJsonc } from '../src/jsonc';
 it.each([
     ['{"a": [1, /* comment */ ],}', { a: [1] }],
     ['{"a": 1, // comment\r\n}', { a: 1 }],
-    ['{"a": ",} // /*", "b": "escaped\\\"quote",}', { a: ',} // /*', b: 'escaped"quote' }],
+    ['{"a": ",} // /*", "b": "escaped\\"quote",}', { a: ',} // /*', b: 'escaped"quote' }],
     ['[1, /* comment */ 2,\n]', [1, 2]],
     ['{"nested": {"a": [],}, "b": true}', { b: true, nested: { a: [] } }],
 ])('parses comments and trailing commas: %s', (input, expected) => {

@@ -10,6 +10,7 @@ import location from '../kernel/location';
 import manifests from '../package/manifest';
 import modules from './modules';
 import path from 'path';
+import stylesheets from './stylesheets';
 
 
 type Checked = {
@@ -174,7 +175,19 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
         diagnostics.push(...exported(module, used.get(file), ignore, path.posix.relative(root, file)));
     }
 
-    for (let [field, name] of entries.unused(manifest.data, root, graph.specifiers, compilerOptions.types ?? [], entry)) {
+    let sheets: string[] = [],
+        types = compilerOptions.types ?? [],
+        unused = entries.unused(manifest.data, root, graph.specifiers, types, entry);
+
+    // The stylesheets are read only for a package no module uses
+    if (unused.length > 0) {
+        let { inputs, packages } = stylesheets.used(program, manifest.data, root);
+
+        sheets = inputs;
+        unused = entries.unused(manifest.data, root, [...graph.specifiers, ...packages], types, entry);
+    }
+
+    for (let [field, name] of unused) {
         diagnostics.push({
             channel: 'deadcode',
             location: manifest.locate(field, name),
@@ -183,7 +196,7 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
         });
     }
 
-    return { diagnostics, inputs: [manifest.file, ...entry.inputs] };
+    return { diagnostics, inputs: [manifest.file, ...entry.inputs, ...sheets] };
 };
 
 

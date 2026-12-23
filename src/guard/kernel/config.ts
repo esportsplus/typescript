@@ -59,7 +59,6 @@ const VALIDATORS: Readonly<Record<string, Validator>> = {
     'loc.widthSeverity': (value, at) => (value === 'error' || value === 'info' || value === 'warn'
         ? undefined
         : `${at} must be "error", "warn", or "info"`),
-    'package.maxDependencies': nonNegative,
     'styles.zIndex': (value, at) => (Array.isArray(value) && value.length > 0 && value.every((e) => Number.isInteger(e))
         ? undefined
         : `${at} must be a non-empty array of integers`),

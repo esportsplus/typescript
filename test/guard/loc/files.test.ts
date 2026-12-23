@@ -82,7 +82,7 @@ describe('loc — configured thresholds', () => {
 
         expect(diags).toHaveLength(1);
         expect(diags[0]!.severity).toBe('error');
-        expect(diags[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss" and fails the build. Under 300 LOC per file is the target, split this file.');
+        expect(diags[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss". Under 300 LOC per file is the target, split this file.');
     });
 
     it('names the configured target in both messages', () => {
@@ -93,7 +93,7 @@ describe('loc — configured thresholds', () => {
 ` }, target);
 
         expect(soft[0]!.message).toBe('file has 300 LOC; 200 LOC or less per file is the target, 300 LOC is a soft limit for "*.scss" and we recommend refactoring.');
-        expect(hard[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss" and fails the build. 200 LOC or less per file is the target, split this file.');
+        expect(hard[0]!.message).toBe('file has 500 LOC; 500 LOC is the hard limit for "*.scss". 200 LOC or less per file is the target, split this file.');
     });
 
     it('skips an asset that cannot be read', () => {

@@ -101,7 +101,8 @@ const useTmpDir = (prefix: string): () => string => {
     });
 
     afterEach(() => {
-        fs.rmSync(dir, { force: true, recursive: true });
+        // Windows holds a directory until a lint killed inside it has fully exited
+        fs.rmSync(dir, { force: true, maxRetries: 10, recursive: true, retryDelay: 50 });
     });
 
     return () => dir;

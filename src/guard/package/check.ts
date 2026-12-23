@@ -14,13 +14,11 @@ type Finding = {
     message: string;
 };
 
-type Rule = (data: Readonly<Record<string, unknown>>, maxDependencies: number) => Finding[];
+type Rule = (data: Readonly<Record<string, unknown>>) => Finding[];
 
 
 // A command segment that runs the package's `build` script
 const BUILD = /^(?:bun|npm|pnpm|yarn)(?:\s+run)?\s+build$/;
-
-const DEFAULT_MAX_DEPENDENCIES = 1;
 
 const SEGMENTS = /&&|\|\||;/;
 
@@ -32,23 +30,8 @@ const RULES: ReadonlyArray<Rule> = [
         : []),
     scripts,
     exports,
-    dependencies,
 ];
 
-
-function dependencies(data: Readonly<Record<string, unknown>>, maxDependencies: number): Finding[] {
-    let names = manifests.isRecord(data['dependencies']) ? Object.keys(data['dependencies']) : [];
-
-    if (names.length <= maxDependencies) {
-        return [];
-    }
-
-    return [{
-        keys: ['dependencies'],
-        message: `${names.length} runtime dependencies (${names.join(', ')}); at most ${maxDependencies} allowed. `
-            + 'Prefer platform APIs, and move build and test tooling to devDependencies.',
-    }];
-}
 
 function diagnose(manifest: Manifest, { keys, message }: Finding): Diagnostic {
     return {
@@ -92,12 +75,12 @@ function exports(data: Readonly<Record<string, unknown>>): Finding[] {
     return findings;
 }
 
-// With a build, `prepare` (run on install from git and before publish) builds first
+// With a build, `prepare` (run on install from git and before publish) builds first; a private package is neither
 function scripts(data: Readonly<Record<string, unknown>>): Finding[] {
     let scripts = manifests.isRecord(data['scripts']) ? data['scripts'] : {},
         prepare = scripts['prepare'];
 
-    if (typeof scripts['build'] !== 'string') {
+    if (data['private'] === true || typeof scripts['build'] !== 'string') {
         return [];
     }
 
@@ -108,17 +91,16 @@ function scripts(data: Readonly<Record<string, unknown>>): Finding[] {
 
 
 // The project's package.json against the packaging standard; a project without one has nothing to check
-const check = (projectRoot: string, options: unknown): Checked => {
+const check = (projectRoot: string): Checked => {
     let manifest = manifests.load(projectRoot);
 
     if (manifest === undefined) {
         return { diagnostics: [], inputs: [`${projectRoot.replace(/\\/g, '/')}/package.json`] };
     }
 
-    let max = manifests.isRecord(options) && typeof options['maxDependencies'] === 'number' ? options['maxDependencies'] : DEFAULT_MAX_DEPENDENCIES,
-        findings: Finding[] = manifest.invalid === undefined
-            ? RULES.flatMap((rule) => rule(manifest.data, max))
-            : [{ keys: [], message: manifest.invalid }];
+    let findings: Finding[] = manifest.invalid === undefined
+        ? RULES.flatMap((rule) => rule(manifest.data))
+        : [{ keys: [], message: manifest.invalid }];
 
     return { diagnostics: findings.map((finding) => diagnose(manifest, finding)), inputs: [manifest.file] };
 };

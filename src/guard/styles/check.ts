@@ -36,10 +36,14 @@ const KEYFRAMES = /^@(?:-[a-z]+-)?keyframes\b/i;
 // Animating these runs layout on every frame
 const LAYOUT = new Set(['bottom', 'height', 'left', 'right', 'top', 'width']);
 
+const OVERFLOW = /^overflow(?:-(?:block|inline|x|y))?$/;
+
 const PREFIX = /^-[a-z]+-/;
 
 // `&:hover`, `&.active`: the same element as the parent rule; `& .child`, `& > a` are other elements
 const SAME_ELEMENT = /^&[^\s>+~,]/;
+
+const SCROLLS = /\b(?:auto|overlay|scroll)\b/i;
 
 const VH = /(?<![\w.-])100vh\b/gi;
 
@@ -62,12 +66,17 @@ function animated(declaration: Declaration, block: Block): Finding[] {
     return [];
 }
 
+// Only a rule that makes its own element scroll is known to repaint; what an element scrolls inside is not in its stylesheet
 function backdrop(declaration: Declaration, block: Block): Finding[] {
     if (declaration.property.replace(PREFIX, '') !== 'backdrop-filter' || declaration.value.toLowerCase() === 'none') {
         return [];
     }
 
+    let scrolls = false;
+
     for (let current: Block | undefined = block; current; current = current.parent) {
+        scrolls ||= current.declarations.some(({ property, value }) => OVERFLOW.test(property) && SCROLLS.test(value));
+
         if (current.declarations.some(({ property, value }) => property === 'position' && /^(?:fixed|sticky)\b/i.test(value))) {
             return [];
         }
@@ -77,7 +86,7 @@ function backdrop(declaration: Declaration, block: Block): Finding[] {
         }
     }
 
-    return [[declaration.pos, declaration.property.length, 'backdrop-filter repaints the blurred backdrop continuously on a scrolling element; use it only on position: fixed or sticky elements.']];
+    return !scrolls ? [] : [[declaration.pos, declaration.property.length, 'backdrop-filter repaints the blurred backdrop continuously on a scrolling element; use it only on position: fixed or sticky elements.']];
 }
 
 function inKeyframes(block: Block): boolean {

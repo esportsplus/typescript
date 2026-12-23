@@ -1,3 +1,9 @@
 #!/usr/bin/env node
+import { enableCompileCache } from 'node:module';
 
-import '../build/lsp/bin.js';
+
+if (process.env.NODE_V8_COVERAGE === undefined) {
+    enableCompileCache();
+}
+
+await import('../build/lsp/bin.js');

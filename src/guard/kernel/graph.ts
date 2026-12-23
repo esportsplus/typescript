@@ -24,6 +24,12 @@ type CallCore  = {
 };
 
 
+// An expression that can name a function declared elsewhere
+function isFunctionReference(node: ts.Node): boolean {
+    return ts.isIdentifier(node) || ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
+}
+
+
 const buildCallGraph = (
     program: ts.Program,
     checker: ts.TypeChecker,
@@ -206,11 +212,7 @@ const buildCallGraph = (
             return info ? [info] : [];
         }
 
-        if (
-            ts.isIdentifier(e) ||
-            ts.isPropertyAccessExpression(e) ||
-            ts.isElementAccessExpression(e)
-        ) {
+        if (isFunctionReference(e)) {
             let sym = checker.getSymbolAtLocation(e);
             if (sym && sym.flags & ts.SymbolFlags.Alias) {
                 sym = checker.getAliasedSymbol(sym);
@@ -316,14 +318,15 @@ const buildCallGraph = (
         }
     }
 
-    // Every checker query is a synchronous round-trip to tsgo. Ask the questions
-    // the graph and channels will ask about a file's functions in two batches; the
+    // Every checker query is a synchronous round-trip to tsgo. Ask the questions the
+    // graph and channels will ask about every function in three batches; the
     // memoized checker then answers each later single query from its cache. The
     // answers are the same as asking one node at a time.
     function prefetch(fns: ReadonlyArray<FunctionInfo>): void {
         let callees: ts.Node[] = [],
             symbols: ts.Node[] = [],
-            types: ts.Node[] = [];
+            types: ts.Node[] = [],
+            values: ts.Node[] = [];
         for (let fn of fns) {
             if (!hasModifier(fn.node, ts.SyntaxKind.AsyncKeyword)) {
                 types.push(fn.node);
@@ -350,13 +353,23 @@ const buildCallGraph = (
             for (let call of callsIn(fn)) {
                 callees.push(call.expression);
                 types.push(call);
+
+                for (let arg of argExpressions(call)) {
+                    let value = unwrap(arg, { assertions: true });
+
+                    if (isFunctionReference(value)) {
+                        values.push(value);
+                    }
+                }
             }
         }
 
-        if (callees.length + symbols.length > 0) {
-            let resolved = checker.getSymbolAtLocation([...callees, ...symbols]),
+        let followed = [...callees, ...values];
+
+        if (followed.length + symbols.length > 0) {
+            let resolved = checker.getSymbolAtLocation([...followed, ...symbols]),
                 aliases: [ts.Symbol][] = [];
-            for (let i = 0; i < callees.length; i++) {
+            for (let i = 0; i < followed.length; i++) {
                 let sym = resolved[i];
                 if (sym && sym.flags & ts.SymbolFlags.Alias) {
                     aliases.push([sym]);
@@ -378,16 +391,12 @@ const buildCallGraph = (
     // Whole-project analysis: every function of every entry file is an entry, so
     // any uncaught effect is reported wherever it is.
     for (let sf of entryFiles) {
-        let fns: FunctionInfo[] = [];
         for (let node of allFunctionLikesIn(sf)) {
-            let info = intern(node);
-            if (info) {
-                fns.push(info);
-            }
+            intern(node);
         }
-
-        prefetch(fns);
     }
+
+    prefetch(worklist);
 
     for (let workIndex = 0; workIndex < worklist.length; workIndex++) {
         let fn = worklist[workIndex];

@@ -50,6 +50,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
 
 const INCLUDE = /^[ \t]*#[ \t]*include[ \t]+"([^"\n]+)"/gm;
 
+// Sass's own scheme for a package, `pkg:name/path`
+const PACKAGE_SCHEME = /^pkg:/;
+
 const SASS_EXTENSIONS = ['.scss', '.sass', '.css'];
 
 const URL_SCHEME = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
@@ -258,9 +261,12 @@ function urls(sf: ts.SourceFile, out: string[]): void {
 
 // Every non-TS/JS file the program reaches: imported by a module (by a relative specifier or a `paths`
 // alias; bare package specifiers are skipped), then through stylesheet `@import`/`@use`/`@forward` and
-// GLSL `#include`. `reads` is every path probed on the way, the inputs these findings depend on.
-const discover = (program: ts.Program, files: ReadonlyArray<ts.SourceFile>, read: (file: string) => string | undefined): { assets: string[]; reads: string[] } => {
+// GLSL `#include`. `sheets` are read as well, whether or not a module imports them. `packages` is every
+// stylesheet target no project file answers, a package's when it is bare, and `reads` every path probed on
+// the way, the inputs these findings depend on.
+const discover = (program: ts.Program, files: ReadonlyArray<ts.SourceFile>, read: (file: string) => string | undefined, sheets: ReadonlyArray<string> = []): { assets: string[]; packages: string[]; reads: string[] } => {
     let assets: string[] = [],
+        packages = new Set<string>(),
         queue: string[] = [],
         seen = new Set<string>(),
         state: State = { aliases: specifiers.configure({ ...program.getCompilerOptions() }, []), exists: new Map(), reads: new Set() },
@@ -283,6 +289,10 @@ const discover = (program: ts.Program, files: ReadonlyArray<ts.SourceFile>, read
         }
     }
 
+    for (let i = 0, n = sheets.length; i < n; i++) {
+        reach(sheets[i]);
+    }
+
     while (queue.length > 0) {
         let file = queue.pop()!,
             family = FAMILIES[path.extname(file).toLowerCase()];
@@ -300,11 +310,17 @@ const discover = (program: ts.Program, files: ReadonlyArray<ts.SourceFile>, read
         let found = targets(text, family);
 
         for (let i = 0, n = found.length; i < n; i++) {
-            reach(resolve(state, file, family, found[i]!));
+            let target = resolve(state, file, family, found[i]!);
+
+            if (target === undefined && family !== 'glsl') {
+                packages.add(found[i]!.replace(PACKAGE_SCHEME, ''));
+            }
+
+            reach(target);
         }
     }
 
-    return { assets: assets.sort(), reads: [...state.reads].sort() };
+    return { assets: assets.sort(), packages: [...packages], reads: [...state.reads].sort() };
 };
 
 

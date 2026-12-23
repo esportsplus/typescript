@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { analyzeFixture } from '../harness';
-import { configFromObject } from '~/guard/kernel/config';
 import { createFixtureDir } from '../../cli/fixtures';
 
 import packages from '~/guard/package/check';
@@ -13,13 +12,13 @@ import packages from '~/guard/package/check';
 let dirs: string[] = [];
 
 
-function run(manifest: unknown, options: unknown = {}): { line: number; message: string }[] {
+function run(manifest: unknown): { line: number; message: string }[] {
     let dir = createFixtureDir('.fixture-package-');
 
     dirs.push(dir);
     fs.writeFileSync(path.join(dir, 'package.json'), typeof manifest === 'string' ? manifest : JSON.stringify(manifest, null, 4));
 
-    return packages.check(dir, options).diagnostics.map(({ location, message }) => ({ line: location.line, message }));
+    return packages.check(dir).diagnostics.map(({ location, message }) => ({ line: location.line, message }));
 }
 
 function valid(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -50,7 +49,7 @@ describe('package — manifest', () => {
         let dir = createFixtureDir('.fixture-package-');
 
         dirs.push(dir);
-        expect(packages.check(dir, {})).toEqual({ diagnostics: [], inputs: [`${dir.replace(/\\/g, '/')}/package.json`] });
+        expect(packages.check(dir)).toEqual({ diagnostics: [], inputs: [`${dir.replace(/\\/g, '/')}/package.json`] });
     });
 
     it('reports a package.json that is not JSON, at its start', () => {
@@ -143,18 +142,13 @@ describe('package — exports', () => {
     });
 });
 
-describe('package — dependencies', () => {
-    it('allows one runtime dependency by default', () => {
-        expect(run(valid({ dependencies: { a: '1', b: '1' } }))).toEqual([{
-            line: 2,
-            message: '2 runtime dependencies (a, b); at most 1 allowed. Prefer platform APIs, and move build and test tooling to devDependencies.'
-        }]);
-        expect(run(valid({ dependencies: undefined }))).toEqual([]);
-    });
+describe('package — private packages', () => {
+    it('needs no prepare script, but is still ESM only', () => {
+        let app = { private: true, scripts: { build: 'vite build' } };
 
-    it('reads maxDependencies', () => {
-        expect(run(valid({ dependencies: { a: '1', b: '1' } }), { maxDependencies: 2 })).toEqual([]);
-        expect(run(valid(), { maxDependencies: 0 })).toHaveLength(1);
+        expect(run(valid(app))).toEqual([]);
+        expect(run(valid({ ...app, private: false }))).toHaveLength(1);
+        expect(run(valid({ ...app, type: 'commonjs' }))).toHaveLength(1);
     });
 });
 
@@ -168,9 +162,5 @@ describe('package — channel', () => {
         expect(found.map(({ channel, location }) => [channel, location.fileName.endsWith('/package.json'), location.line, location.column])).toEqual([
             ['package', true, 16, 5]
         ]);
-    });
-
-    it('validates maxDependencies', () => {
-        expect(() => configFromObject({ package: { maxDependencies: -1 } }, '/x')).toThrow('package.maxDependencies must be a non-negative integer');
     });
 });

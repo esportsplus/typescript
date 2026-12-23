@@ -2,7 +2,8 @@ import type { Plugin, SharedContext } from '../compiler/types';
 import type { PositionMapping } from '../compiler/sourcemap';
 import type { Diagnostic as AnalyzeDiagnostic } from '../guard/kernel/types';
 import type { Config } from './specifiers';
-import { API, type Checker, type Diagnostic, DiagnosticCategory, type Program, type Snapshot } from 'typescript/sync';
+import type { Inputs } from './passed';
+import { API, type Checker, type Diagnostic, DiagnosticCategory, type Program, type Project, type Snapshot } from 'typescript/sync';
 import { createRequire } from 'module';
 import { format } from './diagnostics';
 import { PACKAGE_NAME } from '../constants';
@@ -14,6 +15,7 @@ import coordinator from '../compiler/coordinator';
 import fs from 'fs';
 import languageService from '../compiler/language-service';
 import lint from './lint';
+import passed from './passed';
 import path from 'path';
 import sourcemap from '../compiler/sourcemap';
 import specifiers from './specifiers';
@@ -39,6 +41,22 @@ type Flags = {
     informational: boolean;
     noEmit: boolean;
     watch: boolean;
+};
+
+// A build whose program is open
+type Opened = {
+    api: API;
+    fileNames: string[];
+    inputs: Inputs;
+    linting: ReturnType<typeof lint.start>;
+    noEmit: boolean;
+    options: ResolvedOptions;
+    owned: boolean;
+    pluginConfigs: PluginConfig[];
+    project: Project;
+    root: string;
+    snapshot: Snapshot;
+    tsconfig: string;
 };
 
 type PluginConfig = {
@@ -86,9 +104,11 @@ let require = createRequire(import.meta.url);
 // Builds against one program of the sync client: analyze and the diagnostics share its checker, as
 // a project without transformer plugins (most) needs nothing else. Plugins are async, so a project
 // with them is transformed through the language service (every file concurrently), whose program
-// then takes the transformed sources and reports the diagnostics.
+// then takes the transformed sources and reports the diagnostics. The lint runs beside all of it in its
+// own process and is reported last, only by a build that got that far.
 const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?: API, noEmit = false): Promise<void> => {
-    let stop = timing('open program'),
+    let started = Date.now(),
+        stop = timing('open program'),
         root = path.dirname(path.resolve(tsconfig)),
         owned = instance === undefined,
         api = instance ?? new API({ cwd: root }),
@@ -114,7 +134,22 @@ const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?:
     let parsed = api.parseConfigFile(tsconfig),
         fileNames = [...parsed.fileNames],
         options: ResolvedOptions = { ...parsed.options },
-        plugins: Plugin[],
+        inputs = passed.inputs(tsconfig, project.program.getSourceFileNames(), started),
+        linting = lint.start(tsconfig, parsed.options.outDir, fileNames, inputs);
+
+    try {
+        await check({ api, fileNames, inputs, linting, noEmit, options, owned, pluginConfigs, project, root, snapshot, tsconfig });
+    }
+    finally {
+        await linting.cancel();
+    }
+};
+
+// The build once its program is open: analyze, transform, diagnostics, emit, then the lint's report.
+// Ends the process with the first failure's code
+async function check({ api, fileNames, inputs, linting, noEmit, options, owned, pluginConfigs, project, root, snapshot, tsconfig }: Opened): Promise<void> {
+    let plugins: Plugin[],
+        stop: ReturnType<typeof timing>,
         transformedFiles = new Map<string, TransformedFile>();
 
     runAnalyze(tsconfig, project.program, checkers.attach(api, project).checker);
@@ -164,19 +199,37 @@ const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?:
     stop(`${transformedFiles.size} of ${fileNames.length} files changed`);
     stop = timing('diagnostics');
 
-    let diagnostics: Diagnostic[];
+    // Plugins may read anything, so only a project without them is known to be unchanged
+    let clean = pluginConfigs.length === 0 ? passed.open('diagnostics', inputs) : null,
+        diagnostics: Diagnostic[],
+        emits = !noEmit && options.noEmit !== true,
+        // Settles whether the diagnostics let the emit started beside them reach the outDir
+        passes = Promise.withResolvers<boolean>(),
+        emitting = emits && transformedFiles.size > 0
+            ? emit(tsconfig, fileNames, transformedFiles, options, passes.promise)
+            : null,
+        // Once the emit is over, however it went: a failure is reported where `emitting` is awaited
+        settled = emitting?.catch(() => undefined);
 
-    if (transformedFiles.size === 0) {
+    if (clean?.output !== undefined) {
+        diagnostics = [];
+    }
+    else if (transformedFiles.size === 0) {
         diagnostics = await diagnose(project.program, options);
+
+        if (diagnostics.length === 0) {
+            clean?.keep('');
+        }
     }
     else {
-        let lease = await languageService.updateMany(tsconfig, new Map([...transformedFiles].map(([fileName, entry]) => [fileName, entry.code])));
-
         try {
-            diagnostics = await diagnose(lease.program, options);
+            diagnostics = await diagnoseTransformed(tsconfig, transformedFiles, options);
         }
-        finally {
-            lease.release();
+        catch (error) {
+            passes.resolve(false);
+            await settled;
+
+            throw error;
         }
     }
 
@@ -186,22 +239,27 @@ const build = async (tsconfig: string, pluginConfigs: PluginConfig[], instance?:
         console.error(format(diagnostics, root, transformedFiles));
     }
 
-    if (diagnostics.some((diagnostic) => diagnostic.category === DiagnosticCategory.Error)) {
+    let failed = diagnostics.some((diagnostic) => diagnostic.category === DiagnosticCategory.Error);
+
+    passes.resolve(!failed);
+
+    if (failed) {
+        await settled;
         await teardown(api, snapshot, owned);
         process.exit(1);
     }
 
     let code = 0;
 
-    if (!noEmit && options.noEmit !== true) {
+    if (emits) {
         stop = timing('emit (tsc.js --noCheck)');
-        code = await emit(tsconfig, fileNames, transformedFiles, root, options);
-        stop();
+        code = await (emitting ?? emit(tsconfig, fileNames, transformedFiles, options));
+        stop(emitting ? 'begun beside the diagnostics' : undefined);
     }
 
     await teardown(api, snapshot, owned);
-    process.exit(code === 0 ? await lint.run(tsconfig, parsed.options.outDir, fileNames) : code);
-};
+    process.exit(code === 0 ? await linting.finish() : code);
+}
 
 const classifyFlags = (args: string[]): Flags => {
     let flags: Flags = { forwarded: false, informational: false, noEmit: false, watch: false };
@@ -310,8 +368,27 @@ async function diagnose(program: Diagnosable, options: ResolvedOptions): Promise
     return groups.flat();
 }
 
-async function emit(tsconfig: string, fileNames: string[], transformedFiles: Map<string, TransformedFile>, root: string, options: ResolvedOptions): Promise<number> {
-    let tscJs = path.join(path.dirname(require.resolve('typescript/package.json')), 'lib', 'tsc.js');
+async function diagnoseTransformed(tsconfig: string, transformedFiles: Map<string, TransformedFile>, options: ResolvedOptions): Promise<Diagnostic[]> {
+    let lease = await languageService.updateMany(tsconfig, new Map([...transformedFiles].map(([fileName, entry]) => [fileName, entry.code])));
+
+    try {
+        return await diagnose(lease.program, options);
+    }
+    finally {
+        lease.release();
+    }
+}
+
+// Transformed sources are emitted into a mirror, copied to the outDir once `approved` allows it
+async function emit(
+    tsconfig: string,
+    fileNames: string[],
+    transformedFiles: Map<string, TransformedFile>,
+    options: ResolvedOptions,
+    approved: Promise<boolean> = Promise.resolve(true)
+): Promise<number> {
+    let root = path.dirname(path.resolve(tsconfig)),
+        tscJs = path.join(path.dirname(require.resolve('typescript/package.json')), 'lib', 'tsc.js');
 
     if (transformedFiles.size === 0) {
         let { code, files } = await spawnTsc(tscJs, ['-p', tsconfig, '--noCheck']);
@@ -387,8 +464,8 @@ async function emit(tsconfig: string, fileNames: string[], transformedFiles: Map
 
         let { code, files: emitted } = await spawnTsc(tscJs, ['-p', path.join(mirror, 'tsconfig.json'), '--noCheck']);
 
-        if (code !== 0) {
-            return code;
+        if (!await approved || code !== 0) {
+            return code || 1;
         }
 
         if (fs.existsSync(mirrorOut)) {

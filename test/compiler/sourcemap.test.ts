@@ -1,39 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Edit, PositionMapping, SourceMapV3 } from '~/compiler/sourcemap';
+import { originals } from './mappings';
 
 import sourcemap from '~/compiler/sourcemap';
 
-
-function absolute(mappings: string): { column: number; line: number }[] {
-    let decoded = sourcemap.decode(mappings),
-        origColumn = 0,
-        origLine = 0,
-        out: { column: number; line: number }[] = [],
-        source = 0;
-
-    for (let i = 0, n = decoded.length; i < n; i++) {
-        for (let j = 0, m = decoded[i].length; j < m; j++) {
-            let values = decoded[i][j];
-
-            if (values.length >= 4) {
-                source += values[1];
-                origLine += values[2];
-                origColumn += values[3];
-                out.push({ column: origColumn, line: origLine });
-            }
-        }
-    }
-
-    return out;
-}
 
 // Mirrors how a chained consumer resolves: the nearest PRECEDING segment on the line, never interpolated.
 function columnAt(source: SourceMapV3, line: number, column: number): { column: number; line: number } | null {
     let decoded = sourcemap.decode(source.mappings),
         found: { column: number; line: number } | null = null,
         origColumn = 0,
-        origLine = 0,
-        sourceIndex = 0;
+        origLine = 0;
 
     for (let i = 0, n = decoded.length; i < n; i++) {
         let genColumn = 0;
@@ -44,7 +21,6 @@ function columnAt(source: SourceMapV3, line: number, column: number): { column: 
             genColumn += values[0];
 
             if (values.length >= 4) {
-                sourceIndex += values[1];
                 origLine += values[2];
                 origColumn += values[3];
 
@@ -229,7 +205,7 @@ describe('sourcemap.composeEmittedMap', () => {
                 version: 3
             },
             composed = sourcemap.composeEmittedMap(input, mapping, after, before),
-            lines = absolute(composed.mappings);
+            lines = originals(composed.mappings);
 
         expect(composed.sources).toEqual(['../src/index.ts']);
         expect(composed.sourcesContent).toBeUndefined();
@@ -246,7 +222,7 @@ describe('sourcemap.toSourceMapV3', () => {
             after = transformText(before, edits),
             mapping = map(before, edits),
             result = sourcemap.toSourceMapV3(mapping, after, before, 'src/index.ts'),
-            lines = absolute(result.mappings);
+            lines = originals(result.mappings);
 
         expect(result.version).toBe(3);
         expect(result.sources).toEqual(['src/index.ts']);

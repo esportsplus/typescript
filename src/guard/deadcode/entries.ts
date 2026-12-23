@@ -3,6 +3,7 @@ import { isBuiltin } from 'module';
 import fs from 'fs';
 import manifests from '../package/manifest';
 import oxlint from '../../oxlint';
+import pages from './pages';
 import path from 'path';
 
 
@@ -139,17 +140,6 @@ function inside(directory: string, file: string): boolean {
     return fold(file).startsWith(fold(directory) + '/');
 }
 
-function leaves(value: unknown, out: string[]): void {
-    if (typeof value === 'string') {
-        out.push(value);
-    }
-    else if (Array.isArray(value) || manifests.isRecord(value)) {
-        for (let child of Object.values(value)) {
-            leaves(child, out);
-        }
-    }
-}
-
 // A target is a project file, a build output (mapped back to its source under rootDir), or a script outside the
 // program; a subpath pattern (`./build/*.js`) takes every project file under the directory before its `*`
 function map(context: Context, target: string, follow: boolean): string[] {
@@ -261,7 +251,8 @@ function sources(context: Context, base: string): string[] {
 }
 
 
-// The package's entry points: `exports`, `main`, `types` and `bin` targets, and the files scripts run with `node`
+// The package's entry points: `exports`, `main`, `types` and `bin` targets, the files scripts run with `node`, and
+// what the root's HTML pages load
 const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root: string, project: ReadonlyArray<string>, consumers: ReadonlySet<string>): Entries => {
     let commands = new Set<string>(),
         context: Context = {
@@ -275,9 +266,8 @@ const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root
             rootDir: slash(options.rootDir ?? root),
         },
         files = new Set<string>(),
-        targets: string[] = [];
-
-    leaves([data['exports'], data['main'], data['types'], data['typings'], data['bin']], targets);
+        page = pages.load(context.root, context.inputs),
+        targets = manifests.leaves([data['exports'], data['main'], data['types'], data['typings'], data['bin']]);
 
     for (let script of Object.values(manifests.isRecord(data['scripts']) ? data['scripts'] : {})) {
         for (let words of typeof script === 'string' ? commandsOf(script) : []) {
@@ -299,6 +289,14 @@ const resolve = (data: Readonly<Record<string, unknown>>, options: Options, root
         for (let file of map(context, targets[i]!, true)) {
             files.add(file);
         }
+    }
+
+    for (let file of page.files.flatMap((target) => map(context, target, false))) {
+        files.add(file);
+    }
+
+    for (let specifier of page.packages) {
+        context.packages.add(specifier);
     }
 
     for (let specifier of plugins(context)) {

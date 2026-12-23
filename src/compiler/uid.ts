@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import path from 'path';
+import shared from '../shared';
 
 
 const BACKSLASH_REGEX = /\\/g;
@@ -14,9 +15,12 @@ const NAMESPACE_WIDTH = 7;
 const UNSCOPED_NAMESPACE = 'u';
 
 
-// The scope of the transform running, which concurrent transforms each keep across their awaits
-let scopes = new AsyncLocalStorage<{ counter: number; namespace: string }>(),
-    unscoped = { counter: 0, namespace: UNSCOPED_NAMESPACE };
+// The scope of the transform running, which concurrent transforms each keep across their awaits. Shared
+// with every copy of this package: a plugin's own copy names ids inside the scope the host's opened
+let { scopes, unscoped } = shared('uid', () => ({
+        scopes: new AsyncLocalStorage<{ counter: number; namespace: string }>(),
+        unscoped: { counter: 0, namespace: UNSCOPED_NAMESPACE }
+    }));
 
 
 function derive(id: string, code: string): string {

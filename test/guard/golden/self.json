@@ -140,7 +140,7 @@
                     "location": {
                         "column": 9,
                         "end": 7679,
-                        "fileName": "<repo>/node_modules/.pnpm/vscode-languageserver@11.0.0/node_modules/vscode-languageserver/lib/node/main.js",
+                        "fileName": "<repo>/node_modules/.pnpm/vscode-languageserver@11.0.2/node_modules/vscode-languageserver/lib/node/main.js",
                         "line": 214,
                         "pos": 7602
                     },
@@ -150,7 +150,7 @@
                     "location": {
                         "column": 9,
                         "end": 7791,
-                        "fileName": "<repo>/node_modules/.pnpm/vscode-languageserver@11.0.0/node_modules/vscode-languageserver/lib/node/main.js",
+                        "fileName": "<repo>/node_modules/.pnpm/vscode-languageserver@11.0.2/node_modules/vscode-languageserver/lib/node/main.js",
                         "line": 217,
                         "pos": 7713
                     },

@@ -2,13 +2,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { API } from 'typescript/sync';
 import { build } from '~/cli/tsc';
 import { createFixture, MARKER_PLUGIN, snapshotTree } from './fixtures';
+import { originals } from '../compiler/mappings';
 import { scratch } from '../scratch';
 import { pathToFileURL } from 'url';
 
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import sourcemap from '~/compiler/sourcemap';
 import viteConfig from '../../vitest.config';
 
 
@@ -17,28 +17,6 @@ const BACKSLASH_REGEX = /\\/g;
 const ALIAS_INJECT_PLUGIN = 'export default { patterns: ["./util"], transform: () => ({ imports: [{ package: "~/runtime", add: ["helper"] }], prepend: ["export const injected = helper;"] }) };';
 
 const IMPORT_INJECT_PLUGIN = 'export default { patterns: ["./util"], transform: () => ({ imports: [{ package: "./runtime", add: ["helper"] }], prepend: ["export const injected = helper;"] }) };';
-
-
-function decodeSegments(mappings: string): { originalColumn: number; originalLine: number }[] {
-    let decoded = sourcemap.decode(mappings),
-        origColumn = 0,
-        origLine = 0,
-        out: { originalColumn: number; originalLine: number }[] = [];
-
-    for (let i = 0, n = decoded.length; i < n; i++) {
-        for (let j = 0, m = decoded[i].length; j < m; j++) {
-            let values = decoded[i][j];
-
-            if (values.length >= 4) {
-                origLine += values[2];
-                origColumn += values[3];
-                out.push({ originalColumn: origColumn, originalLine: origLine });
-            }
-        }
-    }
-
-    return out;
-}
 
 
 describe('emit contract', () => {
@@ -127,29 +105,29 @@ describe('emit contract', () => {
         expect(exits).toContain(0);
 
         let map = JSON.parse(fs.readFileSync(path.join(outDir, 'index.js.map'), 'utf8')),
-            segments = decodeSegments(map.mappings),
+            segments = originals(map.mappings),
             lines = source.split('\n');
 
         expect(map.sources).toEqual(['../src/index.ts']);
         expect(map.sourcesContent).toBeUndefined();
 
         // No segment may resolve past the last real source line (bug produced phantom lines from the mirror's injected offset).
-        expect(segments.every((s) => s.originalLine <= 1)).toBe(true);
+        expect(segments.every((s) => s.line <= 1)).toBe(true);
 
         // Both real source lines are reachable — post-injection lines are not collapsed onto line 0.
-        expect(segments.some((s) => s.originalLine === 0)).toBe(true);
-        expect(segments.some((s) => s.originalLine === 1)).toBe(true);
+        expect(segments.some((s) => s.line === 0)).toBe(true);
+        expect(segments.some((s) => s.line === 1)).toBe(true);
 
         // Untouched column on an untouched line resolves exactly: the `untouched` reference on real line 1.
         let referenceColumn = lines[1].indexOf('untouched');
 
         expect(referenceColumn).toBeGreaterThan(0);
-        expect(segments.some((s) => s.originalLine === 1 && s.originalColumn === referenceColumn)).toBe(true);
+        expect(segments.some((s) => s.line === 1 && s.column === referenceColumn)).toBe(true);
 
         // And its declaration on real line 0 at its own exact column.
         let declarationColumn = lines[0].indexOf('untouched');
 
-        expect(segments.some((s) => s.originalLine === 0 && s.originalColumn === declarationColumn)).toBe(true);
+        expect(segments.some((s) => s.line === 0 && s.column === declarationColumn)).toBe(true);
     });
 
     it('passthrough-parity oracle: shipped config shape with zero plugins emits exact tree with Node-loadable specifiers', async () => {
@@ -501,6 +479,21 @@ describe('emit contract', () => {
         expect(plugged.every((entry) => !entry.startsWith('src/'))).toBe(true);
         expect(fs.existsSync(path.join(outDir, 'index.js.map'))).toBe(true);
         expect(fs.readFileSync(path.join(outDir, 'index.js'), 'utf8')).toContain('__TRANSFORMED__');
+    });
+
+    it('publishes nothing from a transformed project with a type error, and leaves no mirror', async () => {
+        let tsconfigPath = createFixture(tmpDir, {
+            compilerOptions: { outDir: './build', rootDir: './src' },
+            sources: { 'index.ts': 'export const broken: number = "text";\n' }
+        });
+
+        fs.writeFileSync(path.join(tmpDir, 'plugin.mjs'), MARKER_PLUGIN);
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await expect(build(tsconfigPath, [{ transform: './plugin.mjs' }], api)).rejects.toThrow(/process\.exit/);
+
+        expect(exits).toEqual([1]);
+        expect(fs.readdirSync(tmpDir).filter((name) => name === 'build' || name.startsWith('.esportsplus-tsc-'))).toEqual([]);
     });
 
     it('a source outside the project root fails loudly before writing any emit outside the mirror', async () => {

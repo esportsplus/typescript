@@ -80,7 +80,7 @@ const FILE_RULES: ReadonlyArray<FileRule> = [
     {
         channels: ['package'],
         label: 'package',
-        run: (_, config) => packages.check(config.projectRoot, config.channels['package']!.options),
+        run: (_, config) => packages.check(config.projectRoot),
     },
     {
         channels: ['styles'],

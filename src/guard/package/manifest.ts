@@ -51,6 +51,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 };
 
 
+// Every string in `value`, however nested
+const leaves = (value: unknown): string[] => {
+    if (typeof value === 'string') {
+        return [value];
+    }
+
+    return Array.isArray(value) || isRecord(value) ? Object.values(value).flatMap(leaves) : [];
+};
+
+
 function members(cursor: Cursor, keys: string[]): void {
     cursor.at++;
     space(cursor);
@@ -165,5 +175,5 @@ const load = (directory: string): Manifest | undefined => {
 };
 
 
-export default { isRecord, load };
+export default { isRecord, leaves, load };
 export type { Manifest };

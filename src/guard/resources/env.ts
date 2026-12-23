@@ -47,9 +47,9 @@ const refsSym = (env: Env, expr: ts.Expression, sym: ts.Symbol): boolean => {
     return ts.isIdentifier(e) && env.checker.getSymbolAtLocation(e) === sym;
 };
 
-// The identifiers `refsSym` is asked about, resolved per file in one batch to save a tsgo
-// round-trip per identifier; the memoized checker then answers the walks.
-const prefetchOperands = (checker: ts.TypeChecker, sf: ts.SourceFile): void => {
+// The identifiers `refsSym` is asked about, resolved in one batch to save a tsgo round-trip
+// per identifier; the memoized checker then answers the walks.
+const prefetchOperands = (checker: ts.TypeChecker, files: Iterable<ts.SourceFile>): void => {
     let out: ts.Node[] = [],
         add = (expr: ts.Expression | undefined): void => {
             if (!expr) {
@@ -85,7 +85,9 @@ const prefetchOperands = (checker: ts.TypeChecker, sf: ts.SourceFile): void => {
             ts.forEachChild(n, visit);
         };
 
-    ts.forEachChild(sf, visit);
+    for (let file of files) {
+        ts.forEachChild(file, visit);
+    }
 
     if (out.length > 0) {
         checker.getSymbolAtLocation(out);

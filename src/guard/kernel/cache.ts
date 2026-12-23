@@ -6,6 +6,7 @@ import type { AnalyzeConfig, Diagnostic } from './types';
 import cache from '../../cache';
 import crap from '../crap/check';
 import fs from 'fs';
+import input from './input';
 import path from 'path';
 
 
@@ -45,13 +46,16 @@ function collect(root: string, directory: string, files: string[]): void {
 }
 
 
-// The contents of the files a run read outside the program, which only that run can name
+// The contents of the files a run read outside the program, and the names of those its patterns match,
+// which only that run can name
 function digest(files: ReadonlyArray<string>): string {
     let hash = createHash('sha256');
 
     for (let i = 0, n = files.length; i < n; i++) {
+        let matches = input.matches(files[i]!);
+
         hash.update(files[i] + '\0');
-        hash.update(cache.read(files[i]!) ?? '\0missing');
+        hash.update(matches?.join('\0') ?? cache.read(files[i]!) ?? '\0missing');
         hash.update('\0');
     }
 
@@ -121,23 +125,9 @@ const findings = (config: AnalyzeConfig, files: ReadonlyArray<string>, run: () =
 
     let result = run(),
         diagnostics = [...result.diagnostics],
-        inputs = [...result.inputs],
-        temporary = `${file}.${process.pid}.tmp`;
+        inputs = [...result.inputs];
 
-    // A write another process holds the entry against (EPERM/EBUSY on Windows) only loses the reuse
-    try {
-        fs.mkdirSync(root, { recursive: true });
-        fs.writeFileSync(temporary, JSON.stringify({ diagnostics, inputs, key, read: digest(inputs) } satisfies Entry));
-        fs.renameSync(temporary, file);
-    }
-    catch {
-        try {
-            fs.rmSync(temporary, { force: true });
-        }
-        catch {
-            // the stray temporary is harmless; the next run writes its own
-        }
-    }
+    cache.write(file, JSON.stringify({ diagnostics, inputs, key, read: digest(inputs) } satisfies Entry));
 
     return diagnostics;
 };

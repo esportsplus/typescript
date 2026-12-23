@@ -11,7 +11,6 @@ import { resolveBackingJs } from './resolve-js';
 import { ORIGIN_CAP, originOf } from './value';
 
 import type { ExceptionOrigin } from './value';
-import { type FileSystemCallbacks, serverFS } from 'typescript/fs';
 
 
 // Thrown constructors we map to a concrete error class. Anything else (a local
@@ -85,12 +84,9 @@ type Escaping = {
 type ThrowIndex = {
     api: API | null;
     readonly backing: Map<string, string | undefined>;
-    readonly contents: Map<string, string>;
     readonly escaping: Map<ts.Node, Map<number, Escaping>>;
-    nextProject: number;
     readonly parsed: Map<string, ParsedFile>;
     readonly resolved: Map<string, string | undefined>;
-    readonly snapshots: ReturnType<API['createSnapshot']>[];
     readonly summaries: Map<string, Cached>;
 };
 
@@ -118,28 +114,14 @@ const createThrowIndex = (): ThrowIndex => {
     return {
         api: null,
         backing: new Map(),
-        contents: new Map(),
         escaping: new Map(),
-        nextProject: 0,
         parsed: new Map(),
         resolved: new Map(),
-        snapshots: [],
         summaries: new Map(),
     };
 };
 
 const disposeThrowIndex = (index: ThrowIndex): void => {
-    for (let snapshot of index.snapshots) {
-        try {
-            if (!snapshot.isDisposed()) {
-                snapshot.dispose();
-            }
-        }
-        catch {
-            // Native handles may already be closed; teardown is best-effort.
-        }
-    }
-
     try {
         index.api?.close();
     }
@@ -148,11 +130,9 @@ const disposeThrowIndex = (index: ThrowIndex): void => {
     }
 
     index.api = null;
-    index.contents.clear();
     resetThrowRun(index);
     index.parsed.clear();
     index.resolved.clear();
-    index.snapshots.length = 0;
     index.summaries.clear();
 };
 
@@ -182,69 +162,16 @@ function isMinified(text: string): boolean {
     return text.length / lines > MAX_AVG_LINE;
 }
 
-function normalize(fileName: string): string {
-    return fileName.replace(/\\/g, '/');
-}
-
-function overlayFileSystem(contents: Map<string, string>): FileSystemCallbacks {
-    return {
-        directoryExists: serverFS.useOS,
-        fileExists: (fileName) => contents.has(normalize(fileName)) || serverFS.useOS,
-        getAccessibleEntries: (directoryName) => {
-            let directory = normalize(directoryName),
-                files: string[] = [];
-
-            for (let fileName of contents.keys()) {
-                let slash = fileName.lastIndexOf('/');
-
-                if (fileName.slice(0, slash) === directory) {
-                    files.push(fileName.slice(slash + 1));
-                }
-            }
-
-            return files.length > 0 ? { directories: [], files, symlinks: undefined } : serverFS.useOS;
-        },
-        readFile: (fileName) => contents.get(normalize(fileName)) ?? serverFS.useOS,
-        realpath: serverFS.useOS,
-        removeFile: serverFS.useOS,
-        stat: serverFS.useOS,
-        writeFile: serverFS.useOS,
-    };
-}
-
-// Parse one JavaScript file into a real AST via a one-file virtual project (TS 7
-// has no standalone parser). Every snapshot stays alive so the AST it backs
-// remains valid until the index is disposed.
+// The tree is returned whole, so nothing is left for tsgo to hold once it is here
 function parseText(index: ThrowIndex, text: string): ts.SourceFile | null {
     try {
-        if (!index.api) {
-            index.api = new API({ cwd: '/guard-scan', fs: overlayFileSystem(index.contents) });
-        }
+        index.api ??= new API({ cwd: '/' });
 
-        let directory = `/guard-scan/${index.nextProject++}`,
-            config = `${directory}/tsconfig.json`,
-            file = `${directory}/scan.js`;
+        let lease = index.api.createSourceFile('/scan.js', text);
 
-        index.contents.set(file, text);
-        index.contents.set(config, JSON.stringify({
-            compilerOptions: {
-                allowJs: true,
-                checkJs: false,
-                module: 'commonjs',
-                noEmit: true,
-                target: 'esnext',
-            },
-            files: ['scan.js'],
-        }));
+        lease.dispose();
 
-        let snapshot = index.api.createSnapshot({ openProjects: [config] });
-
-        index.snapshots.push(snapshot);
-        return (
-            snapshot
-                .getConfiguredProject(config)
-                ?.program.getSourceFile(file) ?? null
-        );
+        return lease.sourceFile;
     }
     catch {
         return null;

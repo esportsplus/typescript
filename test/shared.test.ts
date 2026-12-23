@@ -12,13 +12,13 @@ let build = path.join(process.cwd(), 'build'),
     version = (JSON.parse(fs.readFileSync(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string }).version;
 
 
-function copy(name: string, at: string): string {
+function copy(name: string, at: string, module = 'language-service'): string {
     let root = path.join(directory, name);
 
     fs.cpSync(build, path.join(root, 'build'), { recursive: true });
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: '@esportsplus/typescript', type: 'module', version: at }));
 
-    return pathToFileURL(path.join(root, 'build', 'compiler', 'language-service.js')).href;
+    return pathToFileURL(path.join(root, 'build', 'compiler', `${module}.js`)).href;
 }
 
 
@@ -39,6 +39,17 @@ describe('one package state per process', () => {
             b = (await import(copy('b', version))) as { default: unknown };
 
         expect(a.default).toBe(b.default);
+    });
+
+    it('names ids inside the scope another copy opened', async () => {
+        type Uid = { (name: string): string; scope: <T>(root: string, fileName: string, code: string, run: () => T) => T };
+
+        let a = (await import(copy('d', version, 'uid'))) as { default: Uid },
+            b = (await import(copy('e', version, 'uid'))) as { default: Uid },
+            named = (uid: Uid): string => a.default.scope('/project', '/project/a.ts', '', () => uid('x'));
+
+        expect(named(b.default)).toBe(named(a.default));
+        expect(b.default('x')).not.toBe(named(b.default));
     });
 
     it('fails, naming both copies, when another version is loaded', async () => {

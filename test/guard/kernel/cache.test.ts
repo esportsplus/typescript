@@ -3,6 +3,7 @@ import type { AnalyzeConfig, Diagnostic } from '~/guard/kernel/types';
 
 import cache from '~/guard/kernel/cache';
 import fs from 'fs';
+import input from '~/guard/kernel/input';
 import os from 'os';
 import path from 'path';
 
@@ -75,6 +76,21 @@ describe('guard/kernel/cache', () => {
         cache.findings(config, files, run);
 
         expect(run).toHaveBeenCalledTimes(4);
+    });
+
+    it('re-runs when a file starts or stops matching a pattern input', () => {
+        let page = path.join(root, 'admin.html'),
+            run = vi.fn(() => ({ diagnostics: [FINDING], inputs: [input.pattern(root, '*.html')] }));
+
+        cache.findings(config, files, run);
+        cache.findings(config, files, run);
+        fs.writeFileSync(page, '');
+        cache.findings(config, files, run);
+        cache.findings(config, files, run);
+        fs.rmSync(page);
+        cache.findings(config, files, run);
+
+        expect(run).toHaveBeenCalledTimes(3);
     });
 
     it('re-runs when the tsconfig or a config it extends changes', () => {

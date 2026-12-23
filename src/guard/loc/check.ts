@@ -71,7 +71,7 @@ function message(lines: number, hard: boolean, { error, target, warn }: Limits, 
     let scope = pattern === undefined ? '' : ` for "${pattern}"`;
 
     if (hard) {
-        return `file has ${lines} LOC; ${error} LOC is the hard limit${scope} and fails the build. `
+        return `file has ${lines} LOC; ${error} LOC is the hard limit${scope}. `
             + (target === undefined ? `Under ${warn} LOC per file is the target` : `${target} LOC or less per file is the target`)
             + ', split this file.';
     }

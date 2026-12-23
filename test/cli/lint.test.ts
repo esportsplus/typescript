@@ -172,6 +172,18 @@ describe('lint', () => {
             expect(hasPrefixedError(errors, UNEXTENDED)).toBe(false);
         });
 
+        it('reports nothing from the lint when the types fail', async () => {
+            let tsconfigPath = writeProject(tmpDir(), 'export const broken: number = "text";\n\ndebugger;\n'),
+                errors = captureErrors(),
+                write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+            await expect(build(tsconfigPath, [], api, true)).rejects.toThrow(EXIT_REGEX);
+
+            expect(exits).toEqual([1]);
+            expect(errors.join('\n')).toContain('TS2322');
+            expect(write.mock.calls.flat().join('')).not.toContain('debugger');
+        });
+
         it('skips the lint under ESPORTSPLUS_LINT=0', async () => {
             let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE);
 
@@ -242,6 +254,19 @@ describe('lint', () => {
         writeConfig(tmpDir(), '.oxlintrc.json', { extends: [SHARED_CONFIG], rules: { 'no-debugger': 'warn' } });
 
         expect(await lint.run(tsconfigPath, undefined, sources(tmpDir()))).toBe(0);
+    });
+
+    it('leaves no output behind once it is reported or cancelled', async () => {
+        let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE),
+            logs = path.join(tmpDir(), 'logs');
+
+        fs.mkdirSync(logs);
+        vi.spyOn(os, 'tmpdir').mockReturnValue(logs);
+
+        await lint.start(tsconfigPath, undefined, sources(tmpDir())).finish();
+        await lint.start(tsconfigPath, undefined, sources(tmpDir())).cancel();
+
+        await expect.poll(() => fs.readdirSync(logs)).toEqual([]);
     });
 
     it('skips the lint when the project compiles nothing under its root', async () => {

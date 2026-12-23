@@ -51,7 +51,7 @@ describe('loc — thresholds', () => {
 
     it('reads the default messages', () => {
         expect(run({ 'a.ts': lines(800) })[0]!.message).toBe('file has 800 LOC; 500 LOC or less per file is the target, 800 LOC is a soft limit and we recommend refactoring.');
-        expect(run({ 'a.ts': lines(1000) })[0]!.message).toBe('file has 1000 LOC; 1000 LOC is the hard limit and fails the build. 500 LOC or less per file is the target, split this file.');
+        expect(run({ 'a.ts': lines(1000) })[0]!.message).toBe('file has 1000 LOC; 1000 LOC is the hard limit. 500 LOC or less per file is the target, split this file.');
     });
 
     it('is off unless configured', () => {
@@ -67,7 +67,7 @@ describe('loc — configured limits', () => {
 
         expect(limits(options, 19)).toEqual([]);
         expect(limits(options, 20)[0]!.message).toBe('file has 20 LOC; 10 LOC or less per file is the target, 20 LOC is a soft limit and we recommend refactoring.');
-        expect(limits(options, 30)[0]!.message).toBe('file has 30 LOC; 30 LOC is the hard limit and fails the build. 10 LOC or less per file is the target, split this file.');
+        expect(limits(options, 30)[0]!.message).toBe('file has 30 LOC; 30 LOC is the hard limit. 10 LOC or less per file is the target, split this file.');
         expect(limits(options, 30)[0]!.severity).toBe('error');
     });
 

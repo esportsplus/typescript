@@ -266,8 +266,70 @@ describe('deadcode — entry points', () => {
     });
 });
 
+describe('deadcode — HTML pages', () => {
+    let app = { private: true, type: 'module' };
+
+    it('takes what a root page loads as entry points, as Vite does', () => {
+        expect(run({
+            'admin.ts': 'export {};\n',
+            'bare.ts': 'export {};\n',
+            'commented.ts': 'export {};\n',
+            'index.ts': 'import \'./used\';\n',
+            'inline.ts': 'export {};\n',
+            'lazy.ts': 'export {};\n',
+            'nested.ts': 'export {};\n',
+            'used.ts': 'export {};\n'
+        }, {
+            files: {
+                'admin.html': '<script type=module src=./src/admin.ts?v=1></script><script src=\'src/bare.ts\'></script>',
+                'docs/nested.html': '<script type="module" src="/src/nested.ts"></script>',
+                'index.html': '<!-- <script src="/src/commented.ts"></script> -->\n'
+                    + '<script async type="module" src="/src/index.ts"></script>\n'
+                    + '<script src="https://cdn.test/x.js"></script><script src="//cdn.test/y.js"></script><script src=""></script>\n'
+                    + '<SCRIPT type="module">\nimport \'/src/inline.ts\';\nimport(\'./src/lazy.ts\');\n</SCRIPT>\n'
+            },
+            manifest: app
+        })).toEqual(['src/commented.ts (file)', 'src/nested.ts (file)']);
+    });
+
+    it('counts the packages an inline script imports', () => {
+        expect(names(run({ 'index.ts': 'export {};\n' }, {
+            files: { 'index.html': '<script type="module">import { a } from "inline-pkg/sub"; import "/src/index.ts";</script>' },
+            manifest: { ...app, dependencies: { 'inline-pkg': '1', unused: '1' } }
+        }))).toEqual(['unused']);
+    });
+});
+
 describe('deadcode — dependencies', () => {
     let manifest = (fields: Record<string, unknown>): Record<string, unknown> => ({ ...MANIFEST, ...fields });
+
+    it('counts packages the stylesheets a module imports or package.json exports load', () => {
+        expect(names(run({ 'index.ts': 'import \'./index.scss\';\n' }, {
+            files: {
+                'root.css': '@import "from-root/x.css";\n',
+                'src/compiled.scss': '@use "from-compiled";\n',
+                'src/index.scss': '@use "sass:math";\n@use "./partial";\n@use "from-module/x";\n@use "pkg:from-scheme";\n',
+                'src/loose.scss': '@use "from-loose";\n',
+                'src/partial.scss': '@forward "from-partial";\n',
+                'src/parts/a/scss/index.scss': '@use "@s/from-pattern/x";\n',
+                'src/themes/dark.scss': '@use "from-segment";\n'
+            },
+            manifest: manifest({
+                dependencies: {
+                    '@s/from-pattern': '1', 'from-compiled': '1', 'from-loose': '1', 'from-module': '1', 'from-outside': '1',
+                    'from-partial': '1', 'from-root': '1', 'from-scheme': '1', 'from-segment': '1'
+                },
+                exports: {
+                    '.': { default: './build/index.js', types: './build/index.d.ts' },
+                    './*.scss': './build/parts/*/scss/index.scss',
+                    './compiled.css': './build/compiled.css',
+                    './outside.css': '../outside.css',
+                    './root.css': './root.css',
+                    './themes/*': './build/themes/d*.scss'
+                }
+            })
+        }))).toEqual(['from-loose', 'from-outside']);
+    });
 
     it('reports dependencies and peer dependencies nothing imports, at their key', () => {
         expect(run({ 'index.ts': 'import \'used/sub\';\nimport \'@scope/pkg\';\n' }, {

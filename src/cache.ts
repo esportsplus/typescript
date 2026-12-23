@@ -46,5 +46,25 @@ const read = (file: string): Buffer | null => {
     }
 };
 
+// Replaces a cache's file whole. A write another process holds the file against (EPERM/EBUSY on
+// Windows) only loses the reuse
+const write = (file: string, text: string): void => {
+    let temporary = `${file}.${process.pid}.tmp`;
 
-export default { directory, lockfile, read };
+    try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(temporary, text);
+        fs.renameSync(temporary, file);
+    }
+    catch {
+        try {
+            fs.rmSync(temporary, { force: true });
+        }
+        catch {
+            // the stray temporary is harmless; the next run writes its own
+        }
+    }
+};
+
+
+export default { directory, lockfile, read, write };

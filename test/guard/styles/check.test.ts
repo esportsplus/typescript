@@ -115,16 +115,17 @@ describe('styles — rules', () => {
         ]);
     });
 
-    it('flags backdrop-filter outside a fixed or sticky element', () => {
+    it('flags backdrop-filter only on an element its own rule makes scroll, unless fixed or sticky', () => {
         expect(flagged({
-            'a.scss': 'a { backdrop-filter: blur(4px); }\n'
-                + 'b { position: fixed; -webkit-backdrop-filter: blur(4px); }\n'
-                + 'c { position: sticky; &:hover { backdrop-filter: blur(1px); } @media (x) { backdrop-filter: blur(1px); } }\n'
-                + 'd { position: fixed; & .e { backdrop-filter: blur(1px); } }\n'
-                + 'f { backdrop-filter: none; }\n'
+            'a.scss': 'a { backdrop-filter: blur(4px); overflow: auto; }\n'
+                + 'b { overflow: scroll; position: fixed; -webkit-backdrop-filter: blur(4px); }\n'
+                + 'c { overflow: auto; position: sticky; &:hover { backdrop-filter: blur(1px); } }\n'
+                + 'd { overflow-y: scroll; &.e { backdrop-filter: blur(1px); } & .f { backdrop-filter: blur(1px); } }\n'
+                + 'g { backdrop-filter: none; overflow: auto; }\n'
+                + '.--glass { backdrop-filter: blur(4px); overflow: hidden; }\n'
         })).toEqual([
             'a.scss:1:5 backdrop-filter repaints the blurred backdrop continuously on a scrolling element',
-            'a.scss:4:29 backdrop-filter repaints the blurred backdrop continuously on a scrolling element'
+            'a.scss:4:31 backdrop-filter repaints the blurred backdrop continuously on a scrolling element'
         ]);
     });
 

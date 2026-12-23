@@ -17,8 +17,7 @@ const createResourcesChannel = (
     // Silent by default; callers measuring the v1 tracking noise floor inject a logger.
     onDegrade: (message: string) => void = () => {},
 ): Channel<ResourcesValue> => {
-    let prefetched = new Set<ts.SourceFile>(),
-        disposable: Env['disposable'] = [new Map(), new Map()];
+    let disposable: Env['disposable'] = [new Map(), new Map()];
 
     return {
         bottom,
@@ -47,8 +46,11 @@ const createResourcesChannel = (
         },
         equals,
         name: 'resources',
-        // Batch the member lookups of every bound call's type, which acquireAt reads to tell a Disposable.
+        // Batch the operand lookups, and the members of every bound call's type, which acquireAt reads to
+        // tell a Disposable.
         prepare(ctx: PrepareContext): void {
+            prefetchOperands(ctx.checker, new Set(ctx.fns.map((fn) => fn.sourceFile)));
+
             let calls: CallLike[] = [];
 
             for (let fn of ctx.fns) {
@@ -80,11 +82,6 @@ const createResourcesChannel = (
             checkers.batch(ctx.checker, 'getPropertiesOfType', types);
         },
         transfer(ctx) {
-            if (!prefetched.has(ctx.fn.sourceFile)) {
-                prefetched.add(ctx.fn.sourceFile);
-                prefetchOperands(ctx.checker, ctx.fn.sourceFile);
-            }
-
             return {
                 fromCallbacks: new Set(),
                 value: fromParams(computeOwnership(makeEnv(ctx, onDegrade, true, disposable))),
