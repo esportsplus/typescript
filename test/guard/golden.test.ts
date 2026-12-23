@@ -27,7 +27,7 @@ type Recording = {
 
 // Commit the `self` project is frozen at: analyzing the live tree would change its findings with every
 // edit to this repository (this test included), so it analyzes the base commit's sources instead
-const BASE = '79643b2';
+const BASE = '79643b2f80d7bcd37cd03a1dc82fee7eb7b9520d';
 
 const DIRECTORY = path.join(import.meta.dirname, 'golden');
 
@@ -42,6 +42,9 @@ const PROJECTS: Record<string, () => string | undefined> = {
 // `GOLDEN_RECORD=1` records with this tree's analyzer; `GOLDEN_RECORD=<build directory>` with a built
 // one, so a project whose sources moved on is re-recorded by the baseline rather than the code under test
 const RECORD = process.env.GOLDEN_RECORD;
+
+// Stands for this checkout in a recorded path
+const REPO = '<repo>/';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 
@@ -65,15 +68,15 @@ function existing(tsconfig: string): string | undefined {
 }
 
 // Content hash of every in-project file the program holds, so a recording is only compared against
-// the sources it was taken from
-function fingerprint(names: readonly string[]): string {
+// the sources it was taken from, wherever they are checked out
+function fingerprint(names: readonly string[], root: string): string {
     let hash = crypto.createHash('sha256'),
-        files = names.filter((name) => !name.replace(/\\/g, '/').includes('/node_modules/')).sort();
+        files = names.map((name) => relative(name, root)).filter((name) => !`/${name}`.includes('/node_modules/')).sort();
 
     for (let i = 0, n = files.length; i < n; i++) {
         hash.update(files[i]);
         hash.update('\0');
-        hash.update(fs.readFileSync(files[i]));
+        hash.update(fs.readFileSync(path.resolve(root, files[i].replace(REPO, `${ROOT}/`))));
         hash.update('\0');
     }
 
@@ -81,7 +84,7 @@ function fingerprint(names: readonly string[]): string {
 }
 
 function frozen(): string | undefined {
-    let dir = path.join(os.tmpdir(), `esportsplus-typescript-golden-${BASE}`),
+    let dir = path.join(os.tmpdir(), `esportsplus-typescript-golden-${BASE.slice(0, 7)}-lf`),
         modules = path.join(ROOT, 'node_modules'),
         tsconfig = path.join(dir, 'tsconfig.json');
 
@@ -101,7 +104,17 @@ function frozen(): string | undefined {
     let archive: Buffer;
 
     try {
-        archive = cp.execFileSync('git', ['archive', '--format=tar', BASE], { cwd: ROOT, maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] });
+        // A shallow checkout, as CI makes, holds only its own commit
+        if (cp.spawnSync('git', ['cat-file', '-e', `${BASE}^{commit}`], { cwd: ROOT, stdio: 'ignore' }).status !== 0) {
+            cp.execFileSync('git', ['fetch', '--quiet', '--depth=1', 'origin', BASE], { cwd: ROOT, stdio: 'ignore', timeout: 60_000 });
+        }
+
+        // The recording holds offsets, so its sources keep the line endings they were committed with
+        archive = cp.execFileSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=tar', BASE], {
+            cwd: ROOT,
+            maxBuffer: 1 << 30,
+            stdio: ['ignore', 'pipe', 'ignore']
+        });
     }
     catch {
         return undefined;
@@ -141,7 +154,7 @@ function relative(fileName: string, root: string): string {
     let result = path.relative(root, fileName);
 
     if (path.isAbsolute(result) || result.startsWith('..')) {
-        result = `<repo>/${path.relative(ROOT, fileName)}`;
+        result = `${REPO}${path.relative(ROOT, fileName)}`;
     }
 
     return result.replace(/\\/g, '/');
@@ -197,7 +210,7 @@ describe('guard golden findings', () => {
             try {
                 let recording: Recording = {
                         findings: serialize(guard.analyzeProgram(opened.program, opened.checker, config).diagnostics, path.dirname(tsconfig)),
-                        fingerprint: fingerprint(opened.program.getSourceFileNames())
+                        fingerprint: fingerprint(opened.program.getSourceFileNames(), path.dirname(tsconfig))
                     },
                     text = JSON.stringify(recording, null, 4) + '\n';
 

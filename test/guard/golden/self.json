@@ -4,30 +4,30 @@
             "channel": "exceptions",
             "location": {
                 "column": 9,
-                "end": 2486,
+                "end": 2404,
                 "fileName": "src/compiler/manifest.ts",
                 "line": 83,
-                "pos": 2481
+                "pos": 2399
             },
             "message": "Empty catch swallows Error | SyntaxError — handle or rethrow it, or name the error `_…` to ignore it on purpose",
             "related": [
                 {
                     "location": {
                         "column": 24,
-                        "end": 2273,
+                        "end": 2198,
                         "fileName": "src/compiler/manifest.ts",
                         "line": 76,
-                        "pos": 2209
+                        "pos": 2134
                     },
                     "message": "may throw SyntaxError (from JSON.parse)"
                 },
                 {
                     "location": {
                         "column": 35,
-                        "end": 2272,
+                        "end": 2197,
                         "fileName": "src/compiler/manifest.ts",
                         "line": 76,
-                        "pos": 2220
+                        "pos": 2145
                     },
                     "message": "may throw Error (from readFileSync)"
                 }
@@ -37,20 +37,20 @@
             "channel": "exceptions",
             "location": {
                 "column": 5,
-                "end": 5888,
+                "end": 5675,
                 "fileName": "src/compiler/language-service.ts",
                 "line": 214,
-                "pos": 5883
+                "pos": 5670
             },
             "message": "Catch turns Error into `undefined` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
             "related": [
                 {
                     "location": {
                         "column": 20,
-                        "end": 5764,
+                        "end": 5557,
                         "fileName": "src/compiler/language-service.ts",
                         "line": 208,
-                        "pos": 5737
+                        "pos": 5530
                     },
                     "message": "may throw Error (from readFileSync)"
                 }
@@ -60,20 +60,20 @@
             "channel": "exceptions",
             "location": {
                 "column": 5,
-                "end": 1431,
+                "end": 1379,
                 "fileName": "src/guard/kernel/cache.ts",
                 "line": 53,
-                "pos": 1426
+                "pos": 1374
             },
             "message": "Catch turns Error into `null` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
             "related": [
                 {
                     "location": {
                         "column": 16,
-                        "end": 1412,
+                        "end": 1362,
                         "fileName": "src/guard/kernel/cache.ts",
                         "line": 51,
-                        "pos": 1391
+                        "pos": 1341
                     },
                     "message": "may throw Error (from readFileSync)"
                 }
@@ -83,20 +83,20 @@
             "channel": "exceptions",
             "location": {
                 "column": 9,
-                "end": 3380,
+                "end": 3277,
                 "fileName": "src/guard/kernel/cache.ts",
                 "line": 104,
-                "pos": 3375
+                "pos": 3272
             },
             "message": "Empty catch swallows SyntaxError — handle or rethrow it, or name the error `_…` to ignore it on purpose",
             "related": [
                 {
                     "location": {
                         "column": 25,
-                        "end": 3246,
+                        "end": 3149,
                         "fileName": "src/guard/kernel/cache.ts",
                         "line": 98,
-                        "pos": 3211
+                        "pos": 3114
                     },
                     "message": "may throw SyntaxError (from JSON.parse)"
                 }
@@ -106,20 +106,20 @@
             "channel": "exceptions",
             "location": {
                 "column": 5,
-                "end": 18698,
+                "end": 18156,
                 "fileName": "src/cli/tsc.ts",
                 "line": 543,
-                "pos": 18693
+                "pos": 18151
             },
             "message": "Catch turns Error | TypeError into `undefined` — handle or rethrow it, or name the error `_…` to ignore it on purpose",
             "related": [
                 {
                     "location": {
                         "column": 15,
-                        "end": 18650,
+                        "end": 18111,
                         "fileName": "src/cli/tsc.ts",
                         "line": 540,
-                        "pos": 18635
+                        "pos": 18096
                     },
                     "message": "may throw Error | TypeError (from analyze)"
                 }
@@ -129,10 +129,10 @@
             "channel": "exceptions",
             "location": {
                 "column": 18,
-                "end": 9158,
+                "end": 8898,
                 "fileName": "src/lsp/server.ts",
                 "line": 261,
-                "pos": 9039
+                "pos": 8779
             },
             "message": "Call may throw Error (from createConnection) with no catch on the path to `startServer`",
             "related": [
@@ -162,10 +162,10 @@
             "channel": "resources",
             "location": {
                 "column": 16,
-                "end": 1846,
+                "end": 1785,
                 "fileName": "src/guard/kernel/cache.ts",
                 "line": 62,
-                "pos": 1826
+                "pos": 1765
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -176,10 +176,10 @@
                 {
                     "edits": [
                         {
-                            "end": 20466,
+                            "end": 19874,
                             "fileName": "src/cli/tsc.ts",
                             "newText": "using",
-                            "pos": 20463
+                            "pos": 19871
                         }
                     ],
                     "title": "Convert to `using`"
@@ -187,10 +187,10 @@
                 {
                     "edits": [
                         {
-                            "end": 21574,
+                            "end": 20950,
                             "fileName": "src/cli/tsc.ts",
-                            "newText": "        try {\n            let read = (line: string): void => {\r\n                line = line.replace(CARRIAGE_RETURN_REGEX, '');\r\n    \r\n                if (line.startsWith(EMITTED_PREFIX)) {\r\n                    files.push(line.slice(EMITTED_PREFIX.length));\r\n                }\r\n                else {\r\n                    process.stdout.write(line + '\\n');\r\n                }\r\n            };\r\n    \r\n            child.stdout.setEncoding('utf8');\r\n            child.stdout.on('data', (chunk: string) => {\r\n                let lines = (rest + chunk).split('\\n');\r\n    \r\n                rest = lines.pop() ?? '';\r\n    \r\n                for (let i = 0, n = lines.length; i < n; i++) {\r\n                    read(lines[i]);\r\n                }\r\n            });\r\n            // `close`, not `exit`: the listing may still be buffered in the pipe when the process exits\r\n            child.on('close', (code) => {\r\n                if (rest) {\r\n                    read(rest);\r\n                }\r\n    \r\n                resolve({ code: code ?? 0, files });\r\n            });\n        }\n        finally {\n            child[Symbol.dispose]();\n        }",
-                            "pos": 20645
+                            "newText": "        try {\n            let read = (line: string): void => {\n                line = line.replace(CARRIAGE_RETURN_REGEX, '');\n\n                if (line.startsWith(EMITTED_PREFIX)) {\n                    files.push(line.slice(EMITTED_PREFIX.length));\n                }\n                else {\n                    process.stdout.write(line + '\\n');\n                }\n            };\n\n            child.stdout.setEncoding('utf8');\n            child.stdout.on('data', (chunk: string) => {\n                let lines = (rest + chunk).split('\\n');\n\n                rest = lines.pop() ?? '';\n\n                for (let i = 0, n = lines.length; i < n; i++) {\n                    read(lines[i]);\n                }\n            });\n            // `close`, not `exit`: the listing may still be buffered in the pipe when the process exits\n            child.on('close', (code) => {\n                if (rest) {\n                    read(rest);\n                }\n\n                resolve({ code: code ?? 0, files });\n            });\n        }\n        finally {\n            child[Symbol.dispose]();\n        }",
+                            "pos": 20049
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -198,10 +198,10 @@
             ],
             "location": {
                 "column": 21,
-                "end": 20581,
+                "end": 19989,
                 "fileName": "src/cli/tsc.ts",
                 "line": 593,
-                "pos": 20475
+                "pos": 19883
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -212,10 +212,10 @@
                 {
                     "edits": [
                         {
-                            "end": 39407,
+                            "end": 38411,
                             "fileName": "test/compiler/coordinator.test.ts",
                             "newText": "using",
-                            "pos": 39404
+                            "pos": 38408
                         }
                     ],
                     "title": "Convert to `using`"
@@ -223,10 +223,10 @@
                 {
                     "edits": [
                         {
-                            "end": 40098,
+                            "end": 39092,
                             "fileName": "test/compiler/coordinator.test.ts",
-                            "newText": "            try {\n                expect(result.code).toBe(\"import { a } from 'x';\\nconst P = 1;\\n\\nlet v = A_LONGER_REPLACEMENT;\\nimport { b, c } from 'y';\\nb(v, a);\");\r\n                expect(reparse).not.toHaveBeenCalled();\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
-                            "pos": 39898
+                            "newText": "            try {\n                expect(result.code).toBe(\"import { a } from 'x';\\nconst P = 1;\\n\\nlet v = A_LONGER_REPLACEMENT;\\nimport { b, c } from 'y';\\nb(v, a);\");\n                expect(reparse).not.toHaveBeenCalled();\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
+                            "pos": 38893
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -234,10 +234,10 @@
             ],
             "location": {
                 "column": 27,
-                "end": 39587,
+                "end": 38589,
                 "fileName": "test/compiler/coordinator.test.ts",
                 "line": 999,
-                "pos": 39553
+                "pos": 38555
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -248,10 +248,10 @@
                 {
                     "edits": [
                         {
-                            "end": 40211,
+                            "end": 39201,
                             "fileName": "test/compiler/coordinator.test.ts",
                             "newText": "using",
-                            "pos": 40208
+                            "pos": 39198
                         }
                     ],
                     "title": "Convert to `using`"
@@ -259,10 +259,10 @@
                 {
                     "edits": [
                         {
-                            "end": 40714,
+                            "end": 39697,
                             "fileName": "test/compiler/coordinator.test.ts",
-                            "newText": "            try {\n                expect(result.code).toContain(\"import { b, c, z } from 'y';\");\r\n                expect(reparse).toHaveBeenCalledTimes(1);\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
-                            "pos": 40585
+                            "newText": "            try {\n                expect(result.code).toContain(\"import { b, c, z } from 'y';\");\n                expect(reparse).toHaveBeenCalledTimes(1);\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
+                            "pos": 39569
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -270,10 +270,10 @@
             ],
             "location": {
                 "column": 27,
-                "end": 40355,
+                "end": 39343,
                 "fileName": "test/compiler/coordinator.test.ts",
                 "line": 1013,
-                "pos": 40321
+                "pos": 39309
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -284,10 +284,10 @@
                 {
                     "edits": [
                         {
-                            "end": 40843,
+                            "end": 39822,
                             "fileName": "test/compiler/coordinator.test.ts",
                             "newText": "using",
-                            "pos": 40840
+                            "pos": 39819
                         }
                     ],
                     "title": "Convert to `using`"
@@ -295,10 +295,10 @@
                 {
                     "edits": [
                         {
-                            "end": 41320,
+                            "end": 40292,
                             "fileName": "test/compiler/coordinator.test.ts",
-                            "newText": "            try {\n                expect(result.code).toBe(\"import { b, c } from 'y';\\nNEW();\");\r\n                expect(reparse).toHaveBeenCalledTimes(1);\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
-                            "pos": 41191
+                            "newText": "            try {\n                expect(result.code).toBe(\"import { b, c } from 'y';\\nNEW();\");\n                expect(reparse).toHaveBeenCalledTimes(1);\n            }\n            finally {\n                reparse[Symbol.dispose]();\n            }",
+                            "pos": 40164
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -306,10 +306,10 @@
             ],
             "location": {
                 "column": 27,
-                "end": 40983,
+                "end": 39960,
                 "fileName": "test/compiler/coordinator.test.ts",
                 "line": 1024,
-                "pos": 40949
+                "pos": 39926
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -320,10 +320,10 @@
                 {
                     "edits": [
                         {
-                            "end": 3330,
+                            "end": 3257,
                             "fileName": "test/compiler/language-service.test.ts",
-                            "newText": "            try {\n                languageService.dispose(configPath);\r\n                expect(opened.snapshot.isDisposed()).toBe(true);\r\n                expect(languageService.open(canonicalConfig).project.program.getSourceFile(fileName)?.text)\r\n                    .toBe('export const value = 1;');\n            }\n            finally {\n                opened.close();\n            }",
-                            "pos": 3064
+                            "newText": "            try {\n                languageService.dispose(configPath);\n                expect(opened.snapshot.isDisposed()).toBe(true);\n                expect(languageService.open(canonicalConfig).project.program.getSourceFile(fileName)?.text)\n                    .toBe('export const value = 1;');\n            }\n            finally {\n                opened.close();\n            }",
+                            "pos": 2994
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -331,10 +331,10 @@
             ],
             "location": {
                 "column": 26,
-                "end": 3059,
+                "end": 2991,
                 "fileName": "test/compiler/language-service.test.ts",
                 "line": 69,
-                "pos": 3022
+                "pos": 2954
             },
             "message": "`FileHandle` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -345,10 +345,10 @@
                 {
                     "edits": [
                         {
-                            "end": 5680,
+                            "end": 5528,
                             "fileName": "test/compiler/plugins.test.ts",
                             "newText": "using",
-                            "pos": 5677
+                            "pos": 5525
                         }
                     ],
                     "title": "Convert to `using`"
@@ -356,10 +356,10 @@
                 {
                     "edits": [
                         {
-                            "end": 5967,
+                            "end": 5809,
                             "fileName": "test/compiler/plugins.test.ts",
-                            "newText": "        try {\n            plugin.watchChange('src/app.ts');\r\n    \r\n            expect(onWatchChange).toHaveBeenCalled();\r\n            expect(languageService.invalidate).toHaveBeenCalledWith('', 'src/app.ts');\n        }\n        finally {\n            onWatchChange[Symbol.dispose]();\n        }",
-                            "pos": 5789
+                            "newText": "        try {\n            plugin.watchChange('src/app.ts');\n\n            expect(onWatchChange).toHaveBeenCalled();\n            expect(languageService.invalidate).toHaveBeenCalledWith('', 'src/app.ts');\n        }\n        finally {\n            onWatchChange[Symbol.dispose]();\n        }",
+                            "pos": 5634
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -367,10 +367,10 @@
             ],
             "location": {
                 "column": 29,
-                "end": 5704,
+                "end": 5552,
                 "fileName": "test/compiler/plugins.test.ts",
                 "line": 153,
-                "pos": 5697
+                "pos": 5545
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -381,10 +381,10 @@
                 {
                     "edits": [
                         {
-                            "end": 6043,
+                            "end": 5881,
                             "fileName": "test/compiler/plugins.test.ts",
                             "newText": "using",
-                            "pos": 6040
+                            "pos": 5878
                         }
                     ],
                     "title": "Convert to `using`"
@@ -392,10 +392,10 @@
                 {
                     "edits": [
                         {
-                            "end": 6249,
+                            "end": 6082,
                             "fileName": "test/compiler/plugins.test.ts",
-                            "newText": "        try {\n            plugin.watchChange('style.css');\r\n    \r\n            expect(onWatchChange).not.toHaveBeenCalled();\n        }\n        finally {\n            onWatchChange[Symbol.dispose]();\n        }",
-                            "pos": 6152
+                            "newText": "        try {\n            plugin.watchChange('style.css');\n\n            expect(onWatchChange).not.toHaveBeenCalled();\n        }\n        finally {\n            onWatchChange[Symbol.dispose]();\n        }",
+                            "pos": 5987
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -403,10 +403,10 @@
             ],
             "location": {
                 "column": 29,
-                "end": 6067,
+                "end": 5905,
                 "fileName": "test/compiler/plugins.test.ts",
                 "line": 163,
-                "pos": 6060
+                "pos": 5898
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -417,10 +417,10 @@
                 {
                     "edits": [
                         {
-                            "end": 9477,
+                            "end": 9243,
                             "fileName": "test/compiler/plugins.test.ts",
                             "newText": "using",
-                            "pos": 9474
+                            "pos": 9240
                         }
                     ],
                     "title": "Convert to `using`"
@@ -428,10 +428,10 @@
                 {
                     "edits": [
                         {
-                            "end": 10375,
+                            "end": 10124,
                             "fileName": "test/compiler/plugins.test.ts",
-                            "newText": "        try {\n            plugin.transform.handler('let x = 1;', 'src/app.ts');\r\n    \r\n            let result = plugin.handleHotUpdate({ file: 'src/state.ts', modules: [changed], server, timestamp: 1 } as never);\r\n    \r\n            expect(result).toEqual([changed, dependent]);\r\n            expect(invalidateModule).toHaveBeenCalledWith(dependent, expect.any(Set), 1, true);\r\n            expect(plugin.handleHotUpdate({ file: 'src/other.ts', modules: [], server, timestamp: 2 } as never)).toBeUndefined();\n        }\n        finally {\n            invalidateModule[Symbol.dispose]();\n        }",
-                            "pos": 9912
+                            "newText": "        try {\n            plugin.transform.handler('let x = 1;', 'src/app.ts');\n\n            let result = plugin.handleHotUpdate({ file: 'src/state.ts', modules: [changed], server, timestamp: 1 } as never);\n\n            expect(result).toEqual([changed, dependent]);\n            expect(invalidateModule).toHaveBeenCalledWith(dependent, expect.any(Set), 1, true);\n            expect(plugin.handleHotUpdate({ file: 'src/other.ts', modules: [], server, timestamp: 2 } as never)).toBeUndefined();\n        }\n        finally {\n            invalidateModule[Symbol.dispose]();\n        }",
+                            "pos": 9667
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -439,10 +439,10 @@
             ],
             "location": {
                 "column": 32,
-                "end": 9663,
+                "end": 9426,
                 "fileName": "test/compiler/plugins.test.ts",
                 "line": 238,
-                "pos": 9656
+                "pos": 9419
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -453,10 +453,10 @@
                 {
                     "edits": [
                         {
-                            "end": 1327,
+                            "end": 1289,
                             "fileName": "test/guard/kernel/cache.test.ts",
                             "newText": "using",
-                            "pos": 1324
+                            "pos": 1286
                         }
                     ],
                     "title": "Convert to `using`"
@@ -464,10 +464,10 @@
                 {
                     "edits": [
                         {
-                            "end": 1669,
+                            "end": 1626,
                             "fileName": "test/guard/kernel/cache.test.ts",
-                            "newText": "        try {\n            expect(cache.findings(config, files, run)).toEqual([FINDING]);\r\n            expect(cache.findings(config, files, run)).toEqual([FINDING]);\r\n            expect(run).toHaveBeenCalledTimes(1);\r\n            expect(fs.readdirSync(path.join(root, 'node_modules/.cache/@esportsplus/typescript/guard'))).toHaveLength(1);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
-                            "pos": 1361
+                            "newText": "        try {\n            expect(cache.findings(config, files, run)).toEqual([FINDING]);\n            expect(cache.findings(config, files, run)).toEqual([FINDING]);\n            expect(run).toHaveBeenCalledTimes(1);\n            expect(fs.readdirSync(path.join(root, 'node_modules/.cache/@esportsplus/typescript/guard'))).toHaveLength(1);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
+                            "pos": 1321
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -475,10 +475,10 @@
             ],
             "location": {
                 "column": 19,
-                "end": 1356,
+                "end": 1318,
                 "fileName": "test/guard/kernel/cache.test.ts",
                 "line": 39,
-                "pos": 1334
+                "pos": 1296
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -489,10 +489,10 @@
                 {
                     "edits": [
                         {
-                            "end": 1782,
+                            "end": 1735,
                             "fileName": "test/guard/kernel/cache.test.ts",
                             "newText": "using",
-                            "pos": 1779
+                            "pos": 1732
                         }
                     ],
                     "title": "Convert to `using`"
@@ -500,10 +500,10 @@
                 {
                     "edits": [
                         {
-                            "end": 2549,
+                            "end": 2491,
                             "fileName": "test/guard/kernel/cache.test.ts",
-                            "newText": "        try {\n            cache.findings(config, files, run);\r\n            fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 2;');\r\n            cache.findings(config, files, run);\r\n            fs.writeFileSync(path.join(root, 'src/b.ts'), '');\r\n            cache.findings(config, [...files, path.join(root, 'src/b.ts')], run);\r\n            cache.findings({ ...config, channels: { exceptions: { options: {}, severity: 'warn' } } }, [...files, path.join(root, 'src/b.ts')], run);\r\n            fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9');\r\n            cache.findings({ ...config, channels: { exceptions: { options: {}, severity: 'warn' } } }, [...files, path.join(root, 'src/b.ts')], run);\r\n    \r\n            expect(run).toHaveBeenCalledTimes(5);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
-                            "pos": 1816
+                            "newText": "        try {\n            cache.findings(config, files, run);\n            fs.writeFileSync(path.join(root, 'src/a.ts'), 'export const a = 2;');\n            cache.findings(config, files, run);\n            fs.writeFileSync(path.join(root, 'src/b.ts'), '');\n            cache.findings(config, [...files, path.join(root, 'src/b.ts')], run);\n            cache.findings({ ...config, channels: { exceptions: { options: {}, severity: 'warn' } } }, [...files, path.join(root, 'src/b.ts')], run);\n            fs.writeFileSync(path.join(root, 'pnpm-lock.yaml'), 'lockfileVersion: 9');\n            cache.findings({ ...config, channels: { exceptions: { options: {}, severity: 'warn' } } }, [...files, path.join(root, 'src/b.ts')], run);\n\n            expect(run).toHaveBeenCalledTimes(5);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
+                            "pos": 1767
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -511,10 +511,10 @@
             ],
             "location": {
                 "column": 19,
-                "end": 1811,
+                "end": 1764,
                 "fileName": "test/guard/kernel/cache.test.ts",
                 "line": 48,
-                "pos": 1789
+                "pos": 1742
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -525,10 +525,10 @@
                 {
                     "edits": [
                         {
-                            "end": 2621,
+                            "end": 2559,
                             "fileName": "test/guard/kernel/cache.test.ts",
                             "newText": "using",
-                            "pos": 2618
+                            "pos": 2556
                         }
                     ],
                     "title": "Convert to `using`"
@@ -536,10 +536,10 @@
                 {
                     "edits": [
                         {
-                            "end": 2963,
+                            "end": 2893,
                             "fileName": "test/guard/kernel/cache.test.ts",
-                            "newText": "        try {\n            cache.findings(config, files, run);\r\n            cache.findings(other, files, run);\r\n            cache.findings(config, files, run);\r\n            cache.findings(other, files, run);\r\n    \r\n            expect(run).toHaveBeenCalledTimes(2);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
-                            "pos": 2738
+                            "newText": "        try {\n            cache.findings(config, files, run);\n            cache.findings(other, files, run);\n            cache.findings(config, files, run);\n            cache.findings(other, files, run);\n\n            expect(run).toHaveBeenCalledTimes(2);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
+                            "pos": 2673
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -547,10 +547,10 @@
             ],
             "location": {
                 "column": 19,
-                "end": 2643,
+                "end": 2581,
                 "fileName": "test/guard/kernel/cache.test.ts",
                 "line": 63,
-                "pos": 2628
+                "pos": 2566
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -561,10 +561,10 @@
                 {
                     "edits": [
                         {
-                            "end": 3049,
+                            "end": 2975,
                             "fileName": "test/guard/kernel/cache.test.ts",
                             "newText": "using",
-                            "pos": 3046
+                            "pos": 2972
                         }
                     ],
                     "title": "Convert to `using`"
@@ -572,10 +572,10 @@
                 {
                     "edits": [
                         {
-                            "end": 3268,
+                            "end": 3188,
                             "fileName": "test/guard/kernel/cache.test.ts",
-                            "newText": "        try {\n            vi.stubEnv('ESPORTSPLUS_ANALYZE_CACHE', '0');\r\n            cache.findings(config, files, run);\r\n            cache.findings(config, files, run);\r\n    \r\n            expect(run).toHaveBeenCalledTimes(2);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
-                            "pos": 3076
+                            "newText": "        try {\n            vi.stubEnv('ESPORTSPLUS_ANALYZE_CACHE', '0');\n            cache.findings(config, files, run);\n            cache.findings(config, files, run);\n\n            expect(run).toHaveBeenCalledTimes(2);\n        }\n        finally {\n            run[Symbol.dispose]();\n        }",
+                            "pos": 3000
                         }
                     ],
                     "title": "Wrap in try/finally"
@@ -583,10 +583,10 @@
             ],
             "location": {
                 "column": 19,
-                "end": 3071,
+                "end": 2997,
                 "fileName": "test/guard/kernel/cache.test.ts",
                 "line": 75,
-                "pos": 3056
+                "pos": 2982
             },
             "message": "`Disposable` resource can leak — no release, transfer, or `using` on every path",
             "related": []
@@ -595,10 +595,10 @@
             "channel": "async",
             "location": {
                 "column": 11,
-                "end": 15477,
+                "end": 15031,
                 "fileName": "src/cli/tsc.ts",
                 "line": 447,
-                "pos": 15456
+                "pos": 15010
             },
             "message": "unbounded fan-out: `Promise.all` over a dynamically-sized input — cap concurrency with a pool or bound the input",
             "related": []
@@ -609,10 +609,10 @@
                 {
                     "edits": [
                         {
-                            "end": 138,
+                            "end": 134,
                             "fileName": "test/guard/async/fixtures/cancellation.ts",
                             "newText": ", { signal }",
-                            "pos": 138
+                            "pos": 134
                         }
                     ],
                     "title": "Forward the AbortSignal"
@@ -620,10 +620,10 @@
             ],
             "location": {
                 "column": 11,
-                "end": 139,
+                "end": 135,
                 "fileName": "test/guard/async/fixtures/cancellation.ts",
                 "line": 5,
-                "pos": 128
+                "pos": 124
             },
             "message": "`fetch()` is awaited without the AbortSignal this function holds — the work cannot be cancelled",
             "related": []
@@ -634,10 +634,10 @@
                 {
                     "edits": [
                         {
-                            "end": 335,
+                            "end": 323,
                             "fileName": "test/guard/async/fixtures/cancellation.ts",
                             "newText": ", { signal: AbortSignal.timeout(30_000) }",
-                            "pos": 335
+                            "pos": 323
                         }
                     ],
                     "title": "Add a timeout with `AbortSignal.timeout`"
@@ -645,10 +645,10 @@
             ],
             "location": {
                 "column": 11,
-                "end": 336,
+                "end": 324,
                 "fileName": "test/guard/async/fixtures/cancellation.ts",
                 "line": 13,
-                "pos": 325
+                "pos": 313
             },
             "message": "`fetch()` is awaited with no timeout or AbortSignal — an unresponsive peer can hang it forever",
             "related": []
@@ -659,10 +659,10 @@
                 {
                     "edits": [
                         {
-                            "end": 510,
+                            "end": 491,
                             "fileName": "test/guard/async/fixtures/cancellation.ts",
                             "newText": ", { signal }",
-                            "pos": 510
+                            "pos": 491
                         }
                     ],
                     "title": "Forward the AbortSignal"
@@ -670,10 +670,10 @@
             ],
             "location": {
                 "column": 11,
-                "end": 511,
+                "end": 492,
                 "fileName": "test/guard/async/fixtures/cancellation.ts",
                 "line": 20,
-                "pos": 500
+                "pos": 481
             },
             "message": "`fetch()` is awaited without the AbortSignal this function holds — the work cannot be cancelled",
             "related": []
@@ -682,10 +682,10 @@
             "channel": "async",
             "location": {
                 "column": 11,
-                "end": 914,
+                "end": 880,
                 "fileName": "test/guard/async/fixtures/cancellation.ts",
                 "line": 35,
-                "pos": 903
+                "pos": 869
             },
             "message": "`inner()` is awaited without the AbortSignal this function holds — the work cannot be cancelled",
             "related": []
@@ -696,10 +696,10 @@
                 {
                     "edits": [
                         {
-                            "end": 86,
+                            "end": 83,
                             "fileName": "test/guard/async/fixtures/cross_b.ts",
                             "newText": "void ",
-                            "pos": 86
+                            "pos": 83
                         }
                     ],
                     "title": "Ignore the result with `void`"
@@ -707,10 +707,10 @@
             ],
             "location": {
                 "column": 5,
-                "end": 98,
+                "end": 95,
                 "fileName": "test/guard/async/fixtures/cross_b.ts",
                 "line": 4,
-                "pos": 86
+                "pos": 83
             },
             "message": "result of `remoteSync()` is neither awaited nor voided — rejections will be unhandled",
             "related": []
@@ -719,10 +719,10 @@
             "channel": "async",
             "location": {
                 "column": 11,
-                "end": 401,
+                "end": 386,
                 "fileName": "test/guard/async/fixtures/fanout.ts",
                 "line": 16,
-                "pos": 363
+                "pos": 348
             },
             "message": "unbounded fan-out: `Promise.all` over a dynamically-sized input — cap concurrency with a pool or bound the input",
             "related": []
@@ -731,10 +731,10 @@
             "channel": "async",
             "location": {
                 "column": 11,
-                "end": 526,
+                "end": 507,
                 "fileName": "test/guard/async/fixtures/fanout.ts",
                 "line": 20,
-                "pos": 470
+                "pos": 451
             },
             "message": "unbounded fan-out: `Promise.all` over a dynamically-sized input — cap concurrency with a pool or bound the input",
             "related": []
@@ -745,10 +745,10 @@
                 {
                     "edits": [
                         {
-                            "end": 153,
+                            "end": 146,
                             "fileName": "test/guard/async/fixtures/ownership.ts",
                             "newText": "void ",
-                            "pos": 153
+                            "pos": 146
                         }
                     ],
                     "title": "Ignore the result with `void`"
@@ -756,10 +756,10 @@
             ],
             "location": {
                 "column": 5,
-                "end": 164,
+                "end": 157,
                 "fileName": "test/guard/async/fixtures/ownership.ts",
                 "line": 8,
-                "pos": 153
+                "pos": 146
             },
             "message": "result of `syncUsers()` is neither awaited nor voided — rejections will be unhandled",
             "related": []
@@ -770,10 +770,10 @@
                 {
                     "edits": [
                         {
-                            "end": 620,
+                            "end": 589,
                             "fileName": "test/guard/async/fixtures/ownership.ts",
                             "newText": "void ",
-                            "pos": 620
+                            "pos": 589
                         }
                     ],
                     "title": "Ignore the result with `void`"
@@ -781,14 +781,14 @@
             ],
             "location": {
                 "column": 5,
-                "end": 646,
+                "end": 615,
                 "fileName": "test/guard/async/fixtures/ownership.ts",
                 "line": 32,
-                "pos": 620
+                "pos": 589
             },
             "message": "result of `syncUsers()` is neither awaited nor voided — rejections will be unhandled",
             "related": []
         }
     ],
-    "fingerprint": "5ac3fb77324a7906d1c0127097711b69b83b6d5759fe7aacdfa4a341bc63e854"
+    "fingerprint": "d5c0d223720e86f9c3e281c8975c76df3c572ba83ba9dd49c2876dd7809018bc"
 }
