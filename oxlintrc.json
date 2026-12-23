@@ -15,14 +15,14 @@
     ],
     "rules": {
         "@stylistic/brace-style": [
-            "error",
+            "warn",
             "stroustrup",
             {
                 "allowSingleLine": true
             }
         ],
         "@stylistic/padding-line-between-statements": [
-            "error",
+            "warn",
             {
                 "blankLine": "always",
                 "next": "*",
@@ -30,20 +30,20 @@
             }
         ],
         "complexity": [
-            "error",
+            "warn",
             {
                 "max": 21,
                 "variant": "classic"
             }
         ],
         "max-depth": [
-            "error",
+            "warn",
             {
                 "max": 4
             }
         ],
         "max-lines-per-function": [
-            "error",
+            "warn",
             {
                 "max": 100,
                 "skipBlankLines": true,
@@ -51,47 +51,50 @@
             }
         ],
         "max-nested-callbacks": [
-            "error",
+            "warn",
             {
                 "max": 4
             }
         ],
         "max-params": [
-            "error",
+            "warn",
             {
                 "max": 5
             }
         ],
+        "no-control-regex": "off",
+        "no-unused-expressions": "off",
         "no-unused-vars": [
             "error",
             {
                 "argsIgnorePattern": "^_",
                 "caughtErrorsIgnorePattern": "^_",
+                "ignoreRestSiblings": true,
                 "varsIgnorePattern": "^_"
             }
         ],
         "prefer-const": "off",
-        "prefer-let/prefer-let": "error",
+        "prefer-let/prefer-let": "warn",
         "sort-imports": [
-            "error",
+            "warn",
             {
                 "ignoreCase": true,
                 "ignoreDeclarationSort": true
             }
         ],
         "sort-keys": [
-            "error",
+            "warn",
             "asc",
             {
                 "caseSensitive": false
             }
         ],
-        "standards/cached-length": "error",
-        "standards/error-prefix": "error",
+        "standards/cached-length": "warn",
+        "standards/error-prefix": "warn",
         "standards/file-order": "warn",
-        "standards/function-style": "error",
+        "standards/function-style": "warn",
         "standards/let-style": "warn",
-        "standards/named-barrels": "error",
+        "standards/named-barrels": "warn",
         "standards/no-chained-type-assertions": "warn",
         "standards/no-conditional-empty-object-spread": "error",
         "standards/no-existence-only-assertion": "error",
@@ -112,6 +115,7 @@
         "standards/no-shape-in-symbol-names": "warn",
         "standards/no-unknown-type-aliases": "error",
         "standards/no-unsafe-dictionary-type": "warn",
+        "standards/no-unused-expressions": "error",
         "standards/no-widen-then-assert": "error",
         "standards/regex-at-module-level": "warn",
         "typescript/await-thenable": "error",
@@ -132,7 +136,9 @@
         "typescript/no-unsafe-function-type": "error",
         "typescript/no-unsafe-member-access": "error",
         "typescript/no-unsafe-return": "error",
-        "typescript/no-unsafe-type-assertion": "error",
-        "typescript/no-unsafe-unary-minus": "error"
+        "typescript/no-unsafe-type-assertion": "warn",
+        "typescript/no-unsafe-unary-minus": "error",
+        "unicorn/no-new-array": "off",
+        "unicorn/no-useless-spread": "off"
     }
 }

@@ -206,5 +206,75 @@
                 "typescript/no-unsafe-type-assertion": "off"
             }
         }
-    ]
+    ],
+    "rules": {
+        "@stylistic/brace-style": [
+            "error",
+            "stroustrup",
+            {
+                "allowSingleLine": true
+            }
+        ],
+        "@stylistic/padding-line-between-statements": [
+            "error",
+            {
+                "blankLine": "always",
+                "next": "*",
+                "prev": "block-like"
+            }
+        ],
+        "complexity": [
+            "error",
+            {
+                "max": 21,
+                "variant": "classic"
+            }
+        ],
+        "max-depth": [
+            "error",
+            {
+                "max": 4
+            }
+        ],
+        "max-lines-per-function": [
+            "error",
+            {
+                "max": 100,
+                "skipBlankLines": true,
+                "skipComments": true
+            }
+        ],
+        "max-nested-callbacks": [
+            "error",
+            {
+                "max": 4
+            }
+        ],
+        "max-params": [
+            "error",
+            {
+                "max": 5
+            }
+        ],
+        "prefer-let/prefer-let": "error",
+        "sort-imports": [
+            "error",
+            {
+                "ignoreCase": true,
+                "ignoreDeclarationSort": true
+            }
+        ],
+        "sort-keys": [
+            "error",
+            "asc",
+            {
+                "caseSensitive": false
+            }
+        ],
+        "standards/cached-length": "error",
+        "standards/error-prefix": "error",
+        "standards/function-style": "error",
+        "standards/named-barrels": "error",
+        "typescript/no-unsafe-type-assertion": "error"
+    }
 }

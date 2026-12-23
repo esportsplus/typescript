@@ -22,6 +22,7 @@ import noExistenceOnlyAssertion from './rules/no-existence-only-assertion';
 import noFixedSleep from './rules/no-fixed-sleep';
 import noNestedFunctions from './rules/no-nested-functions';
 import noParamDestructuring from './rules/no-param-destructuring';
+import noUnusedExpressions from './rules/no-unused-expressions';
 import regexAtModuleLevel from './rules/regex-at-module-level';
 
 
@@ -53,6 +54,7 @@ export default {
         'no-shape-in-symbol-names': noForbiddenTermInSymbolNamesRule,
         'no-unknown-type-aliases': noUnknownTypeAliasesRule,
         'no-unsafe-dictionary-type': noUnsafeDictionaryTypeRule,
+        'no-unused-expressions': noUnusedExpressions,
         'no-widen-then-assert': noWidenThenAssertRule,
         'regex-at-module-level': regexAtModuleLevel
     }
