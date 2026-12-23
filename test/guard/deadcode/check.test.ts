@@ -337,6 +337,14 @@ describe('deadcode — dependencies', () => {
         })).toEqual(['package.json:12 dependencies.unused', 'package.json:16 peerDependencies.peer']);
     });
 
+    it('keeps a dependency deadcode.ignore names', () => {
+        let sources = { 'index.ts': 'export {};\n' },
+            options = { manifest: manifest({ dependencies: { unused: '1' }, peerDependencies: { peer: '1' } }) };
+
+        expect(run(sources, { ...options, options: { ignore: ['package.json#peer'] } })).toEqual(['package.json:11 dependencies.unused']);
+        expect(run(sources, { ...options, options: { ignore: ['package.json#peer', 'package.json#unused'] } })).toEqual([]);
+    });
+
     it('counts @types packages by the package, Node built-ins, compilerOptions.types and type references', () => {
         expect(run({ 'index.ts': '/// <reference types="refd" />\nimport \'fs\';\nimport \'@scope/pkg\';\nimport \'lib\';\n' }, {
             compilerOptions: { types: ['vitest/globals'] },

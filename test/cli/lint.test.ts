@@ -283,6 +283,19 @@ describe('lint', () => {
         expect(hasPrefixedError(errors, 'lint failed to start')).toBe(true);
     });
 
+    it('loads the shared plugins from a package installed without its dependencies beside it', async () => {
+        let installed = path.join(tmpDir(), 'node_modules', '@esportsplus', 'typescript');
+
+        fs.mkdirSync(installed, { recursive: true });
+        fs.copyFileSync(SHARED_CONFIG, path.join(installed, 'oxlintrc.json'));
+        fs.symlinkSync(path.resolve(import.meta.dirname, '../../build'), path.join(installed, 'build'), 'junction');
+        writeConfig(tmpDir(), 'oxlintrc.json', { extends: ['./node_modules/@esportsplus/typescript/oxlintrc.json'] });
+
+        let tsconfigPath = writeProject(tmpDir(), CLEAN_SOURCE);
+
+        expect(await lint.run(tsconfigPath, undefined, sources(tmpDir()))).toBe(0);
+    });
+
     it('prefers oxlintrc.local.json over a published oxlintrc.json beside it', async () => {
         let tsconfigPath = writeProject(tmpDir(), VIOLATING_SOURCE),
             errors = captureErrors();

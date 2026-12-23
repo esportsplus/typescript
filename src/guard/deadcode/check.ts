@@ -188,10 +188,14 @@ const check = (program: ts.Program, options: unknown, projectRoot: string): Chec
     }
 
     for (let [field, name] of unused) {
+        if (ignore.has(`package.json#${name}`)) {
+            continue;
+        }
+
         diagnostics.push({
             channel: 'deadcode',
             location: manifest.locate(field, name),
-            message: `"${name}" is in ${field} but nothing imports it; remove it.`,
+            message: `"${name}" is in ${field} but nothing imports it; remove it, or add "package.json#${name}" to deadcode.ignore if it is deliberate.`,
             related: [],
         });
     }

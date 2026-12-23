@@ -91,6 +91,16 @@ function reads(root: string, config: string, paths: string[]): string[] | null {
     return files.sort();
 }
 
+// The shared config names its JS plugins bare, and oxlint resolves them from the path a config reached it
+// by: a link in the consumer's node_modules, which under pnpm has none of this package's dependencies
+// beside it. NODE_PATH is node's fallback, so a plugin the consumer installs itself still wins
+function modulePath(): string {
+    return [
+        ...require.resolve.paths(PACKAGE_NAME)!.filter((directory) => fs.existsSync(directory)),
+        ...(process.env.NODE_PATH ? [process.env.NODE_PATH] : [])
+    ].join(path.delimiter);
+}
+
 // tsgolint can outlive a killed oxlint by a moment and hold the log open; the OS clears its temp directory
 function discard(directory: string): void {
     try {
@@ -187,7 +197,7 @@ const start = (tsconfig: string, outDir: string | undefined, fileNames: string[]
         stop = timing('lint (oxlint --type-aware)'),
         child = spawn(process.execPath, [path.join(path.dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint'), ...args], {
             cwd: root,
-            env: { ...process.env, ...colors, OXLINT_TSGOLINT_PATH: tsgolint() },
+            env: { ...process.env, ...colors, NODE_PATH: modulePath(), OXLINT_TSGOLINT_PATH: tsgolint() },
             stdio: ['ignore', descriptor, descriptor]
         }),
         kill = (): void => {
