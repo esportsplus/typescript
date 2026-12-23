@@ -86,8 +86,9 @@ export default defineConfig({
             }
         },
         // Every `build` a test runs would otherwise end in an oxlint run over its fixture; the lint tests
-        // turn it back on
+        // turn it back on. The checks cache is off so no suite is answered by an earlier run's pass
         env: {
+            ESPORTSPLUS_CHECK_CACHE: '0',
             ESPORTSPLUS_LINT: '0'
         },
         include: ['test/**/*.test.ts']

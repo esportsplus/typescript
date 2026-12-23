@@ -21,8 +21,11 @@
                 "src/lint/anti-slop/shared/type-alias-resolution.ts#ResolvedTypeMatcher"
             ]
         },
-        "package": {
-            "maxDependencies": 9
+        "loc": {
+            "severity": "error"
+        },
+        "styles": {
+            "severity": "error"
         }
     }
 }
